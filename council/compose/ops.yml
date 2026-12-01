@@ -1,0 +1,8 @@
+name: council-ops
+services:
+  uptime-kuma:
+    image: ${UPTIME_KUMA_IMAGE}
+    restart: unless-stopped
+    volumes: [kuma:/app/data]
+    ports: ["127.0.0.1:3001:3001"]          # publish with: tailscale serve --bg --https=443 http://127.0.0.1:3001
+volumes: { kuma: {} }

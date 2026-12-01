@@ -1,0 +1,56 @@
+// Tailnet 1: "MahaKoala Group" — MahaKoala, Dawnovation (Aetherian Council), Deployed Digital, Kolmen (research only).
+// Paste into Tailscale admin > Access controls. Companies are separated by tags; only admins cross company lines.
+// Ports are planning values (VERIFY against installed services).
+{
+  "groups": {
+    "group:owners": ["mo@REPLACE-WITH-LOGIN"],      // Mo's identity in this tailnet
+    "group:dd-engineers": []                        // Deployed Digital humans later
+  },
+  "tagOwners": {
+    "tag:council-core":    ["autogroup:admin"],
+    "tag:council-data":    ["autogroup:admin"],
+    "tag:council-hermes":  ["autogroup:admin"],
+    "tag:council-sandbox": ["autogroup:admin"],
+    "tag:council-ops":     ["autogroup:admin"],
+    "tag:home-mini":       ["autogroup:admin"],     // M4 Mac mini, always on (Sentinel, local models, 3rd backup copy)
+    "tag:mk":              ["autogroup:admin"],     // MahaKoala group services
+    "tag:dd":              ["autogroup:admin"],     // Deployed Digital client deployments
+    "tag:kolmen":          ["autogroup:admin"],     // Kolmen research servers (US)
+    "tag:ci":              ["autogroup:admin"]      // ephemeral CI runners
+  },
+  "grants": [
+    // Mo reaches everything in this tailnet
+    {"src": ["group:owners"], "dst": ["*"], "ip": ["*"]},
+    // Council internals
+    {"src": ["tag:council-core"],   "dst": ["tag:council-data"],   "ip": ["tcp:5432", "tcp:6379", "tcp:4000"]},
+    {"src": ["tag:council-core"],   "dst": ["tag:council-hermes"], "ip": ["tcp:8642"]},
+    {"src": ["tag:council-core"],   "dst": ["tag:council-sandbox"],"ip": ["tcp:22"]},
+    {"src": ["tag:council-core", "tag:council-data"], "dst": ["tag:home-mini"], "ip": ["tcp:11434"]},  // local models (Ollama)
+    {"src": ["tag:council-hermes"], "dst": ["tag:council-data"],   "ip": ["tcp:4000"]},
+    {"src": ["tag:council-hermes"], "dst": ["tag:council-core"],   "ip": ["tcp:3100"]},
+    {"src": ["tag:council-data"],   "dst": ["tag:council-core"],   "ip": ["tcp:3100"]},
+    {"src": ["tag:council-ops"],    "dst": ["tag:council-core", "tag:council-data", "tag:council-hermes"], "ip": ["tcp:22", "tcp:443", "tcp:3100", "tcp:4000"]},
+    {"src": ["tag:home-mini"],      "dst": ["tag:council-ops"],    "ip": ["tcp:22"]},          // pulls the 3rd backup copy
+    // Deployed Digital engineers reach only DD servers
+    {"src": ["group:dd-engineers"], "dst": ["tag:dd"], "ip": ["tcp:22", "tcp:443"]},
+    // Kolmen research may call the Council gateway (LiteLLM) with its own key, nothing else
+    {"src": ["tag:kolmen"], "dst": ["tag:council-data"], "ip": ["tcp:4000"]}
+    // No rule lets tag:council-sandbox, tag:dd or tag:kolmen reach each other.
+  ],
+  "ssh": [
+    {"action": "check",  "src": ["group:owners"], "dst": ["tag:council-core", "tag:council-data", "tag:council-hermes", "tag:council-sandbox", "tag:council-ops", "tag:mk", "tag:dd", "tag:kolmen"], "users": ["maha", "root"], "checkPeriod": "12h"},
+    {"action": "accept", "src": ["tag:council-core"], "dst": ["tag:council-sandbox"], "users": ["runner"]},
+    {"action": "accept", "src": ["tag:council-ops"],  "dst": ["tag:council-core", "tag:council-data"], "users": ["backup"]}
+  ],
+  "nodeAttrs": [
+    // Funnel only on council-core, used for ONE path: the HMAC-signed findings intake from AnchorGarden
+    // (and provider webhooks if needed). Everything else on core stays tailnet-only via `tailscale serve`.
+    {"target": ["tag:council-core"], "attr": ["funnel"]}
+  ],
+  "tests": [
+    {"src": "tag:council-sandbox", "deny":   ["tag:council-core:3100", "tag:council-data:5432"]},
+    {"src": "tag:kolmen",          "deny":   ["tag:council-core:3100", "tag:council-data:5432"], "accept": ["tag:council-data:4000"]},
+    {"src": "tag:dd",              "deny":   ["tag:council-data:4000", "tag:kolmen:22"]},
+    {"src": "tag:council-core",    "accept": ["tag:council-data:5432"]}
+  ]
+}

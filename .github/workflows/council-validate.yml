@@ -1,0 +1,19 @@
+name: Validate council layer
+on:
+  pull_request:
+    paths: ["council/**", "tests/check_council.py"]
+  push:
+    branches: ["council/**"]
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y shellcheck cloud-init
+          python3 -m pip install --break-system-packages pyyaml
+      - run: python3 tests/check_council.py
+      - run: shellcheck --severity=error council/*.sh council/bin/*.sh
+      - run: cloud-init schema -c council/cloud-init/council-node.yaml --annotate

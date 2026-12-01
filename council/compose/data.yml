@@ -1,0 +1,35 @@
+# Data plane: Postgres (paperclip + litellm databases), Redis, LiteLLM.
+# Every port binds to 127.0.0.1 only; Tailscale serve or the tailnet IP exposes what is needed.
+name: council-data
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE}
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro   # creates paperclip and litellm databases and roles
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 10s, retries: 5 }
+  redis:
+    image: ${REDIS_IMAGE}
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--protected-mode", "yes"]
+    volumes: [redisdata:/data]
+    ports: ["127.0.0.1:6379:6379"]
+  litellm:
+    image: ${LITELLM_IMAGE}
+    restart: unless-stopped
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: ${DATABASE_URL_LITELLM}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
+      STORE_MODEL_IN_DB: "False"
+    env_file: [./providers.env]                   # provider API keys, injected from 1Password
+    volumes: ["./litellm-config.yaml:/app/config.yaml:ro"]
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    ports: ["127.0.0.1:4000:4000"]
+    security_opt: ["no-new-privileges:true"]
+volumes: { pgdata: {}, redisdata: {} }

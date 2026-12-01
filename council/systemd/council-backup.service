@@ -1,0 +1,6 @@
+[Unit]
+Description=Council nightly backup (pg_dump + restic)
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/default/council-backup
+ExecStart=/usr/local/sbin/council-backup.sh

@@ -1,0 +1,23 @@
+// Tailnet 2: "Sparkle Tax" — its OWN tailnet, signed in with the Sparkle Tax domain identity, never joined to the group tailnet.
+// Holds taxpayer data only after WISP, EFIN, vendor DPAs and professional sign-off (Group OS gate O5). Until then: synthetic data.
+{
+  "groups": {
+    "group:st-owners":   ["mo@REPLACE-SPARKLETAX-DOMAIN"],
+    "group:st-preparers": []
+  },
+  "tagOwners": {
+    "tag:st-app":    ["group:st-owners"],   // agent runtime + document store for Sparkle Tax
+    "tag:st-backup": ["group:st-owners"]
+  },
+  "grants": [
+    {"src": ["group:st-owners"],    "dst": ["tag:st-app", "tag:st-backup"], "ip": ["*"]},
+    {"src": ["group:st-preparers"], "dst": ["tag:st-app"], "ip": ["tcp:443"]},
+    {"src": ["tag:st-backup"],      "dst": ["tag:st-app"], "ip": ["tcp:22"]}
+  ],
+  "ssh": [
+    {"action": "check", "src": ["group:st-owners"], "dst": ["tag:st-app", "tag:st-backup"], "users": ["maha"], "checkPeriod": "4h"}
+  ],
+  "tests": [
+    {"src": "group:st-preparers", "deny": ["tag:st-app:22", "tag:st-backup:22"], "accept": ["tag:st-app:443"]}
+  ]
+}

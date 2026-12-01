@@ -1,0 +1,76 @@
+#cloud-config
+# Aetherian Council node. Paste into Hetzner "Cloud config" (Vultr/DO: "User data").
+# Edit the four REPLACE lines. It writes bootstrap.env for the ORIGINAL VPSsetup workers (pinned), runs them,
+# then checks out this council branch (pinned) and runs council-stack.sh for the role.
+# No secrets here: Tailscale is joined afterwards with a single-use key typed over the provider console or SSH.
+package_update: true
+packages: [curl, ca-certificates, git]
+write_files:
+  - path: /etc/vps/bootstrap.env
+    owner: root:root
+    permissions: '0600'
+    content: |
+      VPS_USER="maha"
+      VPS_HOSTNAME="council-core"            # REPLACE: council-core | council-ops | st-app | ag-core ...
+      VPS_HOSTNAME_PREFIX="council"
+      VPS_ROLE="production"
+      VPS_SETUP_REF="37e0049"                # REPLACE with the full reviewed SHA of VPSsetup main
+      SSH_ID="mahakoala"
+      SSH_ID_TYPED_KEYS="RSA ECDSA-SK"
+      SSH_GH_USER=""
+      SSH_AUTHORIZED_KEYS=""
+      FIRST_LOGIN_PASSWORD_PROMPT="0"
+      ENABLE_PASSWORDLESS_SUDO="1"
+      INSTALL_BREW="0"
+      INSTALL_BREW_PACKAGES="0"
+      INSTALL_NODE_LTS="0"
+      INSTALL_DOCKER="0"
+      INSTALL_TOOLS="0"
+      SWAP_MODE="auto"
+      SWAP_PERCENT="50"
+      SWAP_MIN_MB="512"
+      SWAP_MAX_MB="4096"
+      SWAP_DISK_RESERVE_MB="1024"
+      SWAP_FILE="/swapfile"
+      SSH_PORT="22"
+      HARDEN_SSH="1"
+      ALLOW_PASSWORD_AUTH="no"
+      PERMIT_ROOT_LOGIN="prohibit-password"
+      LIMIT_SSH_TO_ADMIN_USER="1"
+      ENABLE_UFW="1"
+      PUBLIC_SSH_ALLOWED="1"
+      TAILNET_SSH_VERIFIED="0"
+      ALLOW_HTTP_HTTPS="0"
+      ENABLE_FAIL2BAN="1"
+      ENABLE_UNATTENDED="1"
+      UNATTENDED_AUTOREBOOT="true"
+      UNATTENDED_AUTOREBOOT_TIME="08:00"
+      ENABLE_SYSCTL_HARDENING="1"
+      INSTALL_TAILSCALE="1"
+      TAILSCALE_AUTHKEY=""
+      TAILSCALE_TAGS=""
+      TAILSCALE_SSH="1"
+      TAILSCALE_ACCEPT_DNS="true"
+      TAILSCALE_EXTRA_ARGS=""
+      # --- Council layer ---
+      COUNCIL_ROLE="core"                    # REPLACE: core | ops | data | hermes | sandbox | enclave
+      COUNCIL_REF="council/vps-setup"        # REPLACE with a reviewed commit SHA of this branch
+  - path: /usr/local/sbin/council-firstboot.sh
+    owner: root:root
+    permissions: '0700'
+    content: |
+      #!/usr/bin/env bash
+      set -Eeuo pipefail
+      exec > >(tee -a /var/log/council-firstboot.log) 2>&1
+      source /etc/vps/bootstrap.env
+      BASE="https://raw.githubusercontent.com/MahaKoala/VPSsetup/$VPS_SETUP_REF"
+      curl -fLsS --retry 3 --max-time 120 "$BASE/vps-init.sh" -o /usr/local/sbin/vps-init.sh
+      chmod 700 /usr/local/sbin/vps-init.sh && bash -n /usr/local/sbin/vps-init.sh
+      VPS_SETUP_REF="$VPS_SETUP_REF" NONINTERACTIVE=1 RUN_VERIFY=1 /usr/local/sbin/vps-init.sh
+      git clone --quiet https://github.com/MahaKoala/VPSsetup /opt/vpssetup-council
+      git -C /opt/vpssetup-council checkout --quiet "$COUNCIL_REF"
+      install -m 700 /opt/vpssetup-council/council/council-stack.sh /usr/local/sbin/council-stack.sh
+      install -m 700 /opt/vpssetup-council/council/council-lockdown.sh /usr/local/sbin/council-lockdown.sh
+      COUNCIL_SRC_DIR=/opt/vpssetup-council /usr/local/sbin/council-stack.sh
+runcmd:
+  - [bash, /usr/local/sbin/council-firstboot.sh]

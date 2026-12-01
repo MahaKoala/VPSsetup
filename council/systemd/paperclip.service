@@ -1,0 +1,19 @@
+[Unit]
+Description=Paperclip control plane (Aetherian Council)
+After=network-online.target tailscaled.service docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=paperclip
+EnvironmentFile=/etc/default/paperclip
+# The start command is configurable because Paperclip's CLI may change between releases (VERIFY against its docs).
+ExecStart=/bin/bash -lc 'exec ${PAPERCLIP_CMD}'
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,5 @@
+# Paperclip >= 2026.416.0 (fixes CVE-2026-41679). Pin an exact version.
+PAPERCLIP_VERSION=
+# First run interactively once as the paperclip user: npx -y paperclipai@$PAPERCLIP_VERSION onboard --bind tailnet
+PAPERCLIP_CMD="npx -y paperclipai@${PAPERCLIP_VERSION} run"
+DATABASE_URL=postgresql://paperclip:CHANGE_ME@127.0.0.1:5432/paperclip

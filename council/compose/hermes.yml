@@ -1,0 +1,17 @@
+# One Hermes container per API seat. Copy the block per seat; each mounts only its own seat folder.
+name: council-hermes
+x-hermes: &hermes
+  image: ${HERMES_IMAGE}
+  restart: unless-stopped
+  read_only: true
+  tmpfs: ["/tmp"]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  environment:
+    OPENAI_BASE_URL: http://litellm.internal:4000   # LiteLLM, reached over the tailnet in Phase 3 (VERIFY Hermes env names)
+services:
+  sovereign:
+    <<: *hermes
+    env_file: [./seats/sovereign.env]               # this seat's LiteLLM virtual key only
+    volumes: ["/srv/council/seats/sovereign:/home/hermes/seat:ro", "sovereign-state:/home/hermes/.hermes"]
+volumes: { sovereign-state: {} }

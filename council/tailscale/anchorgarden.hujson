@@ -1,0 +1,28 @@
+// Tailnet 3: "AnchorGarden" — its OWN tailnet. Offensive tooling and client engagement data never share a network
+// with the agent workforce. One tag per engagement so engagements cannot see each other.
+// The ONLY link outward: ag-core POSTs sanitized findings to ONE HMAC-signed intake path on council-core, published
+// with Tailscale Funnel (node sharing cannot be used: shared nodes are reachable by users, not by tagged servers).
+// Nothing in the group tailnet can open a connection into this one.
+{
+  "groups": {
+    "group:ag-owners":  ["mo@REPLACE-ANCHORGARDEN-DOMAIN"],
+    "group:ag-testers": []
+  },
+  "tagOwners": {
+    "tag:ag-core":   ["group:ag-owners"],   // findings database, report builder, security bridge
+    "tag:ag-range":  ["group:ag-owners"],   // disposable per-engagement attack boxes (hourly billing, destroyed after)
+    "tag:eng-0001":  ["group:ag-owners"]    // example engagement tag; add one per signed rules of engagement
+  },
+  "grants": [
+    {"src": ["group:ag-owners"],  "dst": ["*"], "ip": ["*"]},
+    {"src": ["group:ag-testers"], "dst": ["tag:eng-0001"], "ip": ["tcp:22"]},
+    {"src": ["tag:ag-range"],     "dst": ["tag:ag-core"], "ip": ["tcp:443"]},       // ranges upload results, nothing else
+    {"src": ["tag:ag-core"],      "dst": ["autogroup:shared"], "ip": ["tcp:443"]}   // push to the shared council intake node
+  ],
+  "ssh": [
+    {"action": "check", "src": ["group:ag-owners"], "dst": ["tag:ag-core", "tag:ag-range"], "users": ["maha", "root"], "checkPeriod": "4h"}
+  ],
+  "tests": [
+    {"src": "tag:ag-range", "deny": ["tag:ag-core:22"], "accept": ["tag:ag-core:443"]}
+  ]
+}

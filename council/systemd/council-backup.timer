@@ -1,0 +1,8 @@
+[Unit]
+Description=Council nightly backup at 07:15 UTC (2:15am ET)
+[Timer]
+OnCalendar=*-*-* 07:15:00
+Persistent=true
+RandomizedDelaySec=600
+[Install]
+WantedBy=timers.target
