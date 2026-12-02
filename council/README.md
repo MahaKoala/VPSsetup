@@ -24,7 +24,7 @@ The original workers do the OS layer; this folder adds the application layer and
 | --- | --- |
 | `roles/common.env` + `roles/<role>.env` | Settings for the original `bootstrap.env` plus `COUNCIL_ROLE` |
 | `cloud-init/council-node.yaml` | One cloud-init for every Council or enclave server (Hetzner, Vultr, DigitalOcean) |
-| `council-stack.sh` | Docker CE (signed repo, userns-remap, log limits), Bitwarden Secrets Manager CLI (`bws`, pinned + checksum), Node 22, one Linux user per plan (`h-claude`, `h-codex`, `h-kimi`, `h-glm`, `h-minimax`, `h-agy`), seat folders, compose files, Paperclip unit, nightly backups |
+| `council-stack.sh` | Docker CE (signed repo, userns-remap, log limits), Bitwarden Secrets Manager CLI (`bws`, pinned + checksum), Node 22, one Linux user per plan (`h-claude`, `h-codex`, `h-kimi`, `h-glm`, `h-minimax`, `h-agy`, `h-grok`), seat folders, compose files, Paperclip unit, nightly backups |
 | `council-lockdown.sh` | Removes public SSH using the original guard, after Tailscale SSH is proven |
 | `compose/` | `data.yml` (Postgres, Redis, LiteLLM, all bound to 127.0.0.1), `ops.yml` (Uptime Kuma), `hermes.yml` (one locked-down container per API seat) |
 | `systemd/` | Paperclip service (version pinned, ≥ 2026.416.0), backup service + timer |

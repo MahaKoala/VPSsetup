@@ -123,6 +123,7 @@ make_harness_user() { # one Linux user per subscription plan; holds only its own
         h-glm|h-minimax) pkg="opencode-ai" ;;
         h-kimi)    pkg="" ;;   # Kimi Code CLI: install per Kimi's docs (VERIFY package name), then `kimi login`
         h-agy)     pkg="" ;;   # Antigravity CLI (agy): install per antigravity.google/docs, sign in inside agy only
+        h-grok)    pkg="" ;;   # Grok Build CLI: download install.sh, review, run as h-grok, sign in inside grok only (Premium+)
     esac
     if [[ -n "$pkg" ]]; then
         sudo -Hiu "$u" npm install -g "$pkg" >/dev/null 2>&1 && _st ok "$u" "$pkg" || _st warn "$u" "$pkg install failed"
