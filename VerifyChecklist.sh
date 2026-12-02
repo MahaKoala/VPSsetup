@@ -324,7 +324,7 @@ elif [[ -z "$VPS_USER" ]] || ! id -u "$VPS_USER" &>/dev/null; then
 else
     # Run brew --version from a CWD the user can read; capture both stdout and stderr.
     brew_v=$(sudo -Hu "$VPS_USER" bash -c \
-        'cd "$HOME"; /home/linuxbrew/.linuxbrew/bin/brew --version 2>&1 | head -1' 2>&1)
+        'cd "$HOME" && /home/linuxbrew/.linuxbrew/bin/brew --version 2>&1 | head -1' 2>&1)
     if echo "$brew_v" | grep -q '^Homebrew'; then
         ok "$brew_v (under $VPS_USER)"
     else
@@ -335,7 +335,7 @@ else
     # Spot-check tools we expect to be installed. -lc loads .profile/.bashrc so
     # shellenv + ~/.local/bin PATH lines apply, mirroring a real login.
     for tool in brew node npm gh starship eza bat fzf zoxide claude lazygit; do
-        if sudo -Hu "$VPS_USER" bash -lc "cd \$HOME; command -v $tool >/dev/null"; then
+        if sudo -Hu "$VPS_USER" bash -lc 'cd "$HOME" && command -v "$1" >/dev/null' _ "$tool"; then
             ok "$tool resolves"
         else
             warn "$tool NOT in PATH for $VPS_USER (or not installed)"

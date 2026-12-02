@@ -75,7 +75,9 @@ append_line_if_missing() {
   chown "$owner:$group" "$file"
 }
 
-run_as_user() { sudo -Hiu "$VPS_USER" bash -lc "$*"; }
+# Read the script from stdin, with optional NAME=value arguments passed to env.
+# Do not add sudo -i: it re-parses command arguments through another login shell.
+run_as_user() { sudo -Hu "$VPS_USER" env "$@" bash -l -s; }
 
 # ---------- 1. Base packages ----------
 echo "--- Base packages ---"
@@ -266,10 +268,13 @@ if [[ "$INSTALL_BREW" == "1" ]]; then
         mkdir -p /home/linuxbrew/.linuxbrew
         chown -R "$VPS_USER:$VPS_USER" /home/linuxbrew
 
-        sudo -Hiu "$VPS_USER" bash -lc '
-          cd "$HOME"
-          NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-        '
+        run_as_user <<'BREW_INSTALL_EOF'
+set -eo pipefail
+cd "$HOME" || exit 1
+# A failed/partial download must not become an empty or partial successful install.
+installer="$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+NONINTERACTIVE=1 /bin/bash -c "$installer"
+BREW_INSTALL_EOF
     fi
 
     # System-wide shellenv covers SSH non-login shells, cron, systemd User=.
@@ -296,18 +301,23 @@ EOF
     # Every sudo-to-user block must `cd "$HOME"` first. sudo -Hu inherits the
     # parent's CWD (typically /root), which the new user cannot read — that's
     # the "current working directory must be readable" error from brew.
-    run_as_user '
-      cd "$HOME"
-      eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
+    run_as_user <<'BREW_SETUP_EOF'
+      set -eo pipefail
+      cd "$HOME" || exit 1
+      brew_env="$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
+      eval "$brew_env"
       brew analytics off || true
       brew update || true
-    '
+BREW_SETUP_EOF
 
     if [[ "$INSTALL_BREW_PACKAGES" == "1" && -n "${BREW_PACKAGES// }" ]]; then
         echo "--- brew install $BREW_PACKAGES ---"
-        sudo -Hiu "$VPS_USER" env BREW_PACKAGES="$BREW_PACKAGES" bash -lc '
-          cd "$HOME"
-          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
+        run_as_user BREW_PACKAGES="$BREW_PACKAGES" <<'BREW_PACKAGES_EOF'
+          set -eo pipefail
+          set -f  # Split the configured package list on whitespace, never glob it.
+          cd "$HOME" || exit 1
+          brew_env="$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
+          eval "$brew_env"
           for pkg in $BREW_PACKAGES; do
             # Tap-prefixed forms (e.g. oven-sh/bun/bun) install via tap; the
             # local "already installed" check expects the leaf name only.
@@ -323,23 +333,27 @@ EOF
               printf "[STATUS] warn|brew %s|install failed\n" "$name"
             fi
           done
-        '
+BREW_PACKAGES_EOF
     fi
 fi
 
 # ---------- 6. Optional: Node via nvm (only if INSTALL_NODE_LTS=1) ----------
 if [[ "$INSTALL_NODE_LTS" == "1" ]]; then
     echo "--- Node LTS via nvm ---"
-    sudo -Hiu "$VPS_USER" env NVM_VERSION="$NVM_VERSION" bash -lc '
-      cd "$HOME"
+    run_as_user NVM_VERSION="$NVM_VERSION" <<'NVM_INSTALL_EOF'
+      set -eo pipefail
+      cd "$HOME" || exit 1
       export NVM_DIR="$HOME/.nvm"
-      [ -s "$NVM_DIR/nvm.sh" ] || curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_VERSION}/install.sh" | bash
+      if [[ ! -s "$NVM_DIR/nvm.sh" ]]; then
+        installer="$(curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_VERSION}/install.sh")"
+        bash -c "$installer"
+      fi
       . "$NVM_DIR/nvm.sh"
       nvm install --lts
       nvm alias default "lts/*"
       corepack enable || true
       node -v; npm -v
-    '
+NVM_INSTALL_EOF
 fi
 
 # ---------- 7. Optional: Docker ----------

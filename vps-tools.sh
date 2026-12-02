@@ -30,16 +30,15 @@ exec > >(tee -a "$LOG") 2>&1
 echo "===== vps-tools @ $(date -Is) ====="
 echo "Installing AI/agent tooling for user: $VPS_USER"
 
-# Run the user-side install via stdin heredoc, NOT `bash -lc "$multi-line"`.
-# `bash -lc` round-trips the script through argv and collapses newlines on
-# some sudo/kernel combos, breaking compound statements. `bash -s` reads the
-# script from stdin where newlines are inviolable.
+# Feed the user script through stdin and avoid sudo -i's extra shell parsing.
+# Direct bash -lc preserves argv too; the heredoc keeps this long script literal.
 #
 # `cd "$HOME"` first because brew refuses to run when CWD is unreadable
 # (e.g. /root after `sudo -Hu` without -i changing directory).
 sudo -Hu "$VPS_USER" bash -l -s <<'INNER_EOF'
 set +e   # don't abort the whole tools run if one upstream is flaky
-cd "$HOME"
+set -o pipefail  # report failed downloads even when the receiving shell succeeds
+cd "$HOME" || exit 1
 
 # [STATUS] kind|step|detail — parsed by vps-init.sh's end-of-install report
 _st() { printf '[STATUS] %s|%s|%s\n' "$1" "$2" "${3:-}"; }

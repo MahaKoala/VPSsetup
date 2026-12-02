@@ -20,6 +20,10 @@ jobs:
         run: python3 tests/check_provisioning.py
       - name: Validate optional Crush and DeepSeek workers
         run: python3 tests/check_vibecode_crush.py
+      - name: Regression tests for user shell execution (mocked, no provisioning)
+        run: python3 tests/check_user_shells.py
+      - name: Real sudo user-shell integration (no provisioning)
+        run: sudo bash tests/check_user_shells_sudo.sh "$(id -un)"
       - name: Shellcheck (error-level diagnostics)
         run: shellcheck --severity=error ./*.sh
       - name: Validate cloud-init schema
