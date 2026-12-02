@@ -24,7 +24,7 @@ The original workers do the OS layer; this folder adds the application layer and
 | --- | --- |
 | `roles/common.env` + `roles/<role>.env` | Settings for the original `bootstrap.env` plus `COUNCIL_ROLE` |
 | `cloud-init/council-node.yaml` | One cloud-init for every Council or enclave server (Hetzner, Vultr, DigitalOcean) |
-| `council-stack.sh` | Docker CE (signed repo, userns-remap, log limits), 1Password CLI, Node 22, one Linux user per plan (`h-claude`, `h-codex`, `h-kimi`, `h-glm`, `h-minimax`, `h-agy`), seat folders, compose files, Paperclip unit, nightly backups |
+| `council-stack.sh` | Docker CE (signed repo, userns-remap, log limits), Bitwarden Secrets Manager CLI (`bws`, pinned + checksum), Node 22, one Linux user per plan (`h-claude`, `h-codex`, `h-kimi`, `h-glm`, `h-minimax`, `h-agy`), seat folders, compose files, Paperclip unit, nightly backups |
 | `council-lockdown.sh` | Removes public SSH using the original guard, after Tailscale SSH is proven |
 | `compose/` | `data.yml` (Postgres, Redis, LiteLLM, all bound to 127.0.0.1), `ops.yml` (Uptime Kuma), `hermes.yml` (one locked-down container per API seat) |
 | `systemd/` | Paperclip service (version pinned, ≥ 2026.416.0), backup service + timer |
@@ -38,9 +38,15 @@ The original workers do the OS layer; this folder adds the application layer and
 2. Wait for `/var/log/council-firstboot.log` to finish. SSH in as `maha`.
 3. Join Tailscale with a **single-use, pre-approved, tagged** key: `sudo tailscale up --auth-key=tskey-... --ssh --accept-dns=true`.
 4. Open a second terminal: `ssh maha@<server>` over the tailnet. Then `sudo council-lockdown.sh`, and delete the provider firewall's SSH rule.
-5. Fill secrets with `op inject`, then start what the role needs (`docker compose -f /srv/council/compose/data.yml up -d`, `systemctl enable --now paperclip`).
+5. Put the server's Bitwarden machine-account token in `/etc/council/bws.token` (0600), run `council/bin/council-secrets.sh <project-id> /srv/council/compose/.env`, then start what the role needs (`docker compose -f /srv/council/compose/data.yml up -d`, `systemctl enable --now paperclip`).
 6. Run `sudo /usr/local/sbin/VerifyChecklist.sh`.
 
 Manual installs flagged by the script (no stable package found): Kimi Code CLI (`h-kimi`) and the Antigravity CLI `agy` (`h-agy`, sign in inside agy only; use it as a subagent from Hermes, never as a model proxy, per Antigravity terms section 6).
 
 Everything marked VERIFY (image tags, Paperclip start command, Hermes image and env names, ports) must be checked against the installed versions before production.
+
+## Secrets: Bitwarden Secrets Manager (replaces 1Password, 1 Dec 2026)
+- One Bitwarden **organization per tailnet**: MahaKoala Group, Sparkle Tax, AnchorGarden. Never share a project across them.
+- Secrets Manager Free (2 users, 3 projects, 3 machine accounts) covers each org for the pilot. The Group org moves to Teams (20 machine accounts) at Phase 3 when it has 5 servers.
+- One machine account per server, read-only on that server's project. Rotate its access token every 90 days and when anyone leaves.
+- Put the token on the server by hand over Tailscale SSH into `/etc/council/bws.token` (0600). It is never in cloud-init user data, git, or shell history.

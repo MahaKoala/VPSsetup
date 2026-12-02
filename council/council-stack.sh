@@ -70,11 +70,29 @@ JSON
     _st ok docker "docker-ce with userns-remap"
 fi
 
-# ---------- 3. 1Password CLI (secrets are injected, never written to git) ----------
-apt_repo 1password https://downloads.1password.com/linux/keys/1password.asc 1password.gpg \
-    "deb [arch=$ARCH signed-by=/etc/apt/keyrings/1password.gpg] https://downloads.1password.com/linux/debian/$ARCH stable main"
-apt-get update -qq && apt-get install -y -qq 1password-cli >/dev/null && _st ok op "1Password CLI"
-# NOTE: 1Password also publishes a debsig policy; add it per their docs for package signature checks.
+# ---------- 3. Bitwarden Secrets Manager CLI (bws); secrets are pulled at runtime, never written to git ----------
+# Mo uses Bitwarden. Each server gets its own machine account with read access to one project only.
+# Pin the release and its SHA-256 from https://github.com/bitwarden/sdk-sm/releases (asset bws-<arch>-unknown-linux-gnu-<ver>.zip).
+BWS_VERSION="${BWS_VERSION:-}"
+BWS_SHA256="${BWS_SHA256:-}"
+if command -v bws >/dev/null; then
+    _st ok bws "$(bws --version 2>/dev/null)"
+elif [[ -n "$BWS_VERSION" && -n "$BWS_SHA256" ]]; then
+    case "$(uname -m)" in x86_64) BWS_ARCH=x86_64 ;; aarch64) BWS_ARCH=aarch64 ;; *) BWS_ARCH="" ;; esac
+    tmp="$(mktemp -d)"
+    url="https://github.com/bitwarden/sdk-sm/releases/download/bws-v${BWS_VERSION}/bws-${BWS_ARCH}-unknown-linux-gnu-${BWS_VERSION}.zip"
+    apt-get install -y -qq unzip >/dev/null
+    if curl -fLsS --retry 3 "$url" -o "$tmp/bws.zip" && echo "$BWS_SHA256  $tmp/bws.zip" | sha256sum -c --quiet -; then
+        unzip -q "$tmp/bws.zip" -d "$tmp" && install -m 755 "$tmp/bws" /usr/local/bin/bws && _st ok bws "v$BWS_VERSION (checksum verified)"
+    else
+        _st warn bws "download or checksum failed; bws not installed"
+    fi
+    rm -rf "$tmp"
+else
+    _st warn bws "set BWS_VERSION and BWS_SHA256 in common.env to install the Bitwarden Secrets Manager CLI"
+fi
+install -d -m 700 /etc/council
+# The machine-account token goes in /etc/council/bws.token (0600, root). Put it there by hand over SSH; never in cloud-init.
 
 # ---------- 4. Directory layout ----------
 install -d -m 755 "$COUNCIL_ROOT" "$COUNCIL_ROOT/compose" "$COUNCIL_ROOT/seats" "$COUNCIL_ROOT/backups"
@@ -125,7 +143,7 @@ install_compose() { # $1 = compose file name in council/compose
     install -m 644 "$SRC_DIR/council/compose/$1" "$COUNCIL_ROOT/compose/$1"
     if [[ ! -f "$COUNCIL_ROOT/compose/.env" ]]; then
         install -m 600 "$SRC_DIR/council/compose/env.example" "$COUNCIL_ROOT/compose/.env"
-        _st warn compose "fill $COUNCIL_ROOT/compose/.env (op inject) before 'docker compose up'"
+        _st warn compose "fill $COUNCIL_ROOT/compose/.env (bin/council-secrets.sh) before 'docker compose up'"
     fi
 }
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Nightly: dump Postgres (if running here), then restic backup of /srv/council and /etc, then prune.
-# Needs RESTIC_REPOSITORY and RESTIC_PASSWORD (from /etc/default/council-backup, filled via 1Password).
+# Needs RESTIC_REPOSITORY and RESTIC_PASSWORD (from /etc/default/council-backup, filled by council-secrets.sh from Bitwarden).
 set -Eeuo pipefail
 : "${RESTIC_REPOSITORY:?}" "${RESTIC_PASSWORD:?}"
 DUMP_DIR=/srv/council/backups

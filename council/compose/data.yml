@@ -27,7 +27,7 @@ services:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
       STORE_MODEL_IN_DB: "False"
-    env_file: [./providers.env]                   # provider API keys, injected from 1Password
+    env_file: [./providers.env]                   # provider API keys, written by bin/council-secrets.sh from Bitwarden
     volumes: ["./litellm-config.yaml:/app/config.yaml:ro"]
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     ports: ["127.0.0.1:4000:4000"]
