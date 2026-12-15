@@ -19,18 +19,24 @@ run_sync() {
     FAIL2BAN_CRON_FILE="$tmp/cron" \
     FAIL2BAN_UNIT_DIR="$tmp/units" \
     FAIL2BAN_EXPIRE_SCRIPT="$tmp/expire-installed.sh" \
+    FAIL2BAN_TAILNET_FILE="$tmp/01-tailnet-allowlist.conf" \
     FAIL2BAN_IGNOREIP="108.227.210.79" \
     FAIL2BAN_IGNOREIP_UNTIL="2027-03-15" \
+    FAIL2BAN_IGNORE_TAILNET="${FAIL2BAN_IGNORE_TAILNET:-1}" \
+    INSTALL_TAILSCALE="${INSTALL_TAILSCALE:-1}" \
     FAIL2BAN_NOW="$1" \
     FAIL2BAN_SKIP_EXPIRY_JOB=1 \
     FAIL2BAN_SKIP_SYSTEMCTL=1 \
     bash -c "$fn"$'\n''sync_fail2ban_owner_allowlist'
 }
+union='127.0.0.1/8 ::1 108.227.210.79 100.64.0.0/10 fd7a:115c:a1e0::/48'
+tailnet_only='127.0.0.1/8 ::1 100.64.0.0/10 fd7a:115c:a1e0::/48'
 
 run_sync 2026-12-15
 grep -q '^\[DEFAULT\]$' "$tmp/00-owner-allowlist.conf"
-grep -q '^ignoreip = 127.0.0.1/8 ::1 108.227.210.79$' "$tmp/00-owner-allowlist.conf"
-echo "PASS: allow-list written before 2027-03-15"
+grep -qx "ignoreip = ${union}" "$tmp/00-owner-allowlist.conf"
+grep -qx "ignoreip = ${union}" "$tmp/01-tailnet-allowlist.conf"
+echo "PASS: owner+tailnet union written before 2027-03-15 (both jail.d files)"
 
 run_sync 2027-03-14
 grep -q '108.227.210.79' "$tmp/00-owner-allowlist.conf"
@@ -38,13 +44,25 @@ echo "PASS: allow-list still present on 2027-03-14"
 
 run_sync 2027-03-15
 [[ ! -e "$tmp/00-owner-allowlist.conf" ]]
-echo "PASS: allow-list removed on 2027-03-15"
+grep -qx "ignoreip = ${tailnet_only}" "$tmp/01-tailnet-allowlist.conf"
+if grep -q '108.227.210.79' "$tmp/01-tailnet-allowlist.conf"; then
+    echo "FAIL: owner IP survived in the tailnet file" >&2
+    exit 1
+fi
+echo "PASS: on 2027-03-15 the owner file is gone and the tailnet ranges stay"
 
 run_sync 2026-12-15
 [[ -f "$tmp/00-owner-allowlist.conf" ]]
 run_sync 2027-03-16
 [[ ! -e "$tmp/00-owner-allowlist.conf" ]]
-echo "PASS: allow-list removed after the until date"
+grep -qx "ignoreip = ${tailnet_only}" "$tmp/01-tailnet-allowlist.conf"
+echo "PASS: after the until date only the tailnet allow-list remains"
+
+FAIL2BAN_IGNORE_TAILNET=0 INSTALL_TAILSCALE=0 run_sync 2027-03-16
+[[ ! -e "$tmp/00-owner-allowlist.conf" ]]
+[[ ! -e "$tmp/01-tailnet-allowlist.conf" ]]
+echo "PASS: neither allow-list file when Tailscale and the tailnet flag are off"
+unset FAIL2BAN_IGNORE_TAILNET INSTALL_TAILSCALE
 
 # Expiry job: before the date it leaves the file; on the date it deletes it and itself.
 cp "$ROOT/vps-fail2ban-allowlist-expire.sh" "$tmp/expire.sh"
@@ -66,11 +84,14 @@ bash "$tmp/expire.sh"
 [[ -f "$tmp/cron" ]]
 echo "PASS: expiry job is a no-op before the until date"
 
+printf '%s\n' '[DEFAULT]' "ignoreip = ${union}" > "$tmp/01-tailnet-allowlist.conf"
 FAIL2BAN_ALLOWLIST_FILE="$tmp/00-owner-allowlist.conf" \
+FAIL2BAN_TAILNET_FILE="$tmp/01-tailnet-allowlist.conf" \
 FAIL2BAN_ALLOWLIST_STATE="$tmp/state.env" \
 FAIL2BAN_CRON_FILE="$tmp/cron" \
 FAIL2BAN_UNIT_DIR="$tmp/units" \
 FAIL2BAN_IGNOREIP_UNTIL="2027-03-15" \
+FAIL2BAN_IGNORE_TAILNET=1 \
 FAIL2BAN_NOW="2027-03-15" \
 FAIL2BAN_SKIP_SYSTEMCTL=1 \
 FAIL2BAN_EXPIRE_REMOVE_SELF=1 \
@@ -79,7 +100,12 @@ bash "$tmp/expire.sh"
 [[ ! -e "$tmp/cron" ]]
 [[ ! -e "$tmp/units/vps-fail2ban-allowlist.timer" ]]
 [[ ! -e "$tmp/expire.sh" ]]
-echo "PASS: expiry job removed the allow-list, timer, cron entry, and itself"
+grep -qx "ignoreip = ${tailnet_only}" "$tmp/01-tailnet-allowlist.conf"
+if grep -q '108.227.210.79' "$tmp/01-tailnet-allowlist.conf"; then
+    echo "FAIL: expiry job left the owner IP in the tailnet file" >&2
+    exit 1
+fi
+echo "PASS: expiry job removed the owner list and itself, and kept the tailnet ranges"
 
 # Built-in key is valid OpenSSH material and is installed in addition to env keys.
 key="$(awk -F'"' '/^MAHA_BUILTIN_SSH_KEY=/{print $2; exit}' "$ROOT/vps-bootstrap.sh")"

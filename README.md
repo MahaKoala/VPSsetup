@@ -86,7 +86,7 @@ You will want these in hand:
 
 `SSH_ID` defaults to `mahakoala` and `SSH_ID_TYPED_KEYS` defaults to `ED25519 ECDSA RSA` (a typed URL that 404s is only a warning). Bootstrap always installs the built-in `mahakoala-vps-access` public key and **adds** any `SSH_AUTHORIZED_KEYS` you set. Every line is checked with `ssh-keygen -lf`.
 
-`FAIL2BAN_IGNOREIP` defaults to `108.227.210.79` and `FAIL2BAN_IGNOREIP_UNTIL` defaults to `2027-03-15`. This repository is public, so that address is visible on purpose. Before the until date, fail2ban ignores it (plus localhost). On that date a daily job deletes the allow-list, reloads fail2ban, and removes itself.
+`FAIL2BAN_IGNOREIP` defaults to `108.227.210.79` and `FAIL2BAN_IGNOREIP_UNTIL` defaults to `2027-03-15`. This repository is public, so that address is visible on purpose. Before the until date, fail2ban ignores it (plus localhost). On that date a daily job deletes that allow-list, reloads fail2ban, and removes itself. `FAIL2BAN_IGNORE_TAILNET` defaults to `1`: while Tailscale is enabled (`INSTALL_TAILSCALE`), fail2ban also permanently ignores the Tailscale ranges `100.64.0.0/10` and `fd7a:115c:a1e0::/48`. That file does not expire. Because a later `jail.d` file replaces `ignoreip` instead of appending, each file that sets it carries the full union, so the owner address is not dropped while both files exist, and the Tailscale ranges remain after the owner list expires. Set `FAIL2BAN_IGNORE_TAILNET=0` or `INSTALL_TAILSCALE=0` to remove the Tailscale file. `VerifyChecklist.sh` prints the effective list from `fail2ban-client get sshd ignoreip`.
 
 ### Path A — one-line installer (Ubuntu or Debian, cloud-init not required)
 

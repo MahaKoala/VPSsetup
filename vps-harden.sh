@@ -33,6 +33,7 @@ source "$ENV_FILE"
 : "${ENABLE_FAIL2BAN:=1}"
 : "${FAIL2BAN_IGNOREIP:=108.227.210.79}"
 : "${FAIL2BAN_IGNOREIP_UNTIL:=2027-03-15}"
+: "${FAIL2BAN_IGNORE_TAILNET:=1}"
 : "${ENABLE_UNATTENDED:=1}"
 : "${UNATTENDED_AUTOREBOOT:=true}"
 : "${UNATTENDED_AUTOREBOOT_TIME:=03:30}"
@@ -472,11 +473,15 @@ if bool "$ENABLE_UFW"; then
 fi
 
 # Owner allow-list is active only while today's date is strictly before
-# FAIL2BAN_IGNOREIP_UNTIL. FAIL2BAN_NOW overrides the clock in tests.
+# FAIL2BAN_IGNOREIP_UNTIL. The tailnet file does not expire.
+# jail.d is applied in lexical order and a later ignoreip replaces the
+# earlier one, so every file that sets ignoreip carries the full union.
+# FAIL2BAN_NOW overrides the clock in tests.
 sync_fail2ban_owner_allowlist() {
-    local file today until ips token ignoreip expire_src expire_dst
-    local state cron unit_dir
+    local file tailnet_file today until ips token ignoreip expire_src expire_dst
+    local state cron unit_dir owner_active tailnet_active
     file="${FAIL2BAN_ALLOWLIST_FILE:-/etc/fail2ban/jail.d/00-owner-allowlist.conf}"
+    tailnet_file="${FAIL2BAN_TAILNET_FILE:-/etc/fail2ban/jail.d/01-tailnet-allowlist.conf}"
     state="${FAIL2BAN_ALLOWLIST_STATE:-/etc/vps/fail2ban-allowlist.env}"
     cron="${FAIL2BAN_CRON_FILE:-/etc/cron.d/vps-fail2ban-allowlist}"
     unit_dir="${FAIL2BAN_UNIT_DIR:-/etc/systemd/system}"
@@ -485,15 +490,15 @@ sync_fail2ban_owner_allowlist() {
     ips="${FAIL2BAN_IGNOREIP:-108.227.210.79}"
     expire_dst="${FAIL2BAN_EXPIRE_SCRIPT:-/usr/local/sbin/vps-fail2ban-allowlist-expire.sh}"
 
-    [[ "$until" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || {
-        echo "ERROR: FAIL2BAN_IGNOREIP_UNTIL must be YYYY-MM-DD (got ${until})" >&2
-        return 1
+    write_ignoreip_file() {
+        local path="$1" value="$2"
+        mkdir -p "$(dirname "$path")"
+        printf '[DEFAULT]\nignoreip = %s\n' "$value" > "$path"
+        chmod 644 "$path"
     }
-    [[ "$today" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || {
-        echo "ERROR: FAIL2BAN_NOW must be YYYY-MM-DD (got ${today})" >&2
-        return 1
+    flag_on() {
+        [[ "$1" == "1" || "$1" == "true" || "$1" == "yes" ]]
     }
-
     remove_fail2ban_allowlist_job() {
         rm -f "$file" "$state" "$cron" \
             "${unit_dir}/vps-fail2ban-allowlist.service" \
@@ -504,29 +509,70 @@ sync_fail2ban_owner_allowlist() {
         fi
     }
 
-    # ISO dates sort lexicographically. Active only while today is strictly
-    # before UNTIL; the UNTIL date itself is already expired.
-    if [[ "${1:-}" == "--off" || -z "$ips" ]] || [[ ! "$today" < "$until" ]]; then
-        echo "fail2ban owner allow-list inactive (today ${today}, until ${until})."
+    if [[ "${1:-}" == "--off" ]]; then
+        echo "fail2ban allow-lists removed (fail2ban disabled)."
         remove_fail2ban_allowlist_job
+        rm -f "$tailnet_file"
         return 0
     fi
 
-    ignoreip="127.0.0.1/8 ::1"
-    # shellcheck disable=SC2086
-    for token in $ips; do
-        ignoreip+=" ${token}"
-    done
-    mkdir -p "$(dirname "$file")" "$(dirname "$state")"
-    cat > "$file" <<EOF
-[DEFAULT]
-ignoreip = ${ignoreip}
-EOF
-    chmod 644 "$file"
-    printf 'FAIL2BAN_IGNOREIP_UNTIL=%q\n' "$until" > "$state"
-    chmod 600 "$state"
-    echo "fail2ban owner allow-list written until ${until}: ${ignoreip}"
+    [[ "$until" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || {
+        echo "ERROR: FAIL2BAN_IGNOREIP_UNTIL must be YYYY-MM-DD (got ${until})" >&2
+        return 1
+    }
+    [[ "$today" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || {
+        echo "ERROR: FAIL2BAN_NOW must be YYYY-MM-DD (got ${today})" >&2
+        return 1
+    }
 
+    # Same "Tailscale is set up" switch as the tailscale0 firewall rule's
+    # host setup: INSTALL_TAILSCALE. FAIL2BAN_IGNORE_TAILNET can turn the
+    # permanent ranges off without uninstalling Tailscale.
+    owner_active=0
+    tailnet_active=0
+    if [[ -n "$ips" && "$today" < "$until" ]]; then
+        owner_active=1
+    fi
+    if flag_on "${FAIL2BAN_IGNORE_TAILNET:-1}" && flag_on "${INSTALL_TAILSCALE:-1}"; then
+        tailnet_active=1
+    fi
+
+    ignoreip="127.0.0.1/8 ::1"
+    if (( owner_active )); then
+        # shellcheck disable=SC2086
+        for token in $ips; do
+            ignoreip+=" ${token}"
+        done
+    fi
+    if (( tailnet_active )); then
+        ignoreip+=" 100.64.0.0/10 fd7a:115c:a1e0::/48"
+    fi
+
+    if (( owner_active )); then
+        write_ignoreip_file "$file" "$ignoreip"
+        mkdir -p "$(dirname "$state")"
+        {
+            printf 'FAIL2BAN_IGNOREIP_UNTIL=%q\n' "$until"
+            printf 'FAIL2BAN_IGNORE_TAILNET=%q\n' "$tailnet_active"
+        } > "$state"
+        chmod 600 "$state"
+        echo "fail2ban owner allow-list written until ${until}: ${ignoreip}"
+    else
+        echo "fail2ban owner allow-list inactive (today ${today}, until ${until})."
+        remove_fail2ban_allowlist_job
+    fi
+
+    if (( tailnet_active )); then
+        write_ignoreip_file "$tailnet_file" "$ignoreip"
+        echo "fail2ban tailnet allow-list kept: ${ignoreip}"
+    else
+        rm -f "$tailnet_file"
+        echo "fail2ban tailnet allow-list removed."
+    fi
+
+    if (( ! owner_active )); then
+        return 0
+    fi
     [[ "${FAIL2BAN_SKIP_EXPIRY_JOB:-}" == "1" ]] && return 0
 
     expire_src="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)/vps-fail2ban-allowlist-expire.sh"

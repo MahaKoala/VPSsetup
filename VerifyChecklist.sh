@@ -270,6 +270,12 @@ else
         else
             warn "sshd jail not configured in fail2ban"
         fi
+        ignoreip="$(fail2ban-client get sshd ignoreip 2>/dev/null || true)"
+        if [[ -n "$ignoreip" ]]; then
+            ok "sshd ignoreip: ${ignoreip}"
+        else
+            warn "could not read sshd ignoreip (fail2ban-client get sshd ignoreip)"
+        fi
     else
         warn "skipping fail2ban-client status (need root)"
     fi

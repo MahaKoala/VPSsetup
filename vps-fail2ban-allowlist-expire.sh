@@ -5,17 +5,25 @@
 set -Eeuo pipefail
 
 ALLOWLIST="${FAIL2BAN_ALLOWLIST_FILE:-/etc/fail2ban/jail.d/00-owner-allowlist.conf}"
+TAILNET_FILE="${FAIL2BAN_TAILNET_FILE:-/etc/fail2ban/jail.d/01-tailnet-allowlist.conf}"
 STATE="${FAIL2BAN_ALLOWLIST_STATE:-/etc/vps/fail2ban-allowlist.env}"
 CRON_FILE="${FAIL2BAN_CRON_FILE:-/etc/cron.d/vps-fail2ban-allowlist}"
 UNIT_DIR="${FAIL2BAN_UNIT_DIR:-/etc/systemd/system}"
 TIMER_NAME="vps-fail2ban-allowlist.timer"
+TAILNET_RANGES="100.64.0.0/10 fd7a:115c:a1e0::/48"
 
-if [[ -z "${FAIL2BAN_IGNOREIP_UNTIL:-}" && -r "$STATE" ]]; then
+env_until="${FAIL2BAN_IGNOREIP_UNTIL-}"
+env_tailnet="${FAIL2BAN_IGNORE_TAILNET-}"
+if [[ -r "$STATE" ]]; then
     # shellcheck disable=SC1090
     source "$STATE"
 fi
+[[ -n "$env_until" ]] && FAIL2BAN_IGNOREIP_UNTIL="$env_until"
+[[ -n "$env_tailnet" ]] && FAIL2BAN_IGNORE_TAILNET="$env_tailnet"
 UNTIL="${FAIL2BAN_IGNOREIP_UNTIL:-2027-03-15}"
 TODAY="${FAIL2BAN_NOW:-$(date +%Y-%m-%d)}"
+KEEP_TAILNET=0
+[[ "${FAIL2BAN_IGNORE_TAILNET:-0}" == "1" || "${FAIL2BAN_IGNORE_TAILNET:-0}" == "true" || "${FAIL2BAN_IGNORE_TAILNET:-0}" == "yes" ]] && KEEP_TAILNET=1
 
 [[ "$UNTIL" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || {
     echo "ERROR: FAIL2BAN_IGNOREIP_UNTIL must be YYYY-MM-DD (got ${UNTIL})" >&2
@@ -32,7 +40,16 @@ if [[ "$TODAY" < "$UNTIL" ]]; then
 fi
 
 echo "fail2ban owner allow-list expired on ${UNTIL} (today ${TODAY}). Removing it."
-rm -f "$ALLOWLIST" "$STATE"
+rm -f "$ALLOWLIST"
+if (( KEEP_TAILNET )); then
+    mkdir -p "$(dirname "$TAILNET_FILE")"
+    printf '[DEFAULT]\nignoreip = 127.0.0.1/8 ::1 %s\n' "$TAILNET_RANGES" > "$TAILNET_FILE"
+    chmod 644 "$TAILNET_FILE"
+    echo "fail2ban tailnet allow-list kept after owner expiry: 127.0.0.1/8 ::1 ${TAILNET_RANGES}"
+else
+    rm -f "$TAILNET_FILE"
+fi
+rm -f "$STATE"
 
 if [[ "${FAIL2BAN_SKIP_SYSTEMCTL:-}" != "1" ]] && command -v systemctl >/dev/null 2>&1; then
     if systemctl is-active --quiet fail2ban 2>/dev/null; then
