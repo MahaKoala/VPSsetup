@@ -40,7 +40,8 @@ Each worker reads the saved `/etc/vps/bootstrap.env`, and **none requires cloud-
 All defaults are defined in [`bootstrap.env`](bootstrap.env). Particularly important:
 
 - `VPS_USER` and `VPS_HOSTNAME` set user and optional explicit FQDN.
-- `SSH_ID` + `SSH_ID_TYPED_KEYS="RSA ECDSA-SK"` select validated public-key sources; `SSH_GH_USER` and `SSH_AUTHORIZED_KEYS` are alternatives.
+- `SSH_ID` defaults to `mahakoala`. `SSH_ID_TYPED_KEYS` defaults to `ED25519 ECDSA RSA` (typed fetches warn on 404). `SSH_GH_USER` is optional. `SSH_AUTHORIZED_KEYS` adds extra keys; bootstrap always also installs the built-in `mahakoala-vps-access` key and validates every line with `ssh-keygen -lf`.
+- `FAIL2BAN_IGNOREIP` defaults to `108.227.210.79` (this repository is public, so that address is visible on purpose). `FAIL2BAN_IGNOREIP_UNTIL` defaults to `2027-03-15`. Before that date, harden writes a fail2ban `ignoreip` jail that also keeps localhost. On that date a daily timer or cron job deletes the jail, reloads fail2ban, and removes itself.
 - `FIRST_LOGIN_PASSWORD_PROMPT=0` means a **new** admin has no preset password and no first-login prompt. Password auth over SSH is disabled separately.
 - `SWAP_MODE=auto`, `SWAP_PERCENT=50`, `SWAP_MIN_MB=512`, `SWAP_MAX_MB=4096` and disk reserve control swap on any RAM size.
 - `INSTALL_BREW=0`, `INSTALL_TOOLS=0`, `INSTALL_VIBECODE_CRUSH=0`: optional AI tool installations are opt-in.

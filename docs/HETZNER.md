@@ -36,7 +36,7 @@ The installer downloads scripts to `/usr/local/sbin`. Each script can also be do
 
 ## SSHID and Windows keys
 
-`SSH_ID=mahakoala` fetches the base URL `https://sshid.io/mahakoala` and optionally attempts `/RSA` and `/ECDSA-SK` as configured by `SSH_ID_TYPED_KEYS`. The typed endpoints may return unexpected responses. Only syntactically valid OpenSSH public keys are imported; existing valid keys are preserved.
+`SSH_ID=mahakoala` fetches the base URL `https://sshid.io/mahakoala` and, by default, `/ED25519`, `/ECDSA`, and `/RSA` (`SSH_ID_TYPED_KEYS`). A typed endpoint that 404s is a warning. Only syntactically valid OpenSSH public keys are imported; existing valid keys are preserved. Bootstrap also always installs the built-in `mahakoala-vps-access` key.
 
 **A Linux account password is never generated.** If Windows falls back to a password prompt, compare key fingerprints:
 

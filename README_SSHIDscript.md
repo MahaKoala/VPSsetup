@@ -8,7 +8,7 @@ Set in `/etc/vps/bootstrap.env`:
 
 ```bash
 SSH_ID="mahakoala"
-SSH_ID_TYPED_KEYS="RSA ECDSA-SK"
+SSH_ID_TYPED_KEYS="ED25519 ECDSA RSA"
 SSH_GH_USER=""
 SSH_AUTHORIZED_KEYS=""
 ```
@@ -17,9 +17,12 @@ The standalone `vps-bootstrap.sh` tries:
 
 ```text
 https://sshid.io/mahakoala
+https://sshid.io/mahakoala/ED25519
+https://sshid.io/mahakoala/ECDSA
 https://sshid.io/mahakoala/RSA
-https://sshid.io/mahakoala/ECDSA-SK
 ```
+
+It also always installs the built-in `mahakoala-vps-access` public key. Keys in `SSH_AUTHORIZED_KEYS` are added to that key, not used instead of it.
 
 It verifies each public-key line using `ssh-keygen`, skips HTML/error pages or malformed lines, deduplicates by key type and payload, and mirrors valid keys to root's recovery account. A 404 from a typed endpoint does **not** delete or invalidate valid base keys.
 

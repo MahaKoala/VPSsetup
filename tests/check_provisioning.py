@@ -28,7 +28,8 @@ for setting in (
 
 worker_names = (
     "vps-swap.sh", "vps-bootstrap.sh", "vps-harden.sh",
-    "vps-finalize-lockdown.sh", "vps-tools.sh", "VerifyChecklist.sh",
+    "vps-finalize-lockdown.sh", "vps-fail2ban-allowlist-expire.sh",
+    "vps-tools.sh", "VerifyChecklist.sh",
 )
 installer = (ROOT / "vps-init.sh").read_text()
 for worker in worker_names:
@@ -80,6 +81,7 @@ assert "kill -HUP" in finalize_text
 assert "FIRST_LOGIN_PASSWORD_PROMPT" in (ROOT / "vps-bootstrap.sh").read_text()
 assert "ECDSA-SK" in (ROOT / "vps-bootstrap.sh").read_text()
 subprocess.run(["bash", str(ROOT / "tests" / "check_finalize_no_login.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_fail2ban_allowlist.sh")], check=True)
 
 script = ROOT / "tests" / "_firstboot_extracted.sh"
 try:

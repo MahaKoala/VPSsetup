@@ -84,6 +84,10 @@ You will want these in hand:
   - Raw `authorized_keys` content
 - A Tailscale auth key *(strongly recommended)* — generate at [login.tailscale.com/admin/settings/keys](https://login.tailscale.com/admin/settings/keys). Make it **ephemeral**, **tagged** (e.g. `tag:vps`), and short-lived (1 hour is plenty). The tag(s) you choose at key generation **must already exist** in `tagOwners` in your `tailscale.json` ACL — the script defaults to using those tags as-is and *not* overriding them with `--advertise-tags`, which is the safe path.
 
+`SSH_ID` defaults to `mahakoala` and `SSH_ID_TYPED_KEYS` defaults to `ED25519 ECDSA RSA` (a typed URL that 404s is only a warning). Bootstrap always installs the built-in `mahakoala-vps-access` public key and **adds** any `SSH_AUTHORIZED_KEYS` you set. Every line is checked with `ssh-keygen -lf`.
+
+`FAIL2BAN_IGNOREIP` defaults to `108.227.210.79` and `FAIL2BAN_IGNOREIP_UNTIL` defaults to `2027-03-15`. This repository is public, so that address is visible on purpose. Before the until date, fail2ban ignores it (plus localhost). On that date a daily job deletes the allow-list, reloads fail2ban, and removes itself.
+
 ### Path A — one-line installer (Ubuntu or Debian, cloud-init not required)
 
 The one-line installer downloads the **shared** worker scripts, then runs swap, bootstrap, hardening, and optional tools. Unlike the old design, `vps-init.sh` does **not** embed separate worker copies.

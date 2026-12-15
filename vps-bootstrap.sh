@@ -85,10 +85,13 @@ source "$ENV_FILE"
 : "${VPS_HOSTNAME:=}"
 : "${VPS_HOSTNAME_PREFIX:=deployeddigital}"
 : "${VPS_ROLE:=dev}"
-: "${SSH_ID:=}"
-: "${SSH_ID_TYPED_KEYS:=RSA ECDSA-SK}"
+: "${SSH_ID:=mahakoala}"
+: "${SSH_ID_TYPED_KEYS:=ED25519 ECDSA RSA}"
 : "${SSH_GH_USER:=}"
 : "${SSH_AUTHORIZED_KEYS:=}"
+# Always installed for the admin user. Operator SSH_AUTHORIZED_KEYS is added
+# to this key; it does not replace it. ssh-keygen -lf validates it with the rest.
+MAHA_BUILTIN_SSH_KEY="ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQCq5NL3khL6TTfPWWJRElPS61rS+0gSlfdTm35TyztFCGXtRCd1cZgOVio15+Oqy5xra7T05/DRTCtB840+cR7y3VvlKGe68HUYYNmhT0nTxeLugoOOO9JaHGHcy64TfnueJfLmts6BTWkZEauMos32vaILeQKzEr1tBj0PjOUhfuyr0toBhzqWE4j13ulX0Ty/DVAX+IkGKUi7lkk3ndCrza5TMuzFfMwAxCBD3sDFjioV2NQhiPu8nr/4dwxIfl/rtzRgamnhqtLeWdST34YdCTIWYcjYpJmLqrP4WrQJsSUMMqjOrRkZS6Gd3hWrPAi4fmvtffJLk69ymlDBp9zzzJr4Rf0lbOvnbPbCqB4wCmmfq1W4x/VUOqQOe75F1V2vD2jDmcK7hDavw7y1J3ndbTc0LuUwpN8qI4ftlLQfTZmmvVhTsAu7urQCA8UfeMubVOqPr9Rokf8diDWABGVMqbwIZrHiLiNIvJGLl8mKe8Z95v5N37mXmmPKGsJgoCtfrOMiRY0AnC87JL2pIYQj/sEXLccqldsZx+MiSsfBOCNbKfdrPSnzQtrfwfZQBY4tlQK5kfSJDcV6KYnkug1Nnt4+pvsOk37aQslSuzWSpApo9mqMQevoRnuJVvYvVUxzss9AKGySQx7NsmhHLm/wxfO3x8pnGBHwPWMmxLhEvQ== mahakoala-vps-access"
 : "${ENABLE_PASSWORDLESS_SUDO:=1}"
 : "${FIRST_LOGIN_PASSWORD_PROMPT:=0}"
 : "${INSTALL_BREW:=0}"
@@ -262,6 +265,9 @@ if [[ -n "$SSH_ID" ]]; then
     done
 fi
 [[ -n "$SSH_GH_USER" ]] && fetch_keys "github/$SSH_GH_USER" "https://github.com/$SSH_GH_USER.keys"
+# Built-in key first so a failed fetch still leaves a validated login.
+# add_keys dedupes by key type and blob, including keys that sshid.io also returns.
+add_keys "builtin" "$MAHA_BUILTIN_SSH_KEY"
 [[ -n "$SSH_AUTHORIZED_KEYS" ]] && add_keys "env" "$SSH_AUTHORIZED_KEYS"
 
 # Fail early: an empty authorized_keys means the later AllowUsers/key-only

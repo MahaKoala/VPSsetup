@@ -41,7 +41,8 @@ else
     new_config=1
 fi
 : "${VPS_USER:=maha}"
-: "${SSH_ID:=}"
+: "${SSH_ID:=mahakoala}"
+: "${SSH_ID_TYPED_KEYS:=ED25519 ECDSA RSA}"
 : "${SSH_GH_USER:=}"
 : "${SSH_AUTHORIZED_KEYS:=}"
 : "${INSTALL_BREW:=0}"
@@ -119,7 +120,7 @@ if [[ "${INSTALL_TOOLS:-0}" == "1" && "${INSTALL_BREW:-0}" != "1" ]]; then
 fi
 
 echo "Downloading shared standalone worker scripts from $BASE"
-for script in vps-swap.sh vps-bootstrap.sh vps-harden.sh vps-finalize-lockdown.sh vps-tools.sh VerifyChecklist.sh; do
+for script in vps-swap.sh vps-bootstrap.sh vps-harden.sh vps-finalize-lockdown.sh vps-fail2ban-allowlist-expire.sh vps-tools.sh VerifyChecklist.sh; do
     download "$script" "/usr/local/sbin/$script"
     chmod 700 "/usr/local/sbin/$script"
     bash -n "/usr/local/sbin/$script"
