@@ -103,9 +103,34 @@ config_locks_root() {
     return 0
 }
 
+hup_listening_sshd() {
+    local port="${SSH_PORT:-22}" pid comm seen="" signaled=0
+    command -v ss >/dev/null 2>&1 || return 1
+    while read -r pid; do
+        [[ -n "$pid" && "$seen" != *"|$pid|"* ]] || continue
+        seen="${seen}|${pid}|"
+        comm=""
+        if [[ -r "/proc/${pid}/comm" ]]; then
+            comm="$(tr -d '[:space:]' < "/proc/${pid}/comm")"
+        fi
+        case "$comm" in
+            sshd|sshd-*) ;;
+            *)
+                echo "WARN: port ${port} listener pid ${pid} (${comm:-unknown}) is not sshd. Not signaling it." >&2
+                return 1
+                ;;
+        esac
+        kill -HUP "$pid"
+        echo "Sent SIGHUP to sshd listener pid ${pid}."
+        signaled=1
+    done < <(ss -Htlnp "sport = :${port}" 2>/dev/null | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u)
+    (( signaled ))
+}
+
 reload_sshd() {
-    # Reload only. Restarting ssh while ssh.socket still holds the port
-    # makes the new sshd fail to bind, then systemd SIGKILLs the old one.
+    # Reload or SIGHUP only. Never start or restart: a new sshd cannot bind
+    # while the existing listener still holds the port, and systemd then
+    # SIGKILLs that listener.
     local unit
     if command -v systemctl >/dev/null 2>&1; then
         for unit in ssh.service sshd.service; do
@@ -115,6 +140,9 @@ reload_sshd() {
                 return 0
             fi
         done
+    fi
+    if hup_listening_sshd; then
+        return 0
     fi
     if [[ -r /run/sshd.pid ]]; then
         kill -HUP "$(cat /run/sshd.pid)"
