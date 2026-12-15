@@ -166,7 +166,7 @@ Root SSH stays key-only until that login succeeds. It is not disabled early.
 Log in ONCE as ${VPS_USER} with your public key:
     ssh ${VPS_USER}@<server-ip-or-hostname>
 
-After sshd records "Accepted publickey for ${VPS_USER}", root login is removed
+After sshd accepts a key login for ${VPS_USER}, root login is removed
 (PermitRootLogin no, root dropped from AllowUsers). The check runs about once
 a minute via vps-finalize-lockdown.timer on every target (container, pod, or VM).
 To apply it immediately after the login:

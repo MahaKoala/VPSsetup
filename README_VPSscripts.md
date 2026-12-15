@@ -27,7 +27,7 @@ sudo /usr/local/sbin/VerifyChecklist.sh
 | `vps-swap.sh` | 50% of detected RAM by default; bounded, disk-space-aware, preserves existing swap |
 | `vps-bootstrap.sh` | Installs base packages, creates configurable user, fetches and validates keys, optional Homebrew |
 | `vps-harden.sh` | Enforces effective OpenSSH configuration, keeps root key-login until the new user has logged in, manages project UFW rules without resetting unrelated ones, Fail2Ban, updates, sysctl, Tailscale |
-| `vps-finalize-lockdown.sh` | After `Accepted publickey for <user>`, sets `PermitRootLogin no`, drops root from `AllowUsers`, checks `sshd -t`, reloads ssh, and disables its timer |
+| `vps-finalize-lockdown.sh` | After sshd records a key login for the new user, sets `PermitRootLogin no`, drops root from `AllowUsers`, checks `sshd -t`, reloads ssh, and disables its timer |
 | `vps-tools.sh` | Optional complete AI/dev suite; use `INSTALL_TOOLS=1` |
 | `vps-vibecode-crush.sh` | Optional Crush provider profiles, MCP/LSP setup, and slash commands; `INSTALL_VIBECODE_CRUSH=1` |
 | `vps-deepseek-superagent.sh` | Optional research source staging only; `STAGE_DEEPSEEK_SUPERAGENT=1`, never runs it |

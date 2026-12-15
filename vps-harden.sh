@@ -59,9 +59,9 @@ TAILSCALE_AUTHKEY="${TAILSCALE_AUTHKEY%[;\"\']}"
 export DEBIAN_FRONTEND=noninteractive
 bool() { [[ "$1" == "1" || "$1" == "true" || "$1" == "yes" ]]; }
 
-# Root stays key-only until vps-finalize-lockdown.sh sees
-# "Accepted publickey for $VPS_USER". These are replaced once that evidence
-# exists, including on a later harden re-run.
+# Root stays key-only until vps-finalize-lockdown.sh sees an sshd record of
+# a key login for $VPS_USER. These are replaced once that evidence exists,
+# including on a later harden re-run.
 root_login_policy="$PERMIT_ROOT_LOGIN"
 include_root_in_allow=0
 [[ "$PERMIT_ROOT_LOGIN" != "no" ]] && include_root_in_allow=1
@@ -307,7 +307,13 @@ if bool "$HARDEN_SSH"; then
     # Transition from socket activation only AFTER sshd -t and the
     # effective-policy checks have passed. A failed validation must not mask
     # ssh.socket and leave an otherwise healthy server without SSH on reboot.
-    systemctl disable --now ssh.socket 2>/dev/null || true
+    #
+    # Do not `disable --now` ssh.socket. On Ubuntu 24.04 that stops the socket
+    # and leaves its sshd listener orphaned on port 22, so the script aborts
+    # with "port 22 is still held". Disable (no --now) and mask, then let
+    # ssh.service take the port. ssh.service Conflicts=ssh.socket, so restart
+    # stops the socket through systemd instead of abandoning the listener.
+    systemctl disable ssh.socket 2>/dev/null || true
     systemctl mask ssh.socket 2>/dev/null || true
 
     systemctl enable ssh.service 2>/dev/null || true
@@ -330,48 +336,29 @@ TimeoutStopSec=15
 EOF
     systemctl daemon-reload 2>/dev/null || true
 
-    # Orphan/failed-state cleanup via systemd-native commands. NEVER use raw
-    # kill against systemd-managed processes — on prior versions of this
-    # script a `kill -KILL` against a tracked sshd PID has triggered a PID-1
-    # systemd ABRT and frozen the whole box. systemctl stop with the
-    # KillMode=mixed override above will properly tear the cgroup down.
-    unit_state="$(systemctl show -p ActiveState --value ssh.service 2>/dev/null || echo unknown)"
-    if [[ "$unit_state" == "failed" ]] || \
-       (! systemctl is-active --quiet ssh.service && \
-        ss -tlnp 2>/dev/null | grep -qE ":${SSH_PORT}[[:space:]]"); then
-        echo "ssh.service is in '$unit_state' state with port held; clearing via systemd"
+    # ssh.socket still listening is the normal fresh-Ubuntu state. Restart
+    # ssh.service so systemd stops the socket via Conflicts= and the service
+    # binds the port. Do not stop the socket first.
+    if systemctl is-active --quiet ssh.socket; then
+        echo "Handing port ${SSH_PORT} from ssh.socket to ssh.service"
         systemctl reset-failed ssh.service 2>/dev/null || true
-        systemctl stop ssh.service 2>/dev/null || true
-        sleep 2
-    fi
-
-    # If port is STILL held after systemd cleanup, refuse to proceed and tell
-    # the operator how to recover manually. Don't try aggressive raw kills.
-    if ! systemctl is-active --quiet ssh.service && \
-       ss -tlnp 2>/dev/null | grep -qE ":${SSH_PORT}[[:space:]]"; then
-        echo
-        echo "ERROR: port ${SSH_PORT} is still held after systemctl stop ssh.service."
-        echo "An orphan sshd listener is bound to the port outside systemd's"
-        echo "tracking. Refusing to proceed — manual intervention required."
-        echo
-        echo "Recovery (run from a console session, NOT this script):"
-        echo "  pkill -KILL -f 'sshd: /usr/sbin/sshd -D \\[listener\\]'"
-        echo "  systemctl reset-failed ssh.service"
-        echo "  systemctl start ssh.service"
-        echo "Or, if the VPS is in a strange state: power-cycle via cloud panel,"
-        echo "then re-run this script."
-        exit 1
-    fi
-
-    # State machine to apply config without locking the operator out:
-    #   - ssh.service already active  → reload (SIGHUP, preserves sessions)
-    #   - ssh.service not active yet  → start (first transition off ssh.socket)
-    if systemctl is-active --quiet ssh.service; then
+        if ! systemctl restart ssh.service; then
+            echo
+            echo "ERROR: ssh.service failed to restart while taking the port from ssh.socket."
+            systemctl status ssh.service --no-pager 2>&1 | head -25 || true
+            journalctl -u ssh.service --no-pager -n 25 2>/dev/null || true
+            ss -tlnp 2>/dev/null | grep -E ":${SSH_PORT}\b" || echo "(none listening)"
+            exit 1
+        fi
+        systemctl mask ssh.socket 2>/dev/null || true
+    elif systemctl is-active --quiet ssh.service; then
+        # Already on ssh.service. Reload keeps existing sessions.
         if ! systemctl reload ssh.service; then
             echo "WARN: 'systemctl reload ssh' failed; falling back to restart"
             systemctl restart ssh.service
         fi
     else
+        systemctl reset-failed ssh.service 2>/dev/null || true
         if ! systemctl start ssh.service; then
             echo
             echo "ERROR: ssh.service failed to start. Diagnostics:"
@@ -381,15 +368,16 @@ EOF
             journalctl -u ssh.service --no-pager -n 25 2>/dev/null || true
             echo "--- port ${SSH_PORT} listeners ---"
             ss -tlnp 2>/dev/null | grep -E ":${SSH_PORT}\b" || echo "(none listening)"
-            echo
-            echo "Common fixes:"
-            echo "  1) ssh.socket still holding the port:"
-            echo "       systemctl stop ssh.socket; systemctl mask ssh.socket"
-            echo "       systemctl restart ssh.service"
-            echo "  2) Missing host keys:"
-            echo "       ssh-keygen -A; systemctl restart ssh.service"
-            echo "  3) Config error not caught by sshd -t:"
-            echo "       /usr/sbin/sshd -ddd -p ${SSH_PORT}   (foreground, verbose)"
+            if ss -tlnp 2>/dev/null | grep -qE ":${SSH_PORT}[[:space:]]"; then
+                echo
+                echo "ERROR: port ${SSH_PORT} is still held and ssh.service is not active."
+                echo "An sshd listener is bound outside systemd's tracking."
+                echo "Recovery (from a console, not this script):"
+                echo "  systemctl disable ssh.socket"
+                echo "  systemctl mask ssh.socket"
+                echo "  systemctl reset-failed ssh.service"
+                echo "  systemctl restart ssh.service"
+            fi
             exit 1
         fi
     fi
@@ -651,8 +639,7 @@ if (( ssh_policy_applied )); then
 Log in ONCE as ${VPS_USER} with your SSH key before you close this root session:
     ssh ${VPS_USER}@<this-host>
 
-That login must show up as: Accepted publickey for ${VPS_USER}
-Root SSH is then turned off (PermitRootLogin no, and root is removed from AllowUsers).
+After that key login, root SSH is turned off (PermitRootLogin no, and root is removed from AllowUsers).
 vps-finalize-lockdown.timer checks about once a minute on this machine
 (containers, pods, and VMs). To apply it yourself right after that login:
     sudo /usr/local/sbin/vps-finalize-lockdown.sh

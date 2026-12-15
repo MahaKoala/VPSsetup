@@ -183,7 +183,7 @@ else
         [[ "$eff_x11" == "no" ]]              && ok "X11Forwarding = no"          || warn "X11Forwarding = $eff_x11"
         case "$eff_root" in
             no)                  ok "PermitRootLogin = no" ;;
-            prohibit-password|forced-commands-only) ok "PermitRootLogin = $eff_root (key-only)" ;;
+            prohibit-password|without-password|forced-commands-only) ok "PermitRootLogin = $eff_root (key-only)" ;;
             *)                   warn "PermitRootLogin = $eff_root (consider 'prohibit-password' or 'no')" ;;
         esac
         note "ClientAliveInterval = ${eff_alive:-unset}"

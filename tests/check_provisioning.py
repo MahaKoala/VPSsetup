@@ -64,8 +64,12 @@ for original, expected in (
     )
     assert output == expected, f"{original}: expected {expected}, got {output}"
 assert harden_text.index('systemctl mask ssh.socket') > harden_text.index('EFFECTIVE="$(sshd -T)"'), "Do not mask socket before validating SSH policy"
+assert "disable --now ssh.socket" not in harden_text, "disable --now ssh.socket orphans the listener"
+assert "systemctl disable ssh.socket" in harden_text
+assert "systemctl restart ssh.service" in harden_text
 assert "FIRST_LOGIN_PASSWORD_PROMPT" in (ROOT / "vps-bootstrap.sh").read_text()
 assert "ECDSA-SK" in (ROOT / "vps-bootstrap.sh").read_text()
+subprocess.run(["bash", str(ROOT / "tests" / "check_finalize_no_login.sh")], check=True)
 
 script = ROOT / "tests" / "_firstboot_extracted.sh"
 try:

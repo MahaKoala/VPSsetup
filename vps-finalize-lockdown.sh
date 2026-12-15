@@ -19,12 +19,12 @@ usage() {
     cat <<'EOF'
 Usage: vps-finalize-lockdown.sh [--check]
 
-With no arguments, look for "Accepted publickey for <VPS_USER>" in the
-journal and in auth logs. Until that line exists, exit 0 and leave root SSH
+With no arguments, look only at sshd's own records for a successful key
+login by <VPS_USER>. Until that record exists, exit 0 and leave root SSH
 key-login in place. Once it exists, set PermitRootLogin no, remove root from
 AllowUsers, validate with sshd -t, reload sshd, and disable this timer.
 
---check   Exit 0 if that login line is already present, 1 otherwise.
+--check   Exit 0 if that sshd record is already present, 1 otherwise.
           Does not change sshd or the timer.
 EOF
 }
@@ -43,23 +43,44 @@ disable_timer() {
     rm -f /etc/cron.d/vps-finalize-lockdown
 }
 
+# Only sshd's own authentication records count. A broad journal search also
+# sees this script's stdout (the timer captures it), and an earlier status
+# line used to match itself on the next run and lock root with no login.
+append_sshd_journal() {
+    local journal="$1"
+    shift
+    journalctl --no-pager "$@" -g "Accepted publickey for ${VPS_USER} from" >>"$journal" 2>/dev/null || true
+}
+
 seen_publickey_login() {
-    local needle="Accepted publickey for ${VPS_USER} " log journal
+    local phrase="Accepted publickey for ${VPS_USER} from " log journal
+    local -a auth_logs=()
     if command -v journalctl >/dev/null 2>&1; then
         journal="$(mktemp)"
-        # A pipe into grep -q can SIGPIPE journalctl. Under pipefail that looks
-        # like "no match" even when the line was found, so capture first.
-        if journalctl --no-pager -g "Accepted publickey for ${VPS_USER}" >"$journal" 2>/dev/null; then
-            if grep -F -q "$needle" "$journal"; then
-                rm -f "$journal"
-                return 0
-            fi
+        : >"$journal"
+        # Ubuntu 24.04 tags the line sshd. Newer OpenSSH uses sshd-session
+        # as the syslog identifier and as _COMM.
+        append_sshd_journal "$journal" -t sshd
+        append_sshd_journal "$journal" -t sshd-session
+        append_sshd_journal "$journal" _COMM=sshd
+        append_sshd_journal "$journal" _COMM=sshd-session
+        if grep -F -q -- "$phrase" "$journal"; then
+            rm -f "$journal"
+            return 0
         fi
         rm -f "$journal"
     fi
-    for log in /var/log/auth.log /var/log/auth.log.1 /var/log/secure /var/log/messages; do
+    if [[ -n "${VPS_AUTH_LOGS:-}" ]]; then
+        # shellcheck disable=SC2206
+        auth_logs=( ${VPS_AUTH_LOGS} )
+    else
+        auth_logs=(/var/log/auth.log /var/log/auth.log.1 /var/log/secure /var/log/messages)
+    fi
+    for log in "${auth_logs[@]}"; do
         [[ -r "$log" ]] || continue
-        if grep -F -q "$needle" "$log"; then
+        # Require the sshd process tag and " from " so a copied status line
+        # cannot count as a login.
+        if grep -E -q "sshd(-session)?\[[0-9]+\]: Accepted publickey for ${VPS_USER} from " "$log"; then
             return 0
         fi
     done
@@ -136,10 +157,10 @@ apply_lockdown() {
     fi
     rm -f "$backup"
     reload_sshd
-    install -d -m 755 /var/lib/vps
-    printf '%s publickey login for %s\n' "$(date -Is)" "$VPS_USER" > "$SENTINEL"
+    install -d -m 755 "$(dirname "$SENTINEL")"
+    printf '%s key login for %s\n' "$(date -Is)" "$VPS_USER" > "$SENTINEL"
     disable_timer
-    log_change "Locked root SSH after publickey login for ${VPS_USER}: PermitRootLogin no; root removed from AllowUsers; sshd -t passed."
+    log_change "Locked root SSH after key login for ${VPS_USER}: PermitRootLogin no; root removed from AllowUsers; sshd -t passed."
 }
 
 [[ "${1:-}" != "--help" && "${1:-}" != "-h" ]] || { usage; exit 0; }
@@ -168,7 +189,7 @@ if [[ -f "$SENTINEL" ]]; then
 fi
 
 if ! seen_publickey_login; then
-    echo "vps-finalize-lockdown: no Accepted publickey for ${VPS_USER} yet."
+    echo "vps-finalize-lockdown: ${VPS_USER} has not logged in with a key yet."
     echo "Root SSH stays allowed (PermitRootLogin prohibit-password; root remains in AllowUsers)."
     echo "Log in once with your key: ssh ${VPS_USER}@<this-host>"
     echo "Then run: sudo /usr/local/sbin/vps-finalize-lockdown.sh"
@@ -181,10 +202,10 @@ if config_locks_root "$DROPIN"; then
         exit 1
     fi
     reload_sshd
-    install -d -m 755 /var/lib/vps
-    printf '%s publickey login for %s\n' "$(date -Is)" "$VPS_USER" > "$SENTINEL"
+    install -d -m 755 "$(dirname "$SENTINEL")"
+    printf '%s key login for %s\n' "$(date -Is)" "$VPS_USER" > "$SENTINEL"
     disable_timer
-    log_change "Root SSH was already locked. Recorded publickey login for ${VPS_USER} and disabled ${TIMER_UNIT}."
+    log_change "Root SSH was already locked. Recorded key login for ${VPS_USER} and disabled ${TIMER_UNIT}."
     exit 0
 fi
 
