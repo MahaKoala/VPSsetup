@@ -68,6 +68,8 @@ The three worker scripts run sequentially and idempotently. Each step is indepen
 
 Operator guide for a brand-new Ubuntu 24.04 VPS where you can SSH in as `root` (the default state on Hetzner, DigitalOcean, Vultr, Linode, Contabo, OVH, RackNerd, Scaleway, etc.).
 
+Supported apt-based hosts: Ubuntu 22.04 and 24.04, Debian 12 and Debian 13. Other distributions stop at the bootstrap `apt-get` check.
+
 > 💡 **First-time installer?** Read [README_SampleExperience.md](README_SampleExperience.md) alongside this — it walks through every wizard prompt with the actual output you should see, so you know what's normal vs. what indicates a problem. Failure paths are catalogued in [README_Troubleshooting.md](README_Troubleshooting.md).
 
 ### Before you begin

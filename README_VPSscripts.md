@@ -1,6 +1,6 @@
 # VPSsetup scripts and architecture
 
-**One pipeline, three entry points** for Ubuntu 24.04 and compatible Debian-family VPS hosts.
+**One pipeline, three entry points** for Ubuntu 22.04/24.04 and Debian 12/13 (apt-based) VPS hosts.
 
 | Entry point | Purpose |
 |---|---|

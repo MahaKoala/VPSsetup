@@ -83,6 +83,11 @@ if [[ "$ALLOW_PASSWORD_AUTH" == "no" ]]; then
         exit 1
     fi
     if (( !have_user_keys )); then
+        if bool "$LIMIT_SSH_TO_ADMIN_USER" && bool "$HARDEN_SSH"; then
+            echo "ERROR: $USER_AUTH has no keys and AllowUsers would exclude provider default users (ubuntu/opc/admin/...)." >&2
+            echo "       Install a key for $VPS_USER first, or set LIMIT_SSH_TO_ADMIN_USER=0." >&2
+            exit 1
+        fi
         echo "WARN: $VPS_USER has no authorized_keys — only root SSH (key-only) will work."
     fi
     if (( !have_root_keys )) && [[ "$PERMIT_ROOT_LOGIN" != "no" ]]; then

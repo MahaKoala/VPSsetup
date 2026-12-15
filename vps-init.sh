@@ -126,7 +126,7 @@ for script in vps-swap.sh vps-bootstrap.sh vps-harden.sh vps-tools.sh VerifyChec
 done
 
 echo "=== Stage 1: dynamic swap ==="
-/usr/local/sbin/vps-swap.sh
+/usr/local/sbin/vps-swap.sh || echo "WARN: swap setup failed (unsupported filesystem or container?); continuing without swap" >&2
 echo "=== Stage 2: OS packages, user, SSH keys ==="
 /usr/local/sbin/vps-bootstrap.sh
 if [[ "$RUN_HARDEN" == "1" ]]; then

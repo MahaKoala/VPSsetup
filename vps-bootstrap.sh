@@ -77,6 +77,12 @@ append_line_if_missing() {
 
 run_as_user() { sudo -Hiu "$VPS_USER" bash -lc "$*"; }
 
+# ---------- 0. Supported-OS gate ----------
+command -v apt-get >/dev/null || {
+    echo "ERROR: apt-get not found. Supported: Ubuntu 22.04/24.04, Debian 12/13 (apt-based)." >&2
+    exit 1
+}
+
 # ---------- 1. Base packages ----------
 echo "--- Base packages ---"
 apt-get update -y
@@ -86,7 +92,7 @@ apt-get install -y --no-install-recommends \
     build-essential pkg-config lsof procps file \
     python3 python3-pip python3-venv \
     fd-find unzip zip jq bc htop tmux rsync \
-    software-properties-common apt-transport-https
+    openssh-client apt-transport-https
 
 # fd-find quirk on Debian/Ubuntu
 if [[ ! -e /usr/local/bin/fd ]] && command -v fdfind >/dev/null; then
@@ -201,6 +207,13 @@ if [[ -n "$SSH_ID" ]]; then
 fi
 [[ -n "$SSH_GH_USER" ]] && fetch_keys "github/$SSH_GH_USER" "https://github.com/$SSH_GH_USER.keys"
 [[ -n "$SSH_AUTHORIZED_KEYS" ]] && add_keys "env" "$SSH_AUTHORIZED_KEYS"
+
+# Fail early: an empty authorized_keys means the later AllowUsers/key-only
+# hardening would lock the operator out.
+if [[ ! -s "$AUTH" ]]; then
+    echo "ERROR: no valid SSH public key was installed for $VPS_USER (check SSH_ID / SSH_GH_USER / SSH_AUTHORIZED_KEYS and network access)." >&2
+    exit 1
+fi
 
 # Mirror keys to root as a transitional safety net so you cannot lock yourself
 # out during the first-boot handover. The hardening script can later restrict
