@@ -308,13 +308,34 @@ if bool "$HARDEN_SSH"; then
     # effective-policy checks have passed. A failed validation must not mask
     # ssh.socket and leave an otherwise healthy server without SSH on reboot.
     #
-    # Do not `disable --now` ssh.socket. On Ubuntu 24.04 that stops the socket
-    # and leaves its sshd listener orphaned on port 22, so the script aborts
-    # with "port 22 is still held". Disable (no --now) and mask, then let
-    # ssh.service take the port. ssh.service Conflicts=ssh.socket, so restart
-    # stops the socket through systemd instead of abandoning the listener.
-    systemctl disable ssh.socket 2>/dev/null || true
-    systemctl mask ssh.socket 2>/dev/null || true
+    # On a fresh Ubuntu 24.04 host, ssh.socket owns port 22. Masking that
+    # socket and restarting ssh.service in the same step makes the new sshd
+    # fail to bind, then systemd SIGKILLs the old listener and SSH is gone.
+    # Disable and mask the socket without stopping it, and reload ssh.service.
+    # The socket remains the listener until the next boot.
+    ssh_port_listening() {
+        if command -v ss >/dev/null 2>&1; then
+            ss -tlnp 2>/dev/null | grep -qE ":${SSH_PORT}[[:space:]]" && return 0
+            ss -tln 2>/dev/null | grep -qE ":${SSH_PORT}[[:space:]]" && return 0
+            return 1
+        fi
+        systemctl is-active --quiet ssh.service || systemctl is-active --quiet ssh.socket
+    }
+    restore_ssh_listener() {
+        echo "ERROR: nothing is listening on port ${SSH_PORT}. Trying to restore SSH." >&2
+        systemctl unmask ssh.socket 2>/dev/null || true
+        systemctl start ssh.socket 2>/dev/null || true
+        systemctl start ssh.service 2>/dev/null || true
+        if ssh_port_listening; then
+            echo "Restored an SSH listener on port ${SSH_PORT}."
+            return 0
+        fi
+        echo "ERROR: port ${SSH_PORT} still has no listener." >&2
+        systemctl status ssh.socket --no-pager 2>&1 | head -15 || true
+        systemctl status ssh.service --no-pager 2>&1 | head -20 || true
+        ss -tlnp 2>/dev/null | grep -E ":${SSH_PORT}\\b" || echo "(none listening)"
+        return 1
+    }
 
     systemctl enable ssh.service 2>/dev/null || true
 
@@ -336,50 +357,43 @@ TimeoutStopSec=15
 EOF
     systemctl daemon-reload 2>/dev/null || true
 
-    # ssh.socket still listening is the normal fresh-Ubuntu state. Restart
-    # ssh.service so systemd stops the socket via Conflicts= and the service
-    # binds the port. Do not stop the socket first.
     if systemctl is-active --quiet ssh.socket; then
-        echo "Handing port ${SSH_PORT} from ssh.socket to ssh.service"
-        systemctl reset-failed ssh.service 2>/dev/null || true
-        if ! systemctl restart ssh.service; then
-            echo
-            echo "ERROR: ssh.service failed to restart while taking the port from ssh.socket."
-            systemctl status ssh.service --no-pager 2>&1 | head -25 || true
-            journalctl -u ssh.service --no-pager -n 25 2>/dev/null || true
-            ss -tlnp 2>/dev/null | grep -E ":${SSH_PORT}\b" || echo "(none listening)"
-            exit 1
-        fi
+        # Leave the socket running. It is the listener until the next boot.
+        echo "ssh.socket is active. Disabling and masking it without stopping it."
+        systemctl disable ssh.socket 2>/dev/null || true
         systemctl mask ssh.socket 2>/dev/null || true
-    elif systemctl is-active --quiet ssh.service; then
-        # Already on ssh.service. Reload keeps existing sessions.
-        if ! systemctl reload ssh.service; then
-            echo "WARN: 'systemctl reload ssh' failed; falling back to restart"
-            systemctl restart ssh.service
-        fi
-    else
-        systemctl reset-failed ssh.service 2>/dev/null || true
-        if ! systemctl start ssh.service; then
-            echo
-            echo "ERROR: ssh.service failed to start. Diagnostics:"
-            echo "--- systemctl status ---"
-            systemctl status ssh.service --no-pager 2>&1 | head -25 || true
-            echo "--- recent journal ---"
-            journalctl -u ssh.service --no-pager -n 25 2>/dev/null || true
-            echo "--- port ${SSH_PORT} listeners ---"
-            ss -tlnp 2>/dev/null | grep -E ":${SSH_PORT}\b" || echo "(none listening)"
-            if ss -tlnp 2>/dev/null | grep -qE ":${SSH_PORT}[[:space:]]"; then
-                echo
-                echo "ERROR: port ${SSH_PORT} is still held and ssh.service is not active."
-                echo "An sshd listener is bound outside systemd's tracking."
-                echo "Recovery (from a console, not this script):"
-                echo "  systemctl disable ssh.socket"
-                echo "  systemctl mask ssh.socket"
-                echo "  systemctl reset-failed ssh.service"
-                echo "  systemctl restart ssh.service"
+        if systemctl is-active --quiet ssh.service; then
+            if ! systemctl reload ssh.service; then
+                echo "WARN: reload of ssh.service failed. The current listener is left running." >&2
             fi
-            exit 1
+        else
+            # Inactive service: reload cannot apply. reload-or-restart starts
+            # it. This path must not use restart, which SIGKILLs the socket's sshd.
+            if ! systemctl reload-or-restart ssh.service; then
+                echo "WARN: reload-or-restart of ssh.service failed. Checking the listener." >&2
+            fi
         fi
+    elif systemctl is-active --quiet ssh.service; then
+        systemctl disable ssh.socket 2>/dev/null || true
+        systemctl mask ssh.socket 2>/dev/null || true
+        if ! systemctl reload ssh.service; then
+            echo "WARN: reload of ssh.service failed. Not restarting, so the current listener stays up." >&2
+        fi
+    elif ! ssh_port_listening; then
+        # Nothing is listening, so stopping the socket cannot drop a live session.
+        echo "ssh.service is not active and port ${SSH_PORT} is closed. Starting ssh.service."
+        systemctl stop ssh.socket 2>/dev/null || true
+        systemctl disable ssh.socket 2>/dev/null || true
+        systemctl mask ssh.socket 2>/dev/null || true
+        systemctl reset-failed ssh.service 2>/dev/null || true
+        systemctl start ssh.service 2>/dev/null || true
+    else
+        echo "Port ${SSH_PORT} is open outside ssh.service. Not restarting ssh."
+        systemctl disable ssh.socket 2>/dev/null || true
+        systemctl mask ssh.socket 2>/dev/null || true
+    fi
+    if ! ssh_port_listening; then
+        restore_ssh_listener || exit 1
     fi
     fi # systemd is running
     ssh_policy_applied=1

@@ -66,7 +66,12 @@ for original, expected in (
 assert harden_text.index('systemctl mask ssh.socket') > harden_text.index('EFFECTIVE="$(sshd -T)"'), "Do not mask socket before validating SSH policy"
 assert "disable --now ssh.socket" not in harden_text, "disable --now ssh.socket orphans the listener"
 assert "systemctl disable ssh.socket" in harden_text
-assert "systemctl restart ssh.service" in harden_text
+assert "systemctl restart ssh.service" not in harden_text, "restarting ssh.service while the socket holds port 22 drops SSH"
+assert "systemctl reload ssh.service" in harden_text
+assert "systemctl reload-or-restart ssh.service" in harden_text
+finalize_text = (ROOT / "vps-finalize-lockdown.sh").read_text()
+assert "systemctl restart" not in finalize_text
+assert "systemctl reload" in finalize_text
 assert "FIRST_LOGIN_PASSWORD_PROMPT" in (ROOT / "vps-bootstrap.sh").read_text()
 assert "ECDSA-SK" in (ROOT / "vps-bootstrap.sh").read_text()
 subprocess.run(["bash", str(ROOT / "tests" / "check_finalize_no_login.sh")], check=True)

@@ -104,6 +104,8 @@ config_locks_root() {
 }
 
 reload_sshd() {
+    # Reload only. Restarting ssh while ssh.socket still holds the port
+    # makes the new sshd fail to bind, then systemd SIGKILLs the old one.
     local unit
     if command -v systemctl >/dev/null 2>&1; then
         for unit in ssh.service sshd.service; do
