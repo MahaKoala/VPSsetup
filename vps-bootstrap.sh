@@ -1,7 +1,69 @@
 #!/usr/bin/env bash
-# vps-bootstrap.sh — first-boot provisioning for Ubuntu 24.04
+# vps-bootstrap.sh — first-boot provisioning for Ubuntu and Debian
 # Idempotent. Safe to re-run.
 set -Eeuo pipefail
+
+# Ubuntu and Debian only. A derivative is accepted when ID or any ID_LIKE
+# token is ubuntu or debian. Debian 11 is end of life (repos 404).
+# OS_RELEASE_FILE overrides /etc/os-release for tests.
+supported_os() {
+    local release="${OS_RELEASE_FILE:-/etc/os-release}"
+    local line key val token
+    local os_id="" os_like="" os_version="" os_codename="" family=0
+    local tested="Tested: Ubuntu 20.04, 22.04, and 24.04; Debian 12 and 13."
+    if [[ ! -r "$release" ]]; then
+        echo "ERROR: cannot read ${release}." >&2
+        echo "       Supported: Ubuntu and Debian only. ${tested}" >&2
+        echo "       Debian 11 is end of life (its package repositories return 404) and is not supported." >&2
+        return 1
+    fi
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        case "$line" in
+            ''|\#*) continue ;;
+        esac
+        key="${line%%=*}"
+        val="${line#*=}"
+        val="${val%\"}"
+        val="${val#\"}"
+        val="${val%\'}"
+        val="${val#\'}"
+        case "$key" in
+            ID) os_id="$val" ;;
+            ID_LIKE) os_like="$val" ;;
+            VERSION_ID) os_version="$val" ;;
+            VERSION_CODENAME) os_codename="$val" ;;
+        esac
+    done < "$release"
+
+    # shellcheck disable=SC2086
+    for token in $os_id $os_like; do
+        token="${token//\"/}"
+        token="${token//\'/}"
+        case "$token" in
+            ubuntu|debian) family=1 ;;
+        esac
+    done
+
+    if [[ "$os_id" == "debian" && ( "$os_version" == 11 || "$os_version" == 11.* || "$os_codename" == "bullseye" ) ]]; then
+        echo "ERROR: Debian 11 is end of life (its package repositories return 404) and is not supported." >&2
+        echo "       Supported: Ubuntu and Debian only. ${tested}" >&2
+        return 1
+    fi
+    if (( family == 0 )); then
+        echo "ERROR: unsupported operating system (ID=${os_id:-unknown}${os_like:+, ID_LIKE=${os_like}})." >&2
+        echo "       Supported: Ubuntu and Debian only (ID or ID_LIKE must contain ubuntu or debian)." >&2
+        echo "       ${tested}" >&2
+        echo "       Debian 11 is end of life (its package repositories return 404) and is not supported." >&2
+        return 1
+    fi
+}
+
+if [[ "${1:-}" == "--check-os" ]]; then
+    supported_os
+    exit
+fi
+supported_os || exit 1
+
 umask 022
 
 LOG=/var/log/vps-bootstrap.log
@@ -76,12 +138,6 @@ append_line_if_missing() {
 }
 
 run_as_user() { sudo -Hiu "$VPS_USER" bash -lc "$*"; }
-
-# ---------- 0. Supported-OS gate ----------
-command -v apt-get >/dev/null || {
-    echo "ERROR: apt-get not found. Supported: Ubuntu 22.04/24.04, Debian 12/13 (apt-based)." >&2
-    exit 1
-}
 
 # ---------- 1. Base packages ----------
 echo "--- Base packages ---"

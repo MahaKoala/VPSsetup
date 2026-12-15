@@ -4,7 +4,7 @@
 
 # 🛡️ VPSSETUP
 
-**Idempotent, opinionated, lockout-safe provisioning for Ubuntu 24.04 VPSs.**
+**Idempotent, opinionated, lockout-safe provisioning for Ubuntu and Debian VPSs.**
 
 *From bare root SSH to fully hardened, Tailscale-meshed, AI-tooled — in one command.*
 
@@ -68,7 +68,7 @@ The three worker scripts run sequentially and idempotently. Each step is indepen
 
 Operator guide for a brand-new Ubuntu 24.04 VPS where you can SSH in as `root` (the default state on Hetzner, DigitalOcean, Vultr, Linode, Contabo, OVH, RackNerd, Scaleway, etc.).
 
-Supported apt-based hosts: Ubuntu 22.04 and 24.04, Debian 12 and Debian 13. Other distributions stop at the bootstrap `apt-get` check.
+Supported operating systems: **Ubuntu and Debian only.** A host is accepted when `ID` or `ID_LIKE` in `/etc/os-release` contains `ubuntu` or `debian`. Tested versions: Ubuntu 20.04, 22.04, and 24.04; Debian 12 and 13. Debian 11 is end of life (its package repositories return 404) and is not supported. Every other distribution is refused by the bootstrap OS check.
 
 > 💡 **First-time installer?** Read [README_SampleExperience.md](README_SampleExperience.md) alongside this — it walks through every wizard prompt with the actual output you should see, so you know what's normal vs. what indicates a problem. Failure paths are catalogued in [README_Troubleshooting.md](README_Troubleshooting.md).
 
@@ -84,7 +84,7 @@ You will want these in hand:
   - Raw `authorized_keys` content
 - A Tailscale auth key *(strongly recommended)* — generate at [login.tailscale.com/admin/settings/keys](https://login.tailscale.com/admin/settings/keys). Make it **ephemeral**, **tagged** (e.g. `tag:vps`), and short-lived (1 hour is plenty). The tag(s) you choose at key generation **must already exist** in `tagOwners` in your `tailscale.json` ACL — the script defaults to using those tags as-is and *not* overriding them with `--advertise-tags`, which is the safe path.
 
-### Path A — one-line installer (any Linux VPS, cloud-init not required)
+### Path A — one-line installer (Ubuntu or Debian, cloud-init not required)
 
 The one-line installer downloads the **shared** worker scripts, then runs swap, bootstrap, hardening, and optional tools. Unlike the old design, `vps-init.sh` does **not** embed separate worker copies.
 
@@ -192,8 +192,8 @@ You should see, among other things:
 - `Status: active` from UFW
 - A `tailscale0 ALLOW` rule in `ufw status`
 - `tailscale status` showing your tailnet peers and a `tailscale0` IP on the interface
-- `PermitRootLogin prohibit-password` (root SSH allowed by key only — recovery hatch)
-- `AllowUsers <your-user> root` in `sshd -T`
+- `PermitRootLogin prohibit-password` and `AllowUsers <your-user> root` until you have logged in once as `<your-user>` with a public key
+- After that login, `vps-finalize-lockdown.sh` sets `PermitRootLogin no` and removes `root` from `AllowUsers`
 - `Result: PASS` (or `PASS with warnings`)
 
 ---
@@ -396,7 +396,8 @@ These are points worth being explicit about — non-obvious choices and *why*.
 - **Privilege-separation runtime dir.** `mkdir -p /run/sshd && chmod 0755 /run/sshd` before `sshd -t`. `/run` is a tmpfs; the directory is normally materialised by `ssh.service`'s `RuntimeDirectory=sshd` at start time, but `sshd -t` runs *before* that, so the script has to create it itself.
 - **Defaults block for partial env files.** Every optional `bootstrap.env` var (≈25 of them) gets a `: "${VAR:=default}"` line at the top of `vps-harden.sh`. So `set -u` doesn't trip when an older or hand-edited env file is missing newer vars. Required vars (`VPS_USER`) use `:?` instead — clean error if absent.
 - **Ubuntu 24.04 `ssh.socket`:** disable AND mask it. `disable --now` only removes symlinks (apt operations / package hooks can re-create them); `mask` makes the unit a `/dev/null` symlink that survives package operations.
-- **Mirror keys to root:** yes, during bootstrap, as a transitional safety net. Append+dedupe (not overwrite) so re-runs preserve any keys the cloud provider seeded or that you added by hand. The hardening script then enforces `PermitRootLogin prohibit-password` (no passwords, key-only) so root SSH remains a recovery hatch rather than a routine login path.
+- **Mirror keys to root:** yes, during bootstrap, as a transitional safety net. Append+dedupe (not overwrite) so re-runs preserve any keys the cloud provider seeded or that you added by hand. The first hardening pass keeps `PermitRootLogin prohibit-password` (no passwords, key-only) and leaves `root` in `AllowUsers`.
+- **Root SSH stays until the new user has logged in with a key.** Hardening does not set `PermitRootLogin no` or drop `root` from `AllowUsers` on the first pass, even if `PERMIT_ROOT_LOGIN=no`. `/usr/local/sbin/vps-finalize-lockdown.sh` and `vps-finalize-lockdown.timer` (about once a minute, on containers, pods, and VMs) wait for `Accepted publickey for <user>` in the journal or `auth.log`. Only then do they set `PermitRootLogin no`, remove `root` from `AllowUsers`, require `sshd -t` to pass, reload ssh, and disable the timer. A failed `sshd -t` restores the previous drop-in and does not reload. Run the same step by hand: `sudo /usr/local/sbin/vps-finalize-lockdown.sh`. Log in once as the new user with your key before closing the root session.
 
 ### Tailscale
 

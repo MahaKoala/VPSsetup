@@ -59,6 +59,69 @@ TAILSCALE_AUTHKEY="${TAILSCALE_AUTHKEY%[;\"\']}"
 export DEBIAN_FRONTEND=noninteractive
 bool() { [[ "$1" == "1" || "$1" == "true" || "$1" == "yes" ]]; }
 
+# Root stays key-only until vps-finalize-lockdown.sh sees
+# "Accepted publickey for $VPS_USER". These are replaced once that evidence
+# exists, including on a later harden re-run.
+root_login_policy="$PERMIT_ROOT_LOGIN"
+include_root_in_allow=0
+[[ "$PERMIT_ROOT_LOGIN" != "no" ]] && include_root_in_allow=1
+lock_root_now=0
+ssh_policy_applied=0
+
+install_finalize_script() {
+    local here src dest=/usr/local/sbin/vps-finalize-lockdown.sh
+    here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+    src="${here}/vps-finalize-lockdown.sh"
+    install -d -m 755 /usr/local/sbin
+    if [[ -f "$src" && "$src" != "$dest" ]]; then
+        install -m 700 "$src" "$dest"
+    elif [[ -f "$dest" ]]; then
+        chmod 700 "$dest"
+    else
+        echo "ERROR: ${src} is missing, so root SSH cannot be locked down after the first ${VPS_USER} login." >&2
+        exit 1
+    fi
+}
+
+enable_finalize_timer() {
+    cat > /etc/systemd/system/vps-finalize-lockdown.service <<'EOF'
+[Unit]
+Description=Disable root SSH after the admin user's first publickey login
+ConditionPathExists=!/var/lib/vps/root-ssh-locked
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vps-finalize-lockdown.sh
+EOF
+    cat > /etc/systemd/system/vps-finalize-lockdown.timer <<'EOF'
+[Unit]
+Description=Check every minute for the admin user's first publickey SSH login
+
+[Timer]
+OnBootSec=1min
+OnCalendar=minutely
+AccuracySec=15s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+    chmod 644 /etc/systemd/system/vps-finalize-lockdown.service \
+              /etc/systemd/system/vps-finalize-lockdown.timer
+    if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+        systemctl daemon-reload || true
+        systemctl enable --now vps-finalize-lockdown.timer || true
+        echo "Enabled vps-finalize-lockdown.timer (runs about once a minute on this host)."
+    elif [[ -d /etc/cron.d ]]; then
+        echo '* * * * * root /usr/local/sbin/vps-finalize-lockdown.sh' > /etc/cron.d/vps-finalize-lockdown
+        chmod 644 /etc/cron.d/vps-finalize-lockdown
+        echo "systemd is not running; installed /etc/cron.d/vps-finalize-lockdown (every minute)."
+    else
+        echo "WARN: neither systemd nor /etc/cron.d is available." >&2
+        echo "      After logging in as ${VPS_USER}, run: sudo /usr/local/sbin/vps-finalize-lockdown.sh" >&2
+    fi
+}
+
 # ---------- Safety gates ----------
 if ! id -u "$VPS_USER" &>/dev/null; then
     echo "ERROR: user $VPS_USER missing — run vps-bootstrap.sh first"; exit 1
@@ -75,6 +138,22 @@ have_root_keys=0
 [[ -s "$USER_AUTH" ]] && have_user_keys=1
 [[ -s "$ROOT_AUTH" ]] && have_root_keys=1
 
+# Decide the sshd policy before any warning text. The first stage always
+# keeps PermitRootLogin prohibit-password and root in AllowUsers. A recorded
+# publickey login (or a finished lockdown) is the only reason to write "no".
+if bool "$HARDEN_SSH"; then
+    install_finalize_script
+    if [[ -f /var/lib/vps/root-ssh-locked ]] || /usr/local/sbin/vps-finalize-lockdown.sh --check; then
+        lock_root_now=1
+        root_login_policy=no
+        include_root_in_allow=0
+    else
+        lock_root_now=0
+        root_login_policy=prohibit-password
+        include_root_in_allow=1
+    fi
+fi
+
 if [[ "$ALLOW_PASSWORD_AUTH" == "no" ]]; then
     if (( !have_user_keys && !have_root_keys )); then
         echo "ERROR: refusing to disable password auth — neither $USER_AUTH"
@@ -90,9 +169,10 @@ if [[ "$ALLOW_PASSWORD_AUTH" == "no" ]]; then
         fi
         echo "WARN: $VPS_USER has no authorized_keys — only root SSH (key-only) will work."
     fi
-    if (( !have_root_keys )) && [[ "$PERMIT_ROOT_LOGIN" != "no" ]]; then
-        echo "WARN: PermitRootLogin=$PERMIT_ROOT_LOGIN but $ROOT_AUTH is empty;"
-        echo "      root SSH login will not work even though sshd_config permits it."
+    if (( !have_root_keys )) && [[ "$root_login_policy" != "no" ]]; then
+        echo "WARN: PermitRootLogin=$root_login_policy but $ROOT_AUTH is empty;"
+        echo "      root SSH login will not work even though sshd keeps it as a recovery hatch"
+        echo "      until ${VPS_USER} logs in with a public key."
     fi
 fi
 
@@ -102,7 +182,7 @@ fi
 if [[ -n "${SSH_CONNECTION:-}" ]] && bool "$LIMIT_SSH_TO_ADMIN_USER"; then
     current_ssh_user="${SUDO_USER:-$(whoami)}"
     allowed="${VPS_USER}"
-    [[ "$PERMIT_ROOT_LOGIN" != "no" ]] && allowed="${allowed} root"
+    (( include_root_in_allow )) && allowed="${allowed} root"
     case " $allowed " in
         *" $current_ssh_user "*) :;;
         *)  echo "WARN: current SSH session is as '$current_ssh_user' but the new"
@@ -139,7 +219,7 @@ if bool "$HARDEN_SSH"; then
 
     {
       echo "Port ${SSH_PORT}"
-      echo "PermitRootLogin ${PERMIT_ROOT_LOGIN}"
+      echo "PermitRootLogin ${root_login_policy}"
       echo "PasswordAuthentication ${ALLOW_PASSWORD_AUTH}"
       echo "KbdInteractiveAuthentication no"
       echo "ChallengeResponseAuthentication no"
@@ -156,7 +236,7 @@ if bool "$HARDEN_SSH"; then
       bool "$DISABLE_IPV6_SSH" && echo "AddressFamily inet"
       if bool "$LIMIT_SSH_TO_ADMIN_USER"; then
           extra=""
-          [[ "$PERMIT_ROOT_LOGIN" != "no" ]] && extra=" root"
+          (( include_root_in_allow )) && extra=" root"
           echo "AllowUsers ${VPS_USER}${extra}"
       fi
     } > "$DROPIN"
@@ -201,11 +281,11 @@ if bool "$HARDEN_SSH"; then
 
     if [[ "$effective_password" != "$ALLOW_PASSWORD_AUTH" ||
           "$effective_pubkey" != yes ||
-          "$(canonical_root_login "$effective_root")" != "$(canonical_root_login "$PERMIT_ROOT_LOGIN")" ]]; then
+          "$(canonical_root_login "$effective_root")" != "$(canonical_root_login "$root_login_policy")" ]]; then
         echo "ERROR: SSH effective configuration differs from requested values"
         echo "  PasswordAuthentication: expected=$ALLOW_PASSWORD_AUTH actual=${effective_password:-<unset>}"
         echo "  PubkeyAuthentication:   expected=yes actual=${effective_pubkey:-<unset>}"
-        echo "  PermitRootLogin:        expected=$PERMIT_ROOT_LOGIN actual=${effective_root:-<unset>}"
+        echo "  PermitRootLogin:        expected=$root_login_policy actual=${effective_root:-<unset>}"
         echo "  Inspect: sshd -T | grep -E '^(passwordauthentication|pubkeyauthentication|permitrootlogin) '"
         echo "  Inspect: grep -RniE '^[[:space:]]*(PasswordAuthentication|PubkeyAuthentication|PermitRootLogin)' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/"
         if [[ -f "${DROPIN}.bak" ]]; then
@@ -218,6 +298,12 @@ if bool "$HARDEN_SSH"; then
     fi
     rm -f "${DROPIN}.bak"
 
+    # Pods and other hosts without systemd still keep the drop-in. The
+    # lockdown timer falls back to /etc/cron.d. A real systemd host that
+    # fails to start ssh still aborts below.
+    if [[ ! -d /run/systemd/system ]]; then
+        echo "WARN: systemd is not running. sshd config passed sshd -t; not starting ssh.service."
+    else
     # Transition from socket activation only AFTER sshd -t and the
     # effective-policy checks have passed. A failed validation must not mask
     # ssh.socket and leave an otherwise healthy server without SSH on reboot.
@@ -306,6 +392,16 @@ EOF
             echo "       /usr/sbin/sshd -ddd -p ${SSH_PORT}   (foreground, verbose)"
             exit 1
         fi
+    fi
+    fi # systemd is running
+    ssh_policy_applied=1
+    if (( lock_root_now )); then
+        if ! /usr/local/sbin/vps-finalize-lockdown.sh; then
+            echo "WARN: lockdown bookkeeping failed; leaving the timer enabled so it can retry." >&2
+            enable_finalize_timer
+        fi
+    else
+        enable_finalize_timer
     fi
 fi
 
@@ -537,13 +633,35 @@ echo "--- SSH access summary ---"
 if command -v ufw >/dev/null && ufw status >/dev/null 2>&1; then
     ufw status verbose | grep -iE "(^Status:|${SSH_PORT}|tailscale)" || true
 fi
-echo "PermitRootLogin = ${PERMIT_ROOT_LOGIN}"
-if [[ "$PERMIT_ROOT_LOGIN" != "no" ]]; then
-    echo "  -> root SSH allowed (key-only); root keys mirrored from ${VPS_USER} as recovery hatch"
-fi
-if bool "$LIMIT_SSH_TO_ADMIN_USER"; then
-    extra=""; [[ "$PERMIT_ROOT_LOGIN" != "no" ]] && extra=" root"
-    echo "AllowUsers      = ${VPS_USER}${extra}"
+if (( ssh_policy_applied )); then
+    echo "PermitRootLogin = ${root_login_policy}"
+    if (( include_root_in_allow )); then
+        echo "  -> root SSH stays key-only until ${VPS_USER} logs in with a public key."
+    else
+        echo "  -> root SSH is off. A publickey login for ${VPS_USER} was already recorded."
+    fi
+    if bool "$LIMIT_SSH_TO_ADMIN_USER"; then
+        extra=""
+        (( include_root_in_allow )) && extra=" root"
+        echo "AllowUsers      = ${VPS_USER}${extra}"
+    fi
+    echo
+    if (( include_root_in_allow )); then
+        cat <<EOF
+Log in ONCE as ${VPS_USER} with your SSH key before you close this root session:
+    ssh ${VPS_USER}@<this-host>
+
+That login must show up as: Accepted publickey for ${VPS_USER}
+Root SSH is then turned off (PermitRootLogin no, and root is removed from AllowUsers).
+vps-finalize-lockdown.timer checks about once a minute on this machine
+(containers, pods, and VMs). To apply it yourself right after that login:
+    sudo /usr/local/sbin/vps-finalize-lockdown.sh
+EOF
+    else
+        echo "Confirm anytime with: sudo /usr/local/sbin/vps-finalize-lockdown.sh"
+    fi
+else
+    echo "PermitRootLogin = ${PERMIT_ROOT_LOGIN} (HARDEN_SSH did not change sshd)"
 fi
 
 echo "===== harden complete @ $(date -Is) ====="

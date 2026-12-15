@@ -28,7 +28,7 @@ for setting in (
 
 worker_names = (
     "vps-swap.sh", "vps-bootstrap.sh", "vps-harden.sh",
-    "vps-tools.sh", "VerifyChecklist.sh",
+    "vps-finalize-lockdown.sh", "vps-tools.sh", "VerifyChecklist.sh",
 )
 installer = (ROOT / "vps-init.sh").read_text()
 for worker in worker_names:

@@ -1,6 +1,6 @@
 # VPSsetup scripts and architecture
 
-**One pipeline, three entry points** for Ubuntu 22.04/24.04 and Debian 12/13 (apt-based) VPS hosts.
+**One pipeline, three entry points** for Ubuntu and Debian only. Tested: Ubuntu 20.04, 22.04, and 24.04; Debian 12 and 13. Debian 11 is end of life (its package repositories return 404) and is not supported. Other distributions are refused.
 
 | Entry point | Purpose |
 |---|---|
@@ -16,6 +16,7 @@ Both cloud-init and one-line installation download the **same standalone worker 
 sudo /usr/local/sbin/vps-swap.sh
 sudo /usr/local/sbin/vps-bootstrap.sh
 sudo /usr/local/sbin/vps-harden.sh
+sudo /usr/local/sbin/vps-finalize-lockdown.sh   # after the new user's first publickey login
 sudo /usr/local/sbin/vps-tools.sh             # full legacy AI suite; optional
 sudo /usr/local/sbin/vps-vibecode-crush.sh   # standalone Crush setup; optional
 sudo /usr/local/sbin/VerifyChecklist.sh
@@ -25,7 +26,8 @@ sudo /usr/local/sbin/VerifyChecklist.sh
 |---|---|
 | `vps-swap.sh` | 50% of detected RAM by default; bounded, disk-space-aware, preserves existing swap |
 | `vps-bootstrap.sh` | Installs base packages, creates configurable user, fetches and validates keys, optional Homebrew |
-| `vps-harden.sh` | Enforces effective OpenSSH configuration, manages project UFW rules without resetting unrelated ones, Fail2Ban, updates, sysctl, Tailscale |
+| `vps-harden.sh` | Enforces effective OpenSSH configuration, keeps root key-login until the new user has logged in, manages project UFW rules without resetting unrelated ones, Fail2Ban, updates, sysctl, Tailscale |
+| `vps-finalize-lockdown.sh` | After `Accepted publickey for <user>`, sets `PermitRootLogin no`, drops root from `AllowUsers`, checks `sshd -t`, reloads ssh, and disables its timer |
 | `vps-tools.sh` | Optional complete AI/dev suite; use `INSTALL_TOOLS=1` |
 | `vps-vibecode-crush.sh` | Optional Crush provider profiles, MCP/LSP setup, and slash commands; `INSTALL_VIBECODE_CRUSH=1` |
 | `vps-deepseek-superagent.sh` | Optional research source staging only; `STAGE_DEEPSEEK_SUPERAGENT=1`, never runs it |

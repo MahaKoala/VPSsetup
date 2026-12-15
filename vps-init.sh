@@ -119,7 +119,7 @@ if [[ "${INSTALL_TOOLS:-0}" == "1" && "${INSTALL_BREW:-0}" != "1" ]]; then
 fi
 
 echo "Downloading shared standalone worker scripts from $BASE"
-for script in vps-swap.sh vps-bootstrap.sh vps-harden.sh vps-tools.sh VerifyChecklist.sh; do
+for script in vps-swap.sh vps-bootstrap.sh vps-harden.sh vps-finalize-lockdown.sh vps-tools.sh VerifyChecklist.sh; do
     download "$script" "/usr/local/sbin/$script"
     chmod 700 "/usr/local/sbin/$script"
     bash -n "/usr/local/sbin/$script"
@@ -159,3 +159,17 @@ fi
 echo "=== VPSsetup finished; configuration: $ENV_FILE ==="
 echo "Connect using: ssh $VPS_USER@<server-ip-or-hostname>"
 echo "Keep an existing root console open until the new SSH key login works."
+if [[ "$RUN_HARDEN" == "1" ]]; then
+    cat <<EOF
+
+Root SSH stays key-only until that login succeeds. It is not disabled early.
+Log in ONCE as ${VPS_USER} with your public key:
+    ssh ${VPS_USER}@<server-ip-or-hostname>
+
+After sshd records "Accepted publickey for ${VPS_USER}", root login is removed
+(PermitRootLogin no, root dropped from AllowUsers). The check runs about once
+a minute via vps-finalize-lockdown.timer on every target (container, pod, or VM).
+To apply it immediately after the login:
+    sudo /usr/local/sbin/vps-finalize-lockdown.sh
+EOF
+fi
