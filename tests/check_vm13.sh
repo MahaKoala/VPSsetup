@@ -4,7 +4,23 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"
-trap 'sudo chown -R ubuntu:ubuntu "$tmp" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+# GitHub Actions has no ubuntu user. A failing EXIT trap also replaces the
+# script's status, so cleanup keeps the real status and removes root-owned dirs.
+VPS_TEST_USER=vpssetuptest
+VPS_TEST_USER_CREATED=0
+if ! id "$VPS_TEST_USER" >/dev/null 2>&1; then
+    sudo useradd -m -s /bin/bash "$VPS_TEST_USER"
+    VPS_TEST_USER_CREATED=1
+fi
+cleanup_vm13() {
+    local rc=$?
+    sudo rm -rf "$tmp" || true
+    if [[ "$VPS_TEST_USER_CREATED" == 1 ]]; then
+        sudo userdel -r "$VPS_TEST_USER" >/dev/null 2>&1 || true
+    fi
+    exit "$rc"
+}
+trap cleanup_vm13 EXIT
 
 if grep -n 'vps_menu_plain_screen' "$ROOT/lib/vps-menu.sh" | grep -q '\$('; then
     echo "FAIL: menu screen still runs in a command substitution" >&2
@@ -384,7 +400,7 @@ sudo bash -c "set -euo pipefail
 umask 077
 source '$ROOT/lib/vps-thirdparty-skills.sh'
 export VPS_SKILLPACK_STATE='$tmp/root-state.tsv'
-export VPS_USER=ubuntu
+export VPS_USER=$VPS_TEST_USER
 home='$tmp/owned'
 mkdir -p \"\$home/.claude/skills\" \"\$home/.agents\" \"\$home/.config/crush/skills\" \"\$home/.config/tmuxai/kb\"
 chmod 700 \"\$home/.claude\" \"\$home/.claude/skills\" \"\$home/.agents\" \"\$home/.config\" \"\$home/.config/crush\" \"\$home/.config/crush/skills\" \"\$home/.config/tmuxai\" \"\$home/.config/tmuxai/kb\"
@@ -399,10 +415,10 @@ vps_prepare_user_dir \"\$home/.config/tmuxai/kb\"
 for dir in \"\$home/.claude/skills\" \"\$home/.agents\" \"\$home/.config/crush/skills\" \"\$home/.config/tmuxai/kb\"; do
     owner=\$(stat -c %U \"\$dir\")
     mode=\$(stat -c %a \"\$dir\")
-    [[ \"\$owner\" == ubuntu ]]
+    [[ \"\$owner\" == $VPS_TEST_USER ]]
     [[ \"\$mode\" == 755 ]]
 done
-chown -R ubuntu:ubuntu '$tmp/owned' '$tmp/owned-src'
+chown -R $VPS_TEST_USER:$VPS_TEST_USER '$tmp/owned' '$tmp/owned-src'
 "
 echo "PASS: skill directories are repaired to the user and mode 755"
 
@@ -465,7 +481,7 @@ EOF
 sudo chmod +x /usr/bin/node
 touch "$tmp/ecc.log"
 chmod 755 "$tmp" "$ecc" "$ecc/scripts"
-chown -R ubuntu:ubuntu "$ecc" 2>/dev/null || sudo chown -R ubuntu:ubuntu "$ecc"
+chown -R "$VPS_TEST_USER:$VPS_TEST_USER" "$ecc" 2>/dev/null || sudo chown -R "$VPS_TEST_USER:$VPS_TEST_USER" "$ecc"
 chmod 666 "$tmp/ecc.log"
 sudo tee "$tmp/ecc.env" >/dev/null <<'EOF'
 SKILLPACK_ECC=0
@@ -473,7 +489,7 @@ INSTALL_OPENCODE=0
 EOF
 set +e
 sudo env ECC_LOG="$tmp/ecc.log" ECC_SRC="$ecc" ENV_FILE="$tmp/ecc.env" \
-    VPS_LIB_DIR="$ROOT/lib" VPS_USER=ubuntu \
+    VPS_LIB_DIR="$ROOT/lib" VPS_USER="$VPS_TEST_USER" \
     SKILLPACK_ECC=1 INSTALL_OPENCODE=1 INSTALL_CLAUDE_CODE=1 \
     ECC_CLAUDE_HOOKS=off ECC_SKIP_UNMAPPED=1 \
     bash "$ROOT/vps-skillpacks.sh" >"$tmp/ecc.out" 2>"$tmp/ecc.err"
