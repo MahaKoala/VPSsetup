@@ -153,6 +153,50 @@ vps_state_upsert() {
     rm -f "$tmp"
 }
 
+# Repair one tree. A symlink is retargeted as a link and is not walked, so a
+# link to /etc or another user's files is not chowned. Nested root-owned
+# mode-700 directories from an earlier run are included.
+vps_repair_harness_tree() {
+    local dir="$1" user="$2" group="$3"
+    [[ -n "$dir" && -n "$user" ]] || return 0
+    if [[ -L "$dir" ]]; then
+        chown -h "$user:$group" "$dir" 2>/dev/null || true
+        return 0
+    fi
+    [[ -e "$dir" ]] || return 0
+    chown -R --no-dereference "$user:$group" "$dir" 2>/dev/null || true
+    if [[ -d "$dir" ]]; then
+        find -P "$dir" -type d -exec chmod 755 {} + 2>/dev/null || true
+    fi
+}
+
+# Every directory a harness or skillpack writes under the admin home.
+vps_repair_user_harness_dirs() {
+    local home="$1" user="${VPS_USER:-}" group dir
+    [[ -n "$home" && -n "$user" ]] || return 0
+    id "$user" >/dev/null 2>&1 || return 0
+    group="$(id -gn "$user")"
+    for dir in \
+        "$home/.claude" \
+        "$home/.claude/skills" \
+        "$home/.agents" \
+        "$home/.agents/skills" \
+        "$home/.codex" \
+        "$home/.gemini" \
+        "$home/.config" \
+        "$home/.config/opencode" \
+        "$home/.config/opencode/skills" \
+        "$home/.config/crush" \
+        "$home/.config/crush/skills" \
+        "$home/.config/tmuxai" \
+        "$home/.config/tmuxai/kb" \
+        "$home/.config/tmuxai/skills" \
+        "$home/.config/icsds"
+    do
+        vps_repair_harness_tree "$dir" "$user" "$group"
+    done
+}
+
 # Create or repair a directory the admin user must be able to read.
 # umask 077 would otherwise leave root-owned mode 700 directories.
 vps_prepare_user_dir() {
@@ -164,11 +208,12 @@ vps_prepare_user_dir() {
         if ! install -d -m 755 -o "$user" -g "$group" "$dir" 2>/dev/null; then
             mkdir -p "$dir"
             chmod 755 "$dir" 2>/dev/null || true
-            return 0
         fi
+        vps_repair_harness_tree "$dir" "$user" "$group"
         p="$dir"
         if [[ -n "$home" ]]; then
             while [[ "$p" == "$home/"* ]]; do
+                [[ -L "$p" ]] && break
                 chown "$user:$group" "$p" 2>/dev/null || true
                 chmod 755 "$p" 2>/dev/null || true
                 p="$(dirname "$p")"

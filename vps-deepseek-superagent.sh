@@ -45,7 +45,10 @@ persist_env_assignment() {
     local file="$1" name="$2" value="$3" tmp line upper
     upper="${name^^}"
     case "$upper" in
-        *KEY*|*TOKEN*|*SECRET*|*PASSWORD*|VPS_MENU)
+        VPS_MENU)
+            return 0
+            ;;
+        *KEY*|*TOKEN*|*SECRET*|*PASSWORD*)
             echo "ERROR: refusing to persist ${name}" >&2
             return 0
             ;;

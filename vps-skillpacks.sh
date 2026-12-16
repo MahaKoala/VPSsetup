@@ -52,6 +52,19 @@ fi
 home="$(getent passwd "$VPS_USER" | cut -d: -f6)"
 [[ -n "$home" && -d "$home" ]] || { echo "ERROR: no home for $VPS_USER" >&2; exit 1; }
 
+# This run's skillpack problems. VerifyChecklist prints each line as a warning.
+# The core install still exits 0 so ICSDS and the checklist run.
+rm -f /var/lib/vps/skillpack.warn
+vps_skillpack_warn() {
+    echo "WARN: $*" >&2
+    install -d -m 755 /var/lib/vps
+    printf '%s\n' "$*" >> /var/lib/vps/skillpack.warn
+}
+
+# Earlier installs left root-owned mode-700 trees inside these directories.
+# Repair them before mattpocock, ECC, or the vendored packs touch them.
+vps_repair_user_harness_dirs "$home"
+
 _skill_tmps=()
 cleanup_skillpacks() {
     local rc=$? d
@@ -135,8 +148,12 @@ install_ecc_unmapped() {
 
 if [[ "${SKILLPACK_MATTPOCOCK}" == "1" ]]; then
     echo "=== mattpocock/skills ${MATTPOCOCK_SKILLS_REF} (MIT) ==="
-    src="$(fetch_mattpocock)"
-    vps_install_mattpocock_tree "$src" "$home" "$MATTPOCOCK_SKILLS_REF"
+    if src="$(fetch_mattpocock)"; then
+        vps_install_mattpocock_tree "$src" "$home" "$MATTPOCOCK_SKILLS_REF" \
+            || vps_skillpack_warn "mattpocock/skills install failed"
+    else
+        vps_skillpack_warn "mattpocock/skills could not be downloaded"
+    fi
 fi
 
 if [[ "${SKILLPACK_ECC}" == "1" ]]; then
@@ -155,8 +172,8 @@ if [[ "${SKILLPACK_ECC}" == "1" ]]; then
     fi
     node_bin="$(vps_best_node_bin || true)"
     if [[ -z "$node_bin" || ! -x "$node_bin" ]]; then
-        echo "ERROR: ECC requires Node >= 18. Install Homebrew node or leave Homebrew off so /opt/vps/node is installed." >&2
-        exit 1
+        vps_skillpack_warn "ECC requires Node >= 18 and was skipped"
+        node_bin=""
     fi
     node_dir="$(dirname "$node_bin")"
     ecc_path="${node_dir}:/opt/vps/node/bin:/home/linuxbrew/.linuxbrew/bin:${PATH}"
@@ -165,43 +182,67 @@ if [[ "${SKILLPACK_ECC}" == "1" ]]; then
     vps_as_user() {
         # sudo's secure_path hides Homebrew and /opt/vps/node. Pass the resolved
         # directory on PATH and invoke that node binary by its absolute path.
-        sudo -Hu "$VPS_USER" env PATH="$ecc_path" "$@"
+        # HOME is set explicitly so install.sh's cwd is the admin home even
+        # when sudo does not export it.
+        sudo -Hu "$VPS_USER" env HOME="$home" PATH="$ecc_path" "$@"
     }
-    ecc_dir="${ECC_SRC:-/opt/vps/skillpacks/ecc@${ECC_REF}}"
-    if [[ -z "${ECC_SRC:-}" ]]; then
-        install -d -o "$VPS_USER" -g "$(id -gn "$VPS_USER")" /opt/vps/skillpacks
-        if [[ ! -d "$ecc_dir/.git" ]]; then
-            rm -rf "$ecc_dir"
-            sudo -Hu "$VPS_USER" git clone --depth 1 --branch "$ECC_REF" \
-                https://github.com/affaan-m/ecc.git "$ecc_dir" </dev/null
+    ecc_ready=0
+    if [[ -n "$node_bin" ]]; then
+        ecc_dir="${ECC_SRC:-/opt/vps/skillpacks/ecc@${ECC_REF}}"
+        if [[ -z "${ECC_SRC:-}" ]]; then
+            install -d -o "$VPS_USER" -g "$(id -gn "$VPS_USER")" /opt/vps/skillpacks
+            if [[ ! -d "$ecc_dir/.git" ]]; then
+                rm -rf "$ecc_dir"
+                if ! sudo -Hu "$VPS_USER" git clone --depth 1 --branch "$ECC_REF" \
+                    https://github.com/affaan-m/ecc.git "$ecc_dir" </dev/null; then
+                    vps_skillpack_warn "ECC clone of ${ECC_REF} failed"
+                    ecc_dir=""
+                fi
+            fi
+            if [[ -n "$ecc_dir" && -d "$ecc_dir/.git" ]]; then
+                got="$(sudo -Hu "$VPS_USER" git -C "$ecc_dir" rev-parse HEAD 2>/dev/null || true)"
+                if [[ "$ECC_REF" == "v2.2.3" && "$got" != "$ECC_COMMIT" ]]; then
+                    vps_skillpack_warn "ecc $ECC_REF resolved to ${got:-missing}, expected $ECC_COMMIT"
+                    ecc_dir=""
+                else
+                    chown -R "$VPS_USER:$(id -gn "$VPS_USER")" "$ecc_dir"
+                    ecc_ready=1
+                fi
+            fi
+        else
+            ecc_ready=1
         fi
-        got="$(sudo -Hu "$VPS_USER" git -C "$ecc_dir" rev-parse HEAD)"
-        if [[ "$ECC_REF" == "v2.2.3" && "$got" != "$ECC_COMMIT" ]]; then
-            echo "ERROR: ecc $ECC_REF resolved to $got, expected $ECC_COMMIT" >&2
-            exit 1
-        fi
-        chown -R "$VPS_USER:$(id -gn "$VPS_USER")" "$ecc_dir"
     fi
-    hook_arg="$(vps_ecc_hook_args)"
-    echo "Installing ECC npm dependencies with --ignore-scripts"
-    vps_as_user bash -c 'cd "$1" && "$2" install --ignore-scripts --no-audit --no-fund --loglevel=error' _ "$ecc_dir" "$npm_bin" </dev/null
-    mapfile -t ecc_targets < <(vps_ecc_targets)
-    for target in "${ecc_targets[@]}"; do
-        [[ "$target" == "opencode" ]] || continue
-        [[ -f "$ecc_dir/.opencode/dist/index.js" ]] && break
-        echo "Building the ECC OpenCode plugin payload (node scripts/build-opencode.js)"
-        vps_as_user bash -c 'cd "$1" && "$2" scripts/build-opencode.js' _ "$ecc_dir" "$node_bin" </dev/null
-        break
-    done
-    for target in "${ecc_targets[@]}"; do
-        [[ -n "$target" ]] || continue
-        args=(--target "$target" --profile "$ECC_PROFILE" "$hook_arg")
-        echo "ECC target $target (${args[*]})"
-        vps_as_user bash -c 'cd "$HOME" && "$1" "${@:2}"' _ \
-            "$ecc_dir/install.sh" "${args[@]}" </dev/null
-    done
-    if [[ -z "${ECC_SKIP_UNMAPPED:-}" ]]; then
-        install_ecc_unmapped "$ecc_dir"
+    if [[ "$ecc_ready" == 1 ]]; then
+        hook_arg="$(vps_ecc_hook_args)"
+        echo "Installing ECC npm dependencies with --ignore-scripts"
+        if ! vps_as_user bash -c 'cd "$1" && "$2" install --ignore-scripts --no-audit --no-fund --loglevel=error' _ "$ecc_dir" "$npm_bin" </dev/null; then
+            vps_skillpack_warn "ECC npm install failed in $ecc_dir"
+        fi
+        mapfile -t ecc_targets < <(vps_ecc_targets)
+        for target in "${ecc_targets[@]}"; do
+            [[ "$target" == "opencode" ]] || continue
+            [[ -f "$ecc_dir/.opencode/dist/index.js" ]] && break
+            echo "Building the ECC OpenCode plugin payload (node scripts/build-opencode.js)"
+            if ! vps_as_user bash -c 'cd "$1" && "$2" scripts/build-opencode.js' _ "$ecc_dir" "$node_bin" </dev/null; then
+                vps_skillpack_warn "ECC OpenCode plugin build failed"
+            fi
+            break
+        done
+        # Gemini's ECC target writes ./.gemini relative to the current
+        # directory. Every target therefore starts in the admin home.
+        for target in "${ecc_targets[@]}"; do
+            [[ -n "$target" ]] || continue
+            args=(--target "$target" --profile "$ECC_PROFILE" "$hook_arg")
+            echo "ECC target $target in $home (${args[*]})"
+            if ! vps_as_user bash -c 'cd "$1" && shift && "$1" "${@:2}"' _ \
+                "$home" "$ecc_dir/install.sh" "${args[@]}" </dev/null; then
+                vps_skillpack_warn "ECC target $target failed"
+            fi
+        done
+        if [[ -z "${ECC_SKIP_UNMAPPED:-}" ]]; then
+            install_ecc_unmapped "$ecc_dir" || vps_skillpack_warn "ECC skill copy for Crush/tmuxai failed"
+        fi
     fi
 fi
 

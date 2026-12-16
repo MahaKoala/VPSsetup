@@ -8,12 +8,17 @@ tmp="$(mktemp -d)"
 # script's status, so cleanup keeps the real status and removes root-owned dirs.
 VPS_TEST_USER=vpssetuptest
 VPS_TEST_USER_CREATED=0
+VPS_HIDDEN_NODE=""
 if ! id "$VPS_TEST_USER" >/dev/null 2>&1; then
     sudo useradd -m -s /bin/bash "$VPS_TEST_USER"
     VPS_TEST_USER_CREATED=1
 fi
 cleanup_vm13() {
     local rc=$?
+    if [[ -n "$VPS_HIDDEN_NODE" && -d "$VPS_HIDDEN_NODE/node" ]]; then
+        sudo rm -rf /opt/vps/node
+        sudo mv "$VPS_HIDDEN_NODE/node" /opt/vps/node || true
+    fi
     sudo rm -rf "$tmp" || true
     if [[ "$VPS_TEST_USER_CREATED" == 1 ]]; then
         sudo userdel -r "$VPS_TEST_USER" >/dev/null 2>&1 || true
@@ -212,7 +217,8 @@ apply_explicit_options
 [[ "$INSTALL_OPENCODE" == 0 ]]
 [[ "$INSTALL_CODEX" == 1 ]]
 persist_env_assignment "$ENV_FILE" TAILSCALE_AUTHKEY secret
-persist_env_assignment "$ENV_FILE" VPS_MENU 1
+menu_err="$(persist_env_assignment "$ENV_FILE" VPS_MENU 1 2>&1)"
+[[ "$menu_err" != *ERROR* ]]
 persist_env_assignment "$ENV_FILE" SOME_PASSWORD hunter2
 vps_strip_forbidden_env "$ENV_FILE"
 ' _ "$env_file"
@@ -305,6 +311,11 @@ icsds_generate
 [[ ! -e "$tmp/home/.claude/CLAUDE.md.icsds-new" ]]
 grep -q 'BEGIN vpssetup-icsds' "$tmp/home/.claude/CLAUDE.md"
 head -n 1 "$tmp/home/.claude/CLAUDE.md" | grep -q 'BEGIN vpssetup-icsds'
+printf '%s\n' 'keep this extra line from the sidecar' "$MARKER" '@/etc/vps/icsds/AGENTS.md' > "$tmp/home/.claude/CLAUDE.md.icsds-new"
+icsds_generate
+[[ ! -e "$tmp/home/.claude/CLAUDE.md.icsds-new" ]]
+grep -q 'keep this extra line from the sidecar' "$tmp/home/.claude/CLAUDE.md"
+grep -q 'BEGIN vpssetup-icsds' "$tmp/home/.claude/CLAUDE.md"
 echo "PASS: CLAUDE.md is a managed block and is not rewritten as .icsds-new"
 
 # Private template switch keeps adapters.state and is idempotent.
@@ -422,6 +433,41 @@ chown -R $VPS_TEST_USER:$VPS_TEST_USER '$tmp/owned' '$tmp/owned-src'
 "
 echo "PASS: skill directories are repaired to the user and mode 755"
 
+# Nested root-owned mode-700 directories from an earlier run, including a
+# symlink that must not be followed out of the tree.
+sudo bash -c "set -euo pipefail
+umask 077
+source '$ROOT/lib/vps-thirdparty-skills.sh'
+export VPS_USER=$VPS_TEST_USER
+home=\$(getent passwd $VPS_TEST_USER | cut -d: -f6)
+chmod 755 \"\$home\"
+outside=\$(mktemp -d)
+echo secret > \"\$outside/file\"
+chown root:root \"\$outside\" \"\$outside/file\"
+for dir in \
+    \"\$home/.claude/skills/unified-memory/inner\" \
+    \"\$home/.agents/skills/nested\" \
+    \"\$home/.config/crush/skills/nested\" \
+    \"\$home/.config/tmuxai/kb/nested\" \
+    \"\$home/.codex/nested\" \
+    \"\$home/.gemini/nested\" \
+    \"\$home/.config/opencode/skills/nested\"
+do
+    mkdir -p \"\$dir\"
+    echo locked > \"\$dir/file\"
+done
+ln -s \"\$outside\" \"\$home/.claude/skills/escape\"
+chown -R root:root \"\$home/.claude\" \"\$home/.agents\" \"\$home/.config\" \"\$home/.codex\" \"\$home/.gemini\"
+chmod -R 700 \"\$home/.claude\" \"\$home/.agents\" \"\$home/.config\" \"\$home/.codex\" \"\$home/.gemini\"
+vps_repair_user_harness_dirs \"\$home\"
+sudo -u $VPS_TEST_USER ls \"\$home/.claude/skills/unified-memory/inner\" >/dev/null
+[[ \$(stat -c %U \"\$home/.claude/skills/unified-memory\") == $VPS_TEST_USER ]]
+[[ \$(stat -c %U \"\$home/.agents/skills/nested/file\") == $VPS_TEST_USER ]]
+[[ \$(stat -c %U \"\$home/.gemini/nested\") == $VPS_TEST_USER ]]
+[[ \$(stat -c %U \"\$outside/file\") == root ]]
+"
+echo "PASS: nested root-owned harness directories are repaired without following symlinks"
+
 # ECC uses the brew node, installs npm deps before the OpenCode build, and
 # passes --no-hooks for every target including opencode.
 ecc="$tmp/ecc"
@@ -432,6 +478,9 @@ cat > "$ecc/install.sh" <<EOF
 #!/bin/bash
 echo "INSTALL \$*" >> "$tmp/ecc.log"
 echo "PATH=\$PATH" >> "$tmp/ecc.log"
+echo "PWD=\$(pwd)" >> "$tmp/ecc.log"
+mkdir -p "\$(pwd)/.gemini" "\$(pwd)/.claude" "\$(pwd)/.codex" "\$(pwd)/.config/opencode"
+echo ok > "\$(pwd)/.gemini/ecc-cwd-marker"
 case " \$* " in
     *--no-hooks*|*--enable-hooks*) ;;
     *) echo "would enable ECC's automatic hook runtime" >&2; exit 1 ;;
@@ -443,6 +492,12 @@ fi
 exit 0
 EOF
 chmod +x "$ecc/install.sh"
+# vps_best_node_bin prefers /opt/vps/node. Hide it so this fixture's
+# Homebrew node is the one ECC invokes.
+if [[ -e /opt/vps/node && -z "$VPS_HIDDEN_NODE" ]]; then
+    VPS_HIDDEN_NODE="$(mktemp -d)"
+    sudo mv /opt/vps/node "$VPS_HIDDEN_NODE/node"
+fi
 sudo mkdir -p /home/linuxbrew/.linuxbrew/bin
 sudo tee /home/linuxbrew/.linuxbrew/bin/node >/dev/null <<EOF
 #!/bin/bash
@@ -511,16 +566,51 @@ if grep -q BAD_NODE "$tmp/ecc.log"; then
     cat "$tmp/ecc.log" >&2
     exit 1
 fi
-npm_line="$(grep -n '^NPM ' "$tmp/ecc.log" | head -n 1 | cut -d: -f1)"
-build_line="$(grep -n 'build-opencode' "$tmp/ecc.log" | head -n 1 | cut -d: -f1)"
-install_line="$(grep -n '^INSTALL ' "$tmp/ecc.log" | head -n 1 | cut -d: -f1)"
-[[ -n "$npm_line" && -n "$build_line" && -n "$install_line" ]]
+npm_line="$(grep -n '^NPM ' "$tmp/ecc.log" | head -n 1 | cut -d: -f1 || true)"
+build_line="$(grep -n 'build-opencode' "$tmp/ecc.log" | head -n 1 | cut -d: -f1 || true)"
+install_line="$(grep -n '^INSTALL ' "$tmp/ecc.log" | head -n 1 | cut -d: -f1 || true)"
+if [[ -z "$npm_line" || -z "$build_line" || -z "$install_line" ]]; then
+    echo "FAIL: ECC log did not record npm, the OpenCode build, and install.sh" >&2
+    cat "$tmp/ecc.log" >&2 || true
+    exit 1
+fi
 [[ "$npm_line" -lt "$build_line" && "$build_line" -lt "$install_line" ]]
 grep -q 'PATH=/home/linuxbrew/.linuxbrew/bin' "$tmp/ecc.log"
 [[ "$(grep -c -- '--no-hooks' "$tmp/ecc.log")" -ge 2 ]]
 grep -q -- '--target opencode' "$tmp/ecc.log"
 grep -q -- '--target claude' "$tmp/ecc.log"
+test_home="$(getent passwd "$VPS_TEST_USER" | cut -d: -f6)"
+grep -q "PWD=$test_home" "$tmp/ecc.log"
+[[ -f "$test_home/.gemini/ecc-cwd-marker" ]]
+[[ ! -e /root/.gemini/ecc-cwd-marker ]]
+[[ ! -e /.gemini/ecc-cwd-marker ]]
 echo "PASS: ECC uses brew node, installs deps before the OpenCode build, and passes --no-hooks"
+
+# One failing ECC target must not stop the others or the script.
+fail_ecc="$tmp/ecc-fail"
+mkdir -p "$fail_ecc"
+cat > "$fail_ecc/install.sh" <<'EOF'
+#!/bin/bash
+if [[ "$*" == *claude* ]]; then
+    echo "EACCES: permission denied" >&2
+    exit 1
+fi
+echo "OK $*"
+exit 0
+EOF
+chmod +x "$fail_ecc/install.sh"
+sudo rm -f /var/lib/vps/skillpack.warn
+set +e
+sudo env ECC_SRC="$fail_ecc" ENV_FILE="$tmp/ecc.env" VPS_LIB_DIR="$ROOT/lib" \
+    VPS_USER="$VPS_TEST_USER" SKILLPACK_ECC=1 SKILLPACK_MATTPOCOCK=0 \
+    INSTALL_OPENCODE=1 INSTALL_CLAUDE_CODE=1 ECC_CLAUDE_HOOKS=off ECC_SKIP_UNMAPPED=1 \
+    bash "$ROOT/vps-skillpacks.sh" >"$tmp/fail-ecc.out" 2>"$tmp/fail-ecc.err"
+fail_rc=$?
+set -e
+[[ "$fail_rc" == 0 ]]
+grep -q 'ECC target claude failed' /var/lib/vps/skillpack.warn
+grep -q 'ECC target opencode' "$tmp/fail-ecc.out"
+echo "PASS: a failed ECC target is a warning and the other targets still run"
 
 if ! grep -Eq 'npm i -g .*@google/gemini-cli' "$ROOT/vps-tools.sh"; then
     echo "FAIL: Gemini CLI is not installed" >&2

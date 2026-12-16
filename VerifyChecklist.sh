@@ -504,6 +504,12 @@ if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" ]]; th
         fi
     fi
 fi
+if [[ -s /var/lib/vps/skillpack.warn ]]; then
+    section "Skillpack warnings"
+    while IFS= read -r line; do
+        [[ -n "$line" ]] && warn "$line"
+    done < /var/lib/vps/skillpack.warn
+fi
 
 # ============================================================
 # Listening ports (info only)

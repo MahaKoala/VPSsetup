@@ -429,6 +429,32 @@ icsds_write_file() {
     mv "$state_tmp" "$ICSDS_ROOT/adapters.state"
 }
 
+# A previous run may have left CLAUDE.md.icsds-new beside a file that now has
+# the managed block. Keep lines that are not already in CLAUDE.md, then remove
+# the sidecar.
+icsds_absorb_claude_sidecar() {
+    local dest="$1" side extra line merged
+    side="${dest}.icsds-new"
+    [[ -f "$side" && -f "$dest" ]] || return 0
+    grep -qF "$BEGIN_MARK" "$dest" || return 0
+    extra="$(mktemp)"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        case "$line" in
+            "$BEGIN_MARK"|"$END_MARK"|"$MARKER"|"") continue ;;
+            "@/etc/vps/icsds/AGENTS.md"|"## Claude Code bindings") continue ;;
+            "Follow the canonical guide. Do not copy a second policy here.") continue ;;
+        esac
+        grep -qxF "$line" "$dest" && continue
+        printf '%s\n' "$line" >> "$extra"
+    done < "$side"
+    if [[ -s "$extra" ]]; then
+        merged="$(mktemp)"
+        cat "$extra" "$dest" > "$merged"
+        mv "$merged" "$dest"
+    fi
+    rm -f "$extra" "$side"
+}
+
 icsds_generate() {
     local home harness dest
     local -a harnesses=()
@@ -440,6 +466,15 @@ icsds_generate() {
     fi
     while IFS= read -r home; do
         [[ -n "$home" ]] || continue
+        if [[ -f "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-thirdparty-skills.sh" ]]; then
+            # shellcheck disable=SC1091
+            source "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-thirdparty-skills.sh"
+            vps_repair_user_harness_dirs "$home"
+        elif [[ -f "$(dirname "${BASH_SOURCE[0]}")/lib/vps-thirdparty-skills.sh" ]]; then
+            # shellcheck disable=SC1091
+            source "$(dirname "${BASH_SOURCE[0]}")/lib/vps-thirdparty-skills.sh"
+            vps_repair_user_harness_dirs "$home"
+        fi
         icsds_prepare_dir "$home/.config" "$home"
         if [[ ! -e "$home/.config/icsds" ]]; then
             ln -s "$ICSDS_ROOT" "$home/.config/icsds"
@@ -454,6 +489,9 @@ icsds_generate() {
         for harness in "${harnesses[@]}"; do
             dest="$(icsds_dest_for "$home" "$harness")"
             icsds_body_for "$harness" | icsds_write_file "$dest" "$home"
+            if [[ "$harness" == claude ]]; then
+                icsds_absorb_claude_sidecar "$dest"
+            fi
         done
     done < <(icsds_homes)
 }

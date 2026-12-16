@@ -25,7 +25,7 @@ The installer downloads the tag tarball, checks the commit, and copies each `SKI
 - Flags: `SKILLPACK_ECC=1`, `ECC_PROFILE` (default `core`), `ECC_REF`, `ECC_CLAUDE_HOOKS` (default `off`)
 - Checkout: `/opt/vps/skillpacks/ecc@v2.2.3`
 
-ECC's own `install.sh` is run as the admin user, not root. The checkout gets `npm install --ignore-scripts` before the OpenCode plugin is built. Every target that accepts hooks is passed `--no-hooks` unless `ECC_CLAUDE_HOOKS=on` (or `1`), which passes `--enable-hooks`. Profiles are `minimal`, `opencode`, `core`, `developer`, `security`, `research`, and `full`. `full` is about 1000 skills and the menu warns before you choose it.
+ECC's own `install.sh` is run as the admin user, not root, with the current directory set to that user's home. Gemini's target writes `./.gemini`, so a root cwd would put those files in `/root` or `/`. The checkout gets `npm install --ignore-scripts` before the OpenCode plugin is built. Every target that accepts hooks is passed `--no-hooks` unless `ECC_CLAUDE_HOOKS=on` (or `1`), which passes `--enable-hooks`. A failed target, clone, or npm install is recorded in `/var/lib/vps/skillpack.warn` and does not stop the other targets, ICSDS, or the checklist. VerifyChecklist shows each line as `!`. The checklist exits 0 when the only problems are warnings. Profiles are `minimal`, `opencode`, `core`, `developer`, `security`, `research`, and `full`. `full` is about 1000 skills and the menu warns before you choose it.
 
 | Selected harness | ECC target |
 |---|---|

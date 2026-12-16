@@ -2,7 +2,7 @@
 
 The canonical copy is `/etc/vps/icsds`. `vps-icsds.sh` links `~/.config/icsds` there for the admin user, and also for root when `ICSDS_SCOPE=user+root`.
 
-Generated files start with a managed marker, or a `BEGIN`/`END` block when the file already has your text. A second run does not change the bytes. If you edit a fully managed file, it is kept and the new copy is written beside it as `.icsds-new`.
+Generated files start with a managed marker, or a `BEGIN`/`END` block when the file already has your text. `CLAUDE.md` always uses the block. A second run does not change the bytes. A leftover `CLAUDE.md.icsds-new` is folded into the user text outside the block and then removed. If you edit another fully managed file, it is kept and the new copy is written beside it as `.icsds-new`.
 
 | Harness | Path |
 |---|---|

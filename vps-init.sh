@@ -205,7 +205,10 @@ persist_env_assignment() {
     local file="$1" name="$2" value="$3" tmp line upper
     upper="${name^^}"
     case "$upper" in
-        *KEY*|*TOKEN*|*SECRET*|*PASSWORD*|VPS_MENU)
+        VPS_MENU)
+            return 0
+            ;;
+        *KEY*|*TOKEN*|*SECRET*|*PASSWORD*)
             echo "ERROR: refusing to persist ${name}" >&2
             return 0
             ;;
@@ -629,11 +632,21 @@ if [[ "${STAGE_DEEPSEEK_SUPERAGENT:-0}" == "1" ]]; then
 fi
 if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" ]]; then
     echo "=== Skillpacks ==="
-    "$SBIN_DIR/vps-skillpacks.sh"
+    # A skillpack or one ECC target must not skip ICSDS, the checklist, or
+    # the rest of the install. Failures are warnings in VerifyChecklist.
+    if ! "$SBIN_DIR/vps-skillpacks.sh"; then
+        echo "WARN: skillpacks exited non-zero. Later stages still run." >&2
+        install -d -m 755 /var/lib/vps
+        printf '%s\n' "skillpacks exited non-zero" >> /var/lib/vps/skillpack.warn
+    fi
 fi
 if [[ "${INSTALL_ICSDS:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" || "${INSTALL_GEMINI_CLI:-0}" == "1" ]]; then
     echo "=== ICSDS agent context ==="
-    "$SBIN_DIR/vps-icsds.sh"
+    if ! "$SBIN_DIR/vps-icsds.sh"; then
+        echo "WARN: ICSDS exited non-zero. The checklist still runs." >&2
+        install -d -m 755 /var/lib/vps
+        printf '%s\n' "ICSDS exited non-zero" >> /var/lib/vps/icsds-fetch.warn
+    fi
 fi
 if [[ "$RUN_VERIFY" == "1" || "$interactive" == "1" ]]; then
     echo "=== Stage 5: verification ==="

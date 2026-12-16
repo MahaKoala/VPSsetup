@@ -58,7 +58,10 @@ persist_env_assignment() {
     local file="$1" name="$2" value="$3" tmp line upper
     upper="${name^^}"
     case "$upper" in
-        *KEY*|*TOKEN*|*SECRET*|*PASSWORD*|VPS_MENU)
+        VPS_MENU)
+            return 0
+            ;;
+        *KEY*|*TOKEN*|*SECRET*|*PASSWORD*)
             echo "ERROR: refusing to persist ${name}" >&2
             return 0
             ;;
@@ -109,6 +112,12 @@ exec > >(tee -a "$LOG") 2>&1
 
 echo "===== vps-tools @ $(date -Is) ====="
 echo "Installing AI/agent tooling for user: $VPS_USER"
+_tools_home="$(getent passwd "$VPS_USER" | cut -d: -f6 || true)"
+if [[ -n "$_tools_home" && -f "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-thirdparty-skills.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-thirdparty-skills.sh"
+    vps_repair_user_harness_dirs "$_tools_home"
+fi
 
 # Run the user-side install via stdin heredoc, NOT `bash -lc "$multi-line"`.
 # `bash -lc` round-trips the script through argv and collapses newlines on
