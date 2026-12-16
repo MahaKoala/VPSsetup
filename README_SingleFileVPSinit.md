@@ -7,8 +7,11 @@
 Log in through SSH or the provider console, then:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh | sudo bash
+TAG="${TAG:-v1.0.0}"
+sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 ```
+
+Do not pipe the installer into bash. A package installer started from that pipe can read the rest of the script and skip later stages. The command above downloads inside the root shell.
 
 The installer asks for admin username, optional hostname, SSHID/GitHub key source, Homebrew, optional AI tools, and Tailscale. The fresh account has no password by default. Never close your existing root session before a new SSH-key login succeeds.
 
@@ -17,9 +20,10 @@ The installer asks for admin username, optional hostname, SSHID/GitHub key sourc
 Supply a key source *before* running. Set `VPS_SETUP_REF` to a reviewed release/tag/SHA for reproducibility, or omit to use `main`.
 
 ```bash
-sudo env VPS_USER=maha SSH_ID=mahakoala \
+TAG="${TAG:-v1.0.0}"
+sudo env VPS_USER=maha SSH_ID=mahakoala VPS_SETUP_REF="$TAG" \
   VPS_HOSTNAME=hel4.deployed.digital NONINTERACTIVE=1 RUN_VERIFY=1 \
-  bash -c 'curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh | bash'
+  bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 ```
 
 The `VPS_SETUP_REF` value selects the worker versions. New configuration is saved at `/etc/vps/bootstrap.env` with mode `0600`. An existing configuration is preserved unless `OVERWRITE_CONFIG=1` is deliberately supplied.
@@ -29,7 +33,7 @@ The `VPS_SETUP_REF` value selects the worker versions. New configuration is save
 1. Downloads the shared `bootstrap.env` defaults when no saved configuration exists.
 2. Saves a shell-escaped configuration and fetches `vps-swap.sh`, `vps-bootstrap.sh`, `vps-harden.sh`, `vps-tools.sh`, and `VerifyChecklist.sh`.
 3. Runs swap, base bootstrap, and hardening, in that order.
-4. Runs the optional full tools worker only when `INSTALL_TOOLS=1` and `INSTALL_BREW=1`.
+4. Runs the optional full tools worker when `INSTALL_TOOLS=1`. That flag also turns Homebrew and its package list on, the same way the interactive prompt does.
 5. **Separately**, runs the modular Crush worker only if `INSTALL_VIBECODE_CRUSH=1`. This does not require `INSTALL_TOOLS=1`.
 6. Optionally stages (but never executes) the DeepSeek Super-Agent research source with `STAGE_DEEPSEEK_SUPERAGENT=1`.
 7. Runs verification with `RUN_VERIFY=1` or for interactive installations.
@@ -72,10 +76,11 @@ All workers read `/etc/vps/bootstrap.env` when present; they do not depend on an
 To install Crush **without** the full AI toolkit, select it explicitly at first boot:
 
 ```bash
-sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 \
+TAG="${TAG:-v1.0.0}"
+sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 VPS_SETUP_REF="$TAG" \
   INSTALL_BREW=1 INSTALL_VIBECODE_CRUSH=1 \
   CRUSH_MCP_PROFILE=core CRUSH_LSP_PROFILE=web,python \
-  bash -c 'curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh | bash'
+  bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 ```
 
 This opt-in is independent of the minimal `cloud-init.yaml` defaults. If the user already exists, you can run just `vps-vibecode-crush.sh` instead. [See the Crush guide](README_VibecodeCrush.md).

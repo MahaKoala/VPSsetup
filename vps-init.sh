@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Provider-neutral, one-line VPS installer.
-# Interactive: curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh | sudo bash
+# Download, then run. Do not pipe this script into bash: a child installer can
+# read the rest of the pipe and skip the remaining stages.
+#   TAG="${TAG:-v1.0.0}"
+#   sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 # Noninteractive: VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 bash vps-init.sh
 # Every worker is a standalone, re-runnable script; no cloud-init required.
 set -Eeuo pipefail
@@ -12,6 +15,28 @@ if [[ -n "${VPS_SETUP_REF+x}" ]]; then
     VPS_SETUP_REF_EXPLICIT=1
     VPS_SETUP_REF_REQUESTED="$VPS_SETUP_REF"
 fi
+
+# Saved INSTALL_* / CRUSH_* lines must not override flags passed in the
+# environment. Capture them before any `source` of bootstrap.env.
+OPTION_FLAG_NAMES=(
+    INSTALL_BREW
+    INSTALL_BREW_PACKAGES
+    INSTALL_TOOLS
+    INSTALL_VIBECODE_CRUSH
+    STAGE_DEEPSEEK_SUPERAGENT
+    INSTALL_TAILSCALE
+    INSTALL_NODE_LTS
+    INSTALL_DOCKER
+    CRUSH_MCP_PROFILE
+    CRUSH_LSP_PROFILE
+    CRUSH_INSTALL_ROOT
+    CRUSH_CONFIG_ONLY
+    CRUSH_OVERWRITE_COMMANDS
+    CRUSH_INSTALL_BIN
+    CRUSH_SETUP_REF
+)
+OPTION_FLAG_EXPLICIT=()
+OPTION_FLAG_VALUES=()
 
 [[ $EUID -eq 0 ]] || { echo "Run as root (e.g. curl ... | sudo bash)" >&2; exit 1; }
 
@@ -40,6 +65,12 @@ cleanup_init() {
     fi
     if [[ -n "$template" ]]; then
         rm -f "$template" || true
+    fi
+    # Unset means this process is not the installer (unit tests call the trap
+    # directly). The installer sets the marker to 0 until the body finishes.
+    if [[ "${VPS_INIT_DONE:-1}" != 1 && "$rc" -eq 0 ]]; then
+        echo "ERROR: vps-init.sh ended before the completion marker. The script was truncated or its stdin was consumed." >&2
+        rc=1
     fi
     exit "$rc"
 }
@@ -71,10 +102,71 @@ apply_explicit_setup_ref() {
     BASE="https://raw.githubusercontent.com/MahaKoala/VPSsetup/${VPS_SETUP_REF}"
 }
 
+# Remember flags that were already set, then put them back after `source`.
+# INSTALL_TOOLS and Crush (unless config-only) turn Homebrew on, matching
+# the interactive prompts.
+capture_explicit_options() {
+    local name
+    OPTION_FLAG_EXPLICIT=()
+    OPTION_FLAG_VALUES=()
+    for name in "${OPTION_FLAG_NAMES[@]}"; do
+        if [[ -n "${!name+x}" ]]; then
+            OPTION_FLAG_EXPLICIT+=("$name")
+            OPTION_FLAG_VALUES+=("${!name}")
+        fi
+    done
+}
+
+apply_explicit_options() {
+    local i name
+    for i in "${!OPTION_FLAG_EXPLICIT[@]}"; do
+        name="${OPTION_FLAG_EXPLICIT[$i]}"
+        printf -v "$name" '%s' "${OPTION_FLAG_VALUES[$i]}"
+    done
+    if [[ "${INSTALL_TOOLS:-0}" == "1" ]]; then
+        INSTALL_BREW=1
+        INSTALL_BREW_PACKAGES=1
+    fi
+    if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" && "${CRUSH_CONFIG_ONLY:-0}" != "1" ]]; then
+        INSTALL_BREW=1
+    fi
+}
+
+# Replace every assignment of one name and append a single shell-quoted value.
+persist_env_assignment() {
+    local file="$1" name="$2" value="$3" tmp line
+    [[ -f "$file" ]] || return 0
+    tmp="$(mktemp)"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" =~ ^[[:space:]]*"${name}"= ]]; then
+            continue
+        fi
+        printf '%s\n' "$line" >> "$tmp"
+    done < "$file"
+    printf '%s=%q\n' "$name" "$value" >> "$tmp"
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
+    chmod 600 "$file"
+}
+
+persist_option_flags() {
+    local file="$1" name
+    [[ -f "$file" ]] || return 0
+    for name in "${OPTION_FLAG_EXPLICIT[@]}"; do
+        persist_env_assignment "$file" "$name" "${!name}"
+    done
+    if [[ "${INSTALL_TOOLS:-0}" == "1" || ( "${INSTALL_VIBECODE_CRUSH:-0}" == "1" && "${CRUSH_CONFIG_ONLY:-0}" != "1" ) ]]; then
+        persist_env_assignment "$file" INSTALL_BREW "$INSTALL_BREW"
+    fi
+    if [[ "${INSTALL_TOOLS:-0}" == "1" ]]; then
+        persist_env_assignment "$file" INSTALL_BREW_PACKAGES "$INSTALL_BREW_PACKAGES"
+    fi
+}
+
 download() {
     local remote="$1" local_file="$2" rc=0
     curl -fLsS --retry 3 --connect-timeout 10 --max-time 120 \
-        "$BASE/$remote" -o "$local_file" || rc=$?
+        "$BASE/$remote" -o "$local_file" </dev/null || rc=$?
     if [[ "$rc" -ne 0 || ! -s "$local_file" ]]; then
         rm -f "$local_file"
         echo "ERROR: could not download ${remote} from VPS_SETUP_REF='${VPS_SETUP_REF}'." >&2
@@ -143,12 +235,17 @@ install_staged_workers() {
     done
 }
 
+# The whole run is one function so `curl | bash` cannot execute a prefix and
+# then let a child read the rest of this script. The call is the last line.
+run_vps_init() {
+capture_explicit_options
 new_config=0
 if [[ -f "$ENV_FILE" && "$OVERWRITE_CONFIG" != "1" ]]; then
     echo "Using existing $ENV_FILE; edit this file to change settings."
     # shellcheck source=/dev/null
     source "$ENV_FILE"
     apply_explicit_setup_ref
+    apply_explicit_options
 else
     if (( VPS_SETUP_REF_EXPLICIT )); then
         VPS_SETUP_REF="$VPS_SETUP_REF_REQUESTED"
@@ -161,6 +258,7 @@ else
     # Source template defaults; variables explicitly passed by the operator win.
     # shellcheck source=/dev/null
     source "$template"
+    apply_explicit_options
     new_config=1
 fi
 : "${VPS_USER:=maha}"
@@ -223,8 +321,11 @@ fi
 if [[ -f "$ENV_FILE" ]]; then
     # shellcheck source=/dev/null
     source "$ENV_FILE"
+    apply_explicit_setup_ref
+    apply_explicit_options
+else
+    apply_explicit_setup_ref
 fi
-apply_explicit_setup_ref
 echo "=== VPSsetup: $VPS_SETUP_REF ==="
 if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" && "${INSTALL_BREW:-0}" != "1" && "${CRUSH_CONFIG_ONLY:-0}" != "1" ]]; then
     echo "ERROR: Crush needs Homebrew. Set INSTALL_BREW=1 or CRUSH_CONFIG_ONLY=1." >&2
@@ -271,6 +372,7 @@ fi
 if (( VPS_SETUP_REF_EXPLICIT )); then
     persist_setup_ref "$ENV_FILE" "$VPS_SETUP_REF"
 fi
+persist_option_flags "$ENV_FILE"
 
 echo "=== Stage 1: dynamic swap ==="
 "$SBIN_DIR/vps-swap.sh" || echo "WARN: swap setup failed (unsupported filesystem or container?); continuing without swap" >&2
@@ -314,3 +416,8 @@ To apply it immediately after the login:
     sudo /usr/local/sbin/vps-finalize-lockdown.sh
 EOF
 fi
+VPS_INIT_DONE=1
+}
+
+VPS_INIT_DONE=0
+run_vps_init "$@"

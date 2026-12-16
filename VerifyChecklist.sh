@@ -45,7 +45,10 @@ SSH_PORT="${SSH_PORT:-22}"
 FIRST_LOGIN_PASSWORD_PROMPT="${FIRST_LOGIN_PASSWORD_PROMPT:-0}"
 SWAP_MODE="${SWAP_MODE:-auto}"
 INSTALL_BREW="${INSTALL_BREW:-0}"
+INSTALL_BREW_PACKAGES="${INSTALL_BREW_PACKAGES:-0}"
 INSTALL_TOOLS="${INSTALL_TOOLS:-0}"
+INSTALL_VIBECODE_CRUSH="${INSTALL_VIBECODE_CRUSH:-0}"
+BREW_PACKAGES="${BREW_PACKAGES:-}"
 
 EUID_NOW="${EUID:-$(id -u)}"
 if (( EUID_NOW != 0 )); then
@@ -356,6 +359,86 @@ else
             warn "$tool NOT in PATH for $VPS_USER (or not installed)"
         fi
     done
+fi
+
+# Warn only. These run when the related install flag is on.
+user_home=""
+if [[ -n "$VPS_USER" ]] && id -u "$VPS_USER" &>/dev/null; then
+    user_home="$(getent passwd "$VPS_USER" | cut -d: -f6)"
+fi
+user_has_command() {
+    local cmd="$1"
+    sudo -Hu "$VPS_USER" bash -c \
+        'cd "$HOME" || exit 1
+         if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
+             eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
+         fi
+         command -v "$1" >/dev/null' _ "$cmd" </dev/null
+}
+brew_leaf_command() {
+    local pkg="$1" leaf="$1"
+    [[ "$pkg" == */* ]] && leaf="${pkg##*/}"
+    case "$leaf" in
+        tealdeer) printf '%s\n' tldr ;;
+        git-delta) printf '%s\n' delta ;;
+        *) printf '%s\n' "$leaf" ;;
+    esac
+}
+
+if [[ "$INSTALL_BREW_PACKAGES" == "1" ]]; then
+    section "Homebrew packages from BREW_PACKAGES"
+    if [[ -z "$user_home" ]]; then
+        warn "VPS_USER missing — cannot check BREW_PACKAGES"
+    elif [[ -z "${BREW_PACKAGES// }" ]]; then
+        warn "INSTALL_BREW_PACKAGES=1 but BREW_PACKAGES is empty"
+    else
+        for pkg in $BREW_PACKAGES; do
+            leaf_cmd="$(brew_leaf_command "$pkg")"
+            if user_has_command "$leaf_cmd"; then
+                ok "$pkg resolves as $leaf_cmd"
+            else
+                warn "$pkg does not resolve as $leaf_cmd for $VPS_USER"
+            fi
+        done
+    fi
+fi
+
+if [[ "$INSTALL_TOOLS" == "1" ]]; then
+    section "tmuxai"
+    if [[ -z "$user_home" ]]; then
+        warn "VPS_USER missing — cannot check tmuxai"
+    else
+        if user_has_command tmuxai; then
+            ok "tmuxai resolves for $VPS_USER"
+        else
+            warn "tmuxai not in PATH for $VPS_USER"
+        fi
+        if [[ -f "$user_home/.config/tmuxai/config.yaml" ]]; then
+            ok "tmuxai config present"
+        else
+            warn "tmuxai config missing at $user_home/.config/tmuxai/config.yaml"
+        fi
+    fi
+    section "Claude statusline"
+    if [[ -x /root/.claude/statusline-command.sh ]]; then
+        ok "statusline command for root"
+    else
+        warn "statusline command missing for root (/root/.claude/statusline-command.sh)"
+    fi
+    if [[ -n "$user_home" && -x "$user_home/.claude/statusline-command.sh" ]]; then
+        ok "statusline command for $VPS_USER"
+    else
+        warn "statusline command missing for ${VPS_USER:-user} (${user_home:-home}/.claude/statusline-command.sh)"
+    fi
+fi
+
+if [[ "$INSTALL_VIBECODE_CRUSH" == "1" ]]; then
+    section "Crush config"
+    if [[ -n "$user_home" && -d "$user_home/.config/crush" ]] && [[ -n "$(ls -A "$user_home/.config/crush" 2>/dev/null)" ]]; then
+        ok "Crush config present at $user_home/.config/crush"
+    else
+        warn "Crush config missing at ${user_home:-~/$VPS_USER}/.config/crush"
+    fi
 fi
 
 # ============================================================
