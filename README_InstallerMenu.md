@@ -1,10 +1,17 @@
 # Installer menu
 
-`v1.2.0` is not tagged yet. The snippet applies once that tag is released. Until then, use the newest existing tag.
+`v1.2.0` is the current stable release.
 
 ```bash
-TAG="${TAG:-v1.2.0}"
-sudo env VPS_SETUP_REF="$TAG" VPS_MENU=1 bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/$TAG/vps-init.sh)"
+TAG=v1.2.0
+sudo env VPS_SETUP_REF="$TAG" VPS_MENU=1 bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/vpssetup/$TAG/vps-init.sh)"
+```
+
+Without the menu:
+
+```bash
+TAG=v1.2.0
+sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/vpssetup/$TAG/vps-init.sh)"
 ```
 
 The menu reads `/dev/tty`. It uses whiptail when a terminal exists, and installs whiptail if it is missing. If whiptail cannot run, the same screens are numbered prompts: type numbers to toggle, `a` for all, `n` for none, Enter to keep the current selection.

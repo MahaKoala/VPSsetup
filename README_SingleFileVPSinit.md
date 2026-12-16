@@ -7,7 +7,7 @@
 Log in through SSH or the provider console, then:
 
 ```bash
-TAG="${TAG:-v1.0.0}"
+TAG="${TAG:-v1.2.0}"
 sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 ```
 
@@ -20,7 +20,7 @@ The installer asks for admin username, optional hostname, SSHID/GitHub key sourc
 Supply a key source *before* running. Set `VPS_SETUP_REF` to a reviewed release/tag/SHA for reproducibility, or omit to use `main`.
 
 ```bash
-TAG="${TAG:-v1.0.0}"
+TAG="${TAG:-v1.2.0}"
 sudo env VPS_USER=maha SSH_ID=mahakoala VPS_SETUP_REF="$TAG" \
   VPS_HOSTNAME=hel4.deployed.digital NONINTERACTIVE=1 RUN_VERIFY=1 \
   bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
@@ -76,7 +76,7 @@ All workers read `/etc/vps/bootstrap.env` when present; they do not depend on an
 To install Crush **without** the full AI toolkit, select it explicitly at first boot:
 
 ```bash
-TAG="${TAG:-v1.0.0}"
+TAG="${TAG:-v1.2.0}"
 sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 VPS_SETUP_REF="$TAG" \
   INSTALL_BREW=1 INSTALL_VIBECODE_CRUSH=1 \
   CRUSH_MCP_PROFILE=core CRUSH_LSP_PROFILE=web,python \
