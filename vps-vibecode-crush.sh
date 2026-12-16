@@ -5,11 +5,75 @@
 set -Eeuo pipefail
 [[ "$EUID" -eq 0 ]] || { echo "ERROR: Run with sudo/root" >&2; exit 1; }
 
+preserve_option_flags() {
+    local phase="$1" name i
+    local -a names=(
+        INSTALL_BREW INSTALL_BREW_PACKAGES INSTALL_TOOLS INSTALL_VIBECODE_CRUSH
+        STAGE_DEEPSEEK_SUPERAGENT INSTALL_TAILSCALE INSTALL_NODE_LTS INSTALL_DOCKER
+        CRUSH_MCP_PROFILE CRUSH_LSP_PROFILE CRUSH_INSTALL_ROOT CRUSH_CONFIG_ONLY
+        CRUSH_OVERWRITE_COMMANDS CRUSH_INSTALL_BIN CRUSH_SETUP_REF
+    )
+    if [[ "$phase" == capture ]]; then
+        _VPS_OPT_NAMES=()
+        _VPS_OPT_VALUES=()
+        for name in "${names[@]}"; do
+            if [[ -n "${!name+x}" ]]; then
+                _VPS_OPT_NAMES+=("$name")
+                _VPS_OPT_VALUES+=("${!name}")
+            fi
+        done
+        return 0
+    fi
+    for i in "${!_VPS_OPT_NAMES[@]}"; do
+        printf -v "${_VPS_OPT_NAMES[$i]}" '%s' "${_VPS_OPT_VALUES[$i]}"
+    done
+    if [[ "${INSTALL_TOOLS:-0}" == "1" ]]; then
+        INSTALL_BREW=1
+        INSTALL_BREW_PACKAGES=1
+    fi
+    if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" && "${CRUSH_CONFIG_ONLY:-0}" != "1" ]]; then
+        INSTALL_BREW=1
+    fi
+}
+
+persist_env_assignment() {
+    local file="$1" name="$2" value="$3" tmp line
+    [[ -f "$file" ]] || return 0
+    tmp="$(mktemp)"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" =~ ^[[:space:]]*"${name}"= ]]; then
+            continue
+        fi
+        printf '%s\n' "$line" >> "$tmp"
+    done < "$file"
+    printf '%s=%q\n' "$name" "$value" >> "$tmp"
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
+    chmod 600 "$file"
+}
+
+persist_option_flags() {
+    local file="$1" name
+    [[ -f "$file" ]] || return 0
+    for name in "${_VPS_OPT_NAMES[@]}"; do
+        persist_env_assignment "$file" "$name" "${!name}"
+    done
+    if [[ "${INSTALL_TOOLS:-0}" == "1" || ( "${INSTALL_VIBECODE_CRUSH:-0}" == "1" && "${CRUSH_CONFIG_ONLY:-0}" != "1" ) ]]; then
+        persist_env_assignment "$file" INSTALL_BREW "$INSTALL_BREW"
+    fi
+    if [[ "${INSTALL_TOOLS:-0}" == "1" ]]; then
+        persist_env_assignment "$file" INSTALL_BREW_PACKAGES "$INSTALL_BREW_PACKAGES"
+    fi
+}
+
 ENV_FILE="${ENV_FILE:-/etc/vps/bootstrap.env}"
+preserve_option_flags capture
 if [[ -r "$ENV_FILE" ]]; then
   # shellcheck disable=SC1090
   source "$ENV_FILE"
 fi
+preserve_option_flags restore
+persist_option_flags "$ENV_FILE"
 : "${VPS_USER:=maha}"
 : "${VPS_SETUP_REF:=main}"
 : "${CRUSH_SETUP_REF:=$VPS_SETUP_REF}"
@@ -46,7 +110,7 @@ download() {
   local item="$1" target="$stage/$item"
   mkdir -p "$(dirname "$target")"
   curl -fsSL --retry 3 --connect-timeout 10 --max-time 120 \
-    "$base/vibecode-crush/$item" -o "$target"
+    "$base/vibecode-crush/$item" -o "$target" </dev/null
   [[ -s "$target" ]] || { status fail "download" "$item empty"; return 1; }
 }
 
@@ -81,7 +145,7 @@ install_brew() {
   local pkg="$1"
   if brew list --formula "${pkg##*/}" >/dev/null 2>&1; then
     st ok "$pkg already installed"
-  elif brew install "$pkg"; then
+  elif brew install "$pkg" </dev/null; then
     st ok "$pkg installed"
   else
     st warn "$pkg installation failed"
@@ -110,9 +174,9 @@ if command -v npm >/dev/null 2>&1; then
   for language in $CRUSH_LSP_PROFILE; do
     case "$language" in
       web)
-        npm install -g @vtsls/language-server @biomejs/biome || st warn "web LSPs unavailable" ;;
+        npm install -g @vtsls/language-server @biomejs/biome </dev/null || st warn "web LSPs unavailable" ;;
       python)
-        npm install -g basedpyright || st warn "basedpyright unavailable" ;;
+        npm install -g basedpyright </dev/null || st warn "basedpyright unavailable" ;;
     esac
   done
 fi

@@ -96,22 +96,24 @@ Releases are semver tags. Pin installs to a tag instead of `main`. `v1.0.0` is t
 
 ```bash
 TAG="${TAG:-v1.0.0}"
-curl -fsSL "https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh" | sudo env VPS_SETUP_REF="$TAG" bash
+sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 ```
+
+Do not pipe `vps-init.sh` into bash. A child installer can read the rest of that pipe and skip later stages. Download it, or run the process substitution inside the root shell as above.
 
 For unattended provisioning, supply a public-key source:
 
 ```bash
 TAG="${TAG:-v1.0.0}"
 sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 VPS_SETUP_REF="$TAG" \
-  bash -c "curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh | bash"
+  bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 ```
 
 `VPS_SETUP_REF` selects the worker scripts the installer downloads. Keep it on the same tag. An explicit `VPS_SETUP_REF` overrides every copy saved in `/etc/vps/bootstrap.env` (older files have two assignments; bash uses the last). Workers are downloaded into a temporary directory and installed into `/usr/local/sbin` only after every file is non-empty and passes `bash -n`. The saved ref is rewritten only after that install, so a ref that 404s leaves both `/usr/local/sbin` and the previous setting in place. To move an existing VPS onto a newer release:
 
 ```bash
 TAG=v1.0.0
-sudo env VPS_SETUP_REF="$TAG" bash -c "curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh | bash"
+sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 ```
 
 If a worker is missing from that ref, the installer names the ref and exits instead of a bare curl 404. See [the portable installer guide](README_SingleFileVPSinit.md). Any worker can also run independently from `/usr/local/sbin` once downloaded.
@@ -147,9 +149,7 @@ If you skipped `vps-tools.sh` and want to add AI tooling later (or refresh it), 
 
 ```bash
 TAG="${TAG:-v1.0.0}"
-sudo bash <(curl -fsSL "https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-tools.sh")
-# or, equivalently:
-curl -fsSL "https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-tools.sh" | sudo bash
+sudo bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-tools.sh)"
 ```
 
 It reads the existing `/etc/vps/bootstrap.env` to find `VPS_USER` and installs everything under that user's Homebrew. **Must be run as root** — the env file is mode 600 and the script aborts with a clear error if invoked as a regular user.
@@ -180,7 +180,7 @@ sudo tail -n 100 /var/log/vps-bootstrap.log
 
 ```bash
 TAG="${TAG:-v1.0.0}"
-sudo bash <(curl -fsSL "https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/VerifyChecklist.sh")
+sudo bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/VerifyChecklist.sh)"
 ```
 
 `vps-init.sh` already prompts to run this at the end of every install (interactive runs); for non-interactive runs, opt in with `RUN_VERIFY=1`.
@@ -264,7 +264,7 @@ New accounts receive **no preset password**. The default is `FIRST_LOGIN_PASSWOR
 TAG="${TAG:-v1.0.0}"
 sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 \
   INSTALL_BREW=1 INSTALL_VIBECODE_CRUSH=1 VPS_SETUP_REF="$TAG" \
-  bash -c "curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh | bash"
+  bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 ```
 
 Crush uses the modern `crushrc` format and supports **Anthropic, OpenAI, OpenRouter, Kimi/Moonshot, Kimi Code, GLM (Z.ai/Zhipu), Grok (xAI), and DeepSeek**, with per-user secrets at runtime and separate profiles for MCPs and LSPs. The **DeepSeek Super-Agent research prototype** is a separate, source-only, opt-in worker (`STAGE_DEEPSEEK_SUPERAGENT=1`).
@@ -338,7 +338,7 @@ For deeper coverage of failure modes, recovery commands, and how to read `Verify
 | `Missing privilege separation directory: /run/sshd` | `/run` is a tmpfs and `/run/sshd` was cleared. Current scripts run `mkdir -p /run/sshd && chmod 0755 /run/sshd` before `sshd -t`; if you see this, you're running an old copy — re-pull `vps-harden.sh` |
 | `Address already in use` from `ssh.service` start | Orphan `sshd` listener from a previous failed start is holding the port (Ubuntu's `KillMode=process` leaves it around). Current scripts auto-detect and kill `[listener]` orphans before `start`. Manual fix: `sudo kill <pid>; sudo systemctl reset-failed ssh.service; sudo systemctl start ssh.service` |
 | `<var>: unbound variable` (e.g. `DISABLE_IPV6_SSH`) | Your `/etc/vps/bootstrap.env` is missing a var the latest harden script references. Current `vps-harden.sh` has a defaults block that backstops every optional var; re-pull the latest harden |
-| `bash: /dev/fd/63: No such file or directory` / `curl: (23) Failure writing output to destination` | Race between `sudo` and process-substitution closing the FD. Use `curl -fsSL <url> \| sudo bash` *or* `sudo -i` first, then `bash <(curl …)` |
+| `bash: /dev/fd/63: No such file or directory` / `curl: (23) Failure writing output to destination` | `sudo bash <(curl …)` closes the process substitution before bash reads it. Run the substitution inside the root shell: `sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL URL)"`. Do not pipe the installer into bash. |
 | `WARN: tailnet SSH rule not visible in 'ufw status'` | tailscaled didn't bring up `tailscale0`; check `journalctl -u tailscaled` and `tailscale status` |
 | `ERROR: 'tailscale up' failed (exit N)` with `requested tags … are invalid or not permitted` | A tag in `TAILSCALE_TAGS` (or `--advertise-tags`) isn't in `tagOwners` in your `tailscale.json`. Either remove the tag from `TAILSCALE_TAGS` (leave blank to use the auth-key default), or add the tag to `tagOwners` and re-publish the policy |
 | `ERROR: 'tailscale up' failed` with `auth key … exhausted` / `expired` | Auth key already used (single-use) or past its TTL. Generate a new ephemeral, tagged auth key, paste it into `TAILSCALE_AUTHKEY`, re-run harden |
