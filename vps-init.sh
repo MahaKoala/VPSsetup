@@ -4,26 +4,143 @@
 # Noninteractive: VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 bash vps-init.sh
 # Every worker is a standalone, re-runnable script; no cloud-init required.
 set -Eeuo pipefail
+
+# An explicit VPS_SETUP_REF must survive sourcing a saved bootstrap.env.
+# Capture it before this script defaults the variable or reads the file.
+VPS_SETUP_REF_EXPLICIT=0
+if [[ -n "${VPS_SETUP_REF+x}" ]]; then
+    VPS_SETUP_REF_EXPLICIT=1
+    VPS_SETUP_REF_REQUESTED="$VPS_SETUP_REF"
+fi
+
 [[ $EUID -eq 0 ]] || { echo "Run as root (e.g. curl ... | sudo bash)" >&2; exit 1; }
 
 ENV_FILE="${ENV_FILE:-/etc/vps/bootstrap.env}"
-VPS_SETUP_REF="${VPS_SETUP_REF:-main}"
-BASE="https://raw.githubusercontent.com/MahaKoala/VPSsetup/$VPS_SETUP_REF"
+SBIN_DIR="${SBIN_DIR:-/usr/local/sbin}"
 NONINTERACTIVE="${NONINTERACTIVE:-0}"
 RUN_VERIFY="${RUN_VERIFY:-0}"
 RUN_HARDEN="${RUN_HARDEN:-1}"
 OVERWRITE_CONFIG="${OVERWRITE_CONFIG:-0}"
 export DEBIAN_FRONTEND=noninteractive
 
-mkdir -p /etc/vps /usr/local/sbin
+mkdir -p /etc/vps "$SBIN_DIR"
 umask 077
-echo "=== VPSsetup: $VPS_SETUP_REF ==="
+
+# Staging is removed on every exit, including a failed download, so a bad ref
+# cannot leave a half-applied set of workers behind.
+WORKER_STAGE="$(mktemp -d)"
+template=""
+# A false [[ ]] && cmd returns 1. With set -e that status becomes the script's
+# exit code, so an existing install (empty template) would fail after success.
+# Capture the real status first and exit with it after cleanup.
+cleanup_init() {
+    local rc=$?
+    if [[ -n "$WORKER_STAGE" ]]; then
+        rm -rf "$WORKER_STAGE" || true
+    fi
+    if [[ -n "$template" ]]; then
+        rm -f "$template" || true
+    fi
+    exit "$rc"
+}
+trap cleanup_init EXIT
+
+# Drop every saved assignment and write one. Bash uses the last assignment,
+# so rewriting only the first line leaves a stale ref in charge.
+persist_setup_ref() {
+    local file="$1" ref="$2" tmp line
+    [[ -f "$file" ]] || return 0
+    tmp="$(mktemp)"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ "$line" =~ ^[[:space:]]*VPS_SETUP_REF= ]] && continue
+        printf '%s\n' "$line" >> "$tmp"
+    done < "$file"
+    printf 'VPS_SETUP_REF=%q\n' "$ref" >> "$tmp"
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
+    chmod 600 "$file"
+}
+
+# Saved VPS_SETUP_REF loses to a value passed in the environment. The file
+# is updated only after every staged worker has been installed.
+apply_explicit_setup_ref() {
+    if (( VPS_SETUP_REF_EXPLICIT )); then
+        VPS_SETUP_REF="$VPS_SETUP_REF_REQUESTED"
+    fi
+    : "${VPS_SETUP_REF:=main}"
+    BASE="https://raw.githubusercontent.com/MahaKoala/VPSsetup/${VPS_SETUP_REF}"
+}
 
 download() {
-    local remote="$1" local_file="$2"
+    local remote="$1" local_file="$2" rc=0
     curl -fLsS --retry 3 --connect-timeout 10 --max-time 120 \
-        "$BASE/$remote" -o "$local_file"
-    [[ -s "$local_file" ]] || { echo "Empty download: $remote" >&2; exit 1; }
+        "$BASE/$remote" -o "$local_file" || rc=$?
+    if [[ "$rc" -ne 0 || ! -s "$local_file" ]]; then
+        rm -f "$local_file"
+        echo "ERROR: could not download ${remote} from VPS_SETUP_REF='${VPS_SETUP_REF}'." >&2
+        echo "       URL: ${BASE}/${remote}" >&2
+        if [[ "$rc" -eq 22 || "$rc" -eq 0 ]]; then
+            echo "       That ref does not contain this file (curl exit ${rc:-22})." >&2
+        else
+            echo "       curl failed with exit ${rc}." >&2
+        fi
+        echo "       Choose a ref that has the worker and pass it explicitly, for example:" >&2
+        echo "         sudo env VPS_SETUP_REF=main bash vps-init.sh" >&2
+        echo "       An explicit VPS_SETUP_REF replaces the value saved in ${ENV_FILE}." >&2
+        exit 1
+    fi
+}
+
+# Fetch every worker before touching the installed copies. download() already
+# rejects a missing or empty file. bash -n runs only after the whole set is
+# present, and a failure here does not install anything.
+stage_workers() {
+    local dest_dir="$1"
+    shift
+    local script
+    mkdir -p "$dest_dir"
+    for script in "$@"; do
+        download "$script" "$dest_dir/$script"
+    done
+    for script in "$@"; do
+        if [[ ! -s "$dest_dir/$script" ]]; then
+            echo "ERROR: ${script} from VPS_SETUP_REF='${VPS_SETUP_REF}' is empty." >&2
+            exit 1
+        fi
+        if ! bash -n "$dest_dir/$script"; then
+            echo "ERROR: ${script} from VPS_SETUP_REF='${VPS_SETUP_REF}' failed bash -n." >&2
+            exit 1
+        fi
+    done
+}
+
+# install -m 0755 writes a new file, then rename replaces the installed path.
+# Temps stay in the destination directory so the rename is on one filesystem.
+# Nothing is renamed until every staged file has been copied.
+install_staged_workers() {
+    local stage="$1" dest_dir="$2"
+    shift 2
+    local script tmp
+    local -a pending=()
+    mkdir -p "$dest_dir"
+    for script in "$@"; do
+        if [[ ! -s "$stage/$script" ]]; then
+            echo "ERROR: staged ${script} is missing or empty." >&2
+            rm -f "${pending[@]}"
+            exit 1
+        fi
+        tmp="$(mktemp -p "$dest_dir")"
+        if ! install -m 0755 "$stage/$script" "$tmp"; then
+            rm -f "$tmp" "${pending[@]}"
+            exit 1
+        fi
+        pending+=("$tmp")
+    done
+    local i=0
+    for script in "$@"; do
+        mv -f "${pending[$i]}" "$dest_dir/$script"
+        i=$((i + 1))
+    done
 }
 
 new_config=0
@@ -31,9 +148,15 @@ if [[ -f "$ENV_FILE" && "$OVERWRITE_CONFIG" != "1" ]]; then
     echo "Using existing $ENV_FILE; edit this file to change settings."
     # shellcheck source=/dev/null
     source "$ENV_FILE"
+    apply_explicit_setup_ref
 else
+    if (( VPS_SETUP_REF_EXPLICIT )); then
+        VPS_SETUP_REF="$VPS_SETUP_REF_REQUESTED"
+    else
+        VPS_SETUP_REF="main"
+    fi
+    BASE="https://raw.githubusercontent.com/MahaKoala/VPSsetup/${VPS_SETUP_REF}"
     template="$(mktemp)"
-    trap 'rm -f "$template"' EXIT
     download bootstrap.env "$template"
     # Source template defaults; variables explicitly passed by the operator win.
     # shellcheck source=/dev/null
@@ -90,26 +213,19 @@ if (( interactive )); then
     [[ "$answer" =~ ^[Yy] ]] || { echo "Cancelled"; exit 1; }
 fi
 
-if [[ "$new_config" == "1" ]]; then
-    if [[ -z "$SSH_ID$SSH_GH_USER$SSH_AUTHORIZED_KEYS" ]]; then
-        echo "ERROR: Configure SSH_ID, SSH_GH_USER or SSH_AUTHORIZED_KEYS before first bootstrap." >&2
-        exit 1
-    fi
-    # Write shell-safe values, not interpolated or unescaped double-quoted secrets.
-    printf '# Generated by VPSsetup; permissions 0600\n' > "$ENV_FILE"
-    while IFS= read -r name; do
-        [[ -n "$name" ]] || continue
-        printf '%s=%q\n' "$name" "${!name}" >> "$ENV_FILE"
-    done < <(awk -F= '/^[A-Z][A-Z0-9_]*=/{print $1}' "$template")
-    printf 'VPS_SETUP_REF=%q\n' "$VPS_SETUP_REF" >> "$ENV_FILE"
-    chmod 600 "$ENV_FILE"
+if [[ "$new_config" == "1" && -z "$SSH_ID$SSH_GH_USER$SSH_AUTHORIZED_KEYS" ]]; then
+    echo "ERROR: Configure SSH_ID, SSH_GH_USER or SSH_AUTHORIZED_KEYS before first bootstrap." >&2
+    exit 1
 fi
 
 # Reuse the persisted settings for subsequent worker invocations.
-# shellcheck source=/dev/null
-source "$ENV_FILE"
-VPS_SETUP_REF="${VPS_SETUP_REF:-main}"
-BASE="https://raw.githubusercontent.com/MahaKoala/VPSsetup/$VPS_SETUP_REF"
+# A first install has no file yet; it is written only after workers install.
+if [[ -f "$ENV_FILE" ]]; then
+    # shellcheck source=/dev/null
+    source "$ENV_FILE"
+fi
+apply_explicit_setup_ref
+echo "=== VPSsetup: $VPS_SETUP_REF ==="
 if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" && "${INSTALL_BREW:-0}" != "1" && "${CRUSH_CONFIG_ONLY:-0}" != "1" ]]; then
     echo "ERROR: Crush needs Homebrew. Set INSTALL_BREW=1 or CRUSH_CONFIG_ONLY=1." >&2
     exit 1
@@ -119,42 +235,66 @@ if [[ "${INSTALL_TOOLS:-0}" == "1" && "${INSTALL_BREW:-0}" != "1" ]]; then
     exit 1
 fi
 
+worker_scripts=(
+    vps-swap.sh
+    vps-bootstrap.sh
+    vps-harden.sh
+    vps-finalize-lockdown.sh
+    vps-fail2ban-allowlist-expire.sh
+    vps-fail2ban-ignore-jump.sh
+    vps-tools.sh
+    VerifyChecklist.sh
+)
+if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" ]]; then
+    worker_scripts+=(vps-vibecode-crush.sh)
+fi
+if [[ "${STAGE_DEEPSEEK_SUPERAGENT:-0}" == "1" ]]; then
+    worker_scripts+=(vps-deepseek-superagent.sh)
+fi
+
 echo "Downloading shared standalone worker scripts from $BASE"
-for script in vps-swap.sh vps-bootstrap.sh vps-harden.sh vps-finalize-lockdown.sh vps-fail2ban-allowlist-expire.sh vps-tools.sh VerifyChecklist.sh; do
-    download "$script" "/usr/local/sbin/$script"
-    chmod 700 "/usr/local/sbin/$script"
-    bash -n "/usr/local/sbin/$script"
-done
+stage_workers "$WORKER_STAGE" "${worker_scripts[@]}"
+install_staged_workers "$WORKER_STAGE" "$SBIN_DIR" "${worker_scripts[@]}"
+if [[ "$new_config" == "1" ]]; then
+    # Write shell-safe values, not interpolated or unescaped double-quoted secrets.
+    # VPS_SETUP_REF is written once. The template also defines it, and writing
+    # both leaves two assignments; bash keeps the last one.
+    printf '# Generated by VPSsetup; permissions 0600\n' > "$ENV_FILE"
+    while IFS= read -r name; do
+        [[ -n "$name" ]] || continue
+        [[ "$name" == "VPS_SETUP_REF" ]] && continue
+        printf '%s=%q\n' "$name" "${!name}" >> "$ENV_FILE"
+    done < <(awk -F= '/^[A-Z][A-Z0-9_]*=/{print $1}' "$template")
+    printf 'VPS_SETUP_REF=%q\n' "$VPS_SETUP_REF" >> "$ENV_FILE"
+    chmod 600 "$ENV_FILE"
+fi
+if (( VPS_SETUP_REF_EXPLICIT )); then
+    persist_setup_ref "$ENV_FILE" "$VPS_SETUP_REF"
+fi
 
 echo "=== Stage 1: dynamic swap ==="
-/usr/local/sbin/vps-swap.sh || echo "WARN: swap setup failed (unsupported filesystem or container?); continuing without swap" >&2
+"$SBIN_DIR/vps-swap.sh" || echo "WARN: swap setup failed (unsupported filesystem or container?); continuing without swap" >&2
 echo "=== Stage 2: OS packages, user, SSH keys ==="
-/usr/local/sbin/vps-bootstrap.sh
+"$SBIN_DIR/vps-bootstrap.sh"
 if [[ "$RUN_HARDEN" == "1" ]]; then
     echo "=== Stage 3: SSH, UFW, Tailscale, security ==="
-    /usr/local/sbin/vps-harden.sh
+    "$SBIN_DIR/vps-harden.sh"
 fi
 if [[ "${INSTALL_TOOLS:-0}" == "1" ]]; then
     echo "=== Stage 4: optional development tools ==="
-    /usr/local/sbin/vps-tools.sh
+    "$SBIN_DIR/vps-tools.sh"
 fi
 if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" ]]; then
     echo "=== Optional stage: Crush vibe coding ==="
-    download "vps-vibecode-crush.sh" "/usr/local/sbin/vps-vibecode-crush.sh"
-    chmod 700 /usr/local/sbin/vps-vibecode-crush.sh
-    bash -n /usr/local/sbin/vps-vibecode-crush.sh
-    /usr/local/sbin/vps-vibecode-crush.sh
+    "$SBIN_DIR/vps-vibecode-crush.sh"
 fi
 if [[ "${STAGE_DEEPSEEK_SUPERAGENT:-0}" == "1" ]]; then
     echo "=== Optional stage: DeepSeek Super-Agent source only ==="
-    download "vps-deepseek-superagent.sh" "/usr/local/sbin/vps-deepseek-superagent.sh"
-    chmod 700 /usr/local/sbin/vps-deepseek-superagent.sh
-    bash -n /usr/local/sbin/vps-deepseek-superagent.sh
-    /usr/local/sbin/vps-deepseek-superagent.sh
+    "$SBIN_DIR/vps-deepseek-superagent.sh"
 fi
 if [[ "$RUN_VERIFY" == "1" || "$interactive" == "1" ]]; then
     echo "=== Stage 5: verification ==="
-    /usr/local/sbin/VerifyChecklist.sh
+    "$SBIN_DIR/VerifyChecklist.sh"
 fi
 
 echo "=== VPSsetup finished; configuration: $ENV_FILE ==="

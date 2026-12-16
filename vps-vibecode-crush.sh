@@ -40,7 +40,7 @@ exec > >(tee -a "$log") 2>&1
 status() { printf '[STATUS] %s|crush %s|%s\n' "$1" "$2" "${3:-}"; }
 base="https://raw.githubusercontent.com/MahaKoala/VPSsetup/$CRUSH_SETUP_REF"
 stage="$(mktemp -d)"
-trap 'rm -rf "$stage"' EXIT
+trap 'rc=$?; rm -rf "$stage" || true; exit "$rc"' EXIT
 
 download() {
   local item="$1" target="$stage/$item"

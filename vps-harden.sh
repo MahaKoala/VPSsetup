@@ -34,6 +34,7 @@ source "$ENV_FILE"
 : "${FAIL2BAN_IGNOREIP:=108.227.210.79}"
 : "${FAIL2BAN_IGNOREIP_UNTIL:=2027-03-15}"
 : "${FAIL2BAN_IGNORE_TAILNET:=1}"
+: "${FAIL2BAN_IGNORE_HOSTS:=jump.mahakoala.net}"
 : "${ENABLE_UNATTENDED:=1}"
 : "${UNATTENDED_AUTOREBOOT:=true}"
 : "${UNATTENDED_AUTOREBOOT_TIME:=03:30}"
@@ -319,9 +320,17 @@ if bool "$HARDEN_SSH"; then
     # without stopping it, and SIGHUP the existing sshd (or reload the unit
     # when that unit is actually active).
     ssh_port_listening() {
+        local out
         if command -v ss >/dev/null 2>&1; then
-            ss -Htln "sport = :${SSH_PORT}" 2>/dev/null | grep -q . && return 0
-            return 1
+            # Do not pipe ss into grep -q. Under pipefail, grep -q closes
+            # early, ss dies with SIGPIPE, and the pipeline looks like failure
+            # even though a listener was printed.
+            out="$(ss -Htln "sport = :${SSH_PORT}" 2>/dev/null || true)"
+            [[ -n "$out" ]] && return 0
+            sleep "${SSH_PORT_RECHECK_SLEEP:-1}"
+            out="$(ss -Htln "sport = :${SSH_PORT}" 2>/dev/null || true)"
+            [[ -n "$out" ]]
+            return
         fi
         systemctl is-active --quiet ssh.socket || systemctl is-active --quiet ssh.service
     }
@@ -480,6 +489,7 @@ fi
 sync_fail2ban_owner_allowlist() {
     local file tailnet_file today until ips token ignoreip expire_src expire_dst
     local state cron unit_dir owner_active tailnet_active
+    local marker marker_ip marker_until marker_blocks=0
     file="${FAIL2BAN_ALLOWLIST_FILE:-/etc/fail2ban/jail.d/00-owner-allowlist.conf}"
     tailnet_file="${FAIL2BAN_TAILNET_FILE:-/etc/fail2ban/jail.d/01-tailnet-allowlist.conf}"
     state="${FAIL2BAN_ALLOWLIST_STATE:-/etc/vps/fail2ban-allowlist.env}"
@@ -488,6 +498,9 @@ sync_fail2ban_owner_allowlist() {
     today="${FAIL2BAN_NOW:-$(date +%Y-%m-%d)}"
     until="${FAIL2BAN_IGNOREIP_UNTIL:-2027-03-15}"
     ips="${FAIL2BAN_IGNOREIP:-108.227.210.79}"
+    FAIL2BAN_IGNOREIP_SAVED="$ips"
+    until="${FAIL2BAN_IGNOREIP_UNTIL:-2027-03-15}"
+    FAIL2BAN_IGNOREIP_UNTIL_SAVED="$until"
     expire_dst="${FAIL2BAN_EXPIRE_SCRIPT:-/usr/local/sbin/vps-fail2ban-allowlist-expire.sh}"
 
     write_ignoreip_file() {
@@ -512,7 +525,9 @@ sync_fail2ban_owner_allowlist() {
     if [[ "${1:-}" == "--off" ]]; then
         echo "fail2ban allow-lists removed (fail2ban disabled)."
         remove_fail2ban_allowlist_job
-        rm -f "$tailnet_file"
+        rm -f "$tailnet_file" \
+            "${FAIL2BAN_JUMP_FILE:-/etc/fail2ban/jail.d/02-jump-ignorecommand.conf}" \
+            "${FAIL2BAN_IGNORE_HOSTS_FILE:-/etc/vps/fail2ban-ignore-hosts.env}"
         return 0
     fi
 
@@ -530,7 +545,24 @@ sync_fail2ban_owner_allowlist() {
     # permanent ranges off without uninstalling Tailscale.
     owner_active=0
     tailnet_active=0
-    if [[ -n "$ips" && "$today" < "$until" ]]; then
+    # A matching expiry marker means this IP and until date already expired.
+    # A different IP or until date is a new allow-list and may be written again.
+    marker="${FAIL2BAN_OWNER_EXPIRED_MARKER:-/var/lib/vps/fail2ban-owner-allowlist-expired}"
+    if [[ -r "$marker" ]]; then
+        marker_ip=""
+        marker_until=""
+        # shellcheck disable=SC1090
+        source "$marker"
+        marker_ip="${FAIL2BAN_IGNOREIP-}"
+        marker_until="${FAIL2BAN_IGNOREIP_UNTIL-}"
+        # Sourcing the marker overwrites the live settings. Put them back.
+        ips="${FAIL2BAN_IGNOREIP_SAVED:-$ips}"
+        until="${FAIL2BAN_IGNOREIP_UNTIL_SAVED:-$until}"
+        if [[ "$marker_ip" == "$ips" && "$marker_until" == "$until" ]]; then
+            marker_blocks=1
+        fi
+    fi
+    if [[ "$marker_blocks" == "0" && -n "$ips" && "$today" < "$until" ]]; then
         owner_active=1
     fi
     if flag_on "${FAIL2BAN_IGNORE_TAILNET:-1}" && flag_on "${INSTALL_TAILSCALE:-1}"; then
@@ -552,6 +584,7 @@ sync_fail2ban_owner_allowlist() {
         write_ignoreip_file "$file" "$ignoreip"
         mkdir -p "$(dirname "$state")"
         {
+            printf 'FAIL2BAN_IGNOREIP=%q\n' "$ips"
             printf 'FAIL2BAN_IGNOREIP_UNTIL=%q\n' "$until"
             printf 'FAIL2BAN_IGNORE_TAILNET=%q\n' "$tailnet_active"
         } > "$state"
@@ -568,6 +601,49 @@ sync_fail2ban_owner_allowlist() {
     else
         rm -f "$tailnet_file"
         echo "fail2ban tailnet allow-list removed."
+    fi
+
+    # Dynamic jump-host allow. ignorecommand is not an ignoreip value, so a
+    # later jail.d file can set it without replacing the union above.
+    # Empty FAIL2BAN_IGNORE_HOSTS disables it. The owner expiry job does not
+    # delete this file.
+    local jump_file hosts_env jump_src jump_dst hosts_value
+    jump_file="${FAIL2BAN_JUMP_FILE:-/etc/fail2ban/jail.d/02-jump-ignorecommand.conf}"
+    hosts_env="${FAIL2BAN_IGNORE_HOSTS_FILE:-/etc/vps/fail2ban-ignore-hosts.env}"
+    jump_dst="${FAIL2BAN_IGNORE_JUMP_BIN:-/usr/local/sbin/vps-fail2ban-ignore-jump}"
+    if [[ -v FAIL2BAN_IGNORE_HOSTS ]]; then
+        hosts_value="$FAIL2BAN_IGNORE_HOSTS"
+    else
+        hosts_value="jump.mahakoala.net"
+    fi
+    if [[ "${1:-}" != "--off" && -n "$hosts_value" ]]; then
+        jump_src="${FAIL2BAN_IGNORE_JUMP_SRC:-}"
+        if [[ -z "$jump_src" ]]; then
+            jump_src="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)/vps-fail2ban-ignore-jump.sh"
+        fi
+        if [[ -f "$jump_src" ]]; then
+            install -d -m 755 "$(dirname "$jump_dst")" "$(dirname "$hosts_env")" "$(dirname "$jump_file")"
+            if [[ "$jump_src" != "$jump_dst" ]]; then
+                install -m 755 "$jump_src" "$jump_dst"
+            fi
+            printf 'FAIL2BAN_IGNORE_HOSTS=%q\n' "$hosts_value" > "$hosts_env"
+            chmod 600 "$hosts_env"
+            cat > "$jump_file" <<'EOF'
+[DEFAULT]
+ignorecommand = /usr/local/sbin/vps-fail2ban-ignore-jump <ip>
+EOF
+            # If the binary is not in the default location (tests), point at it.
+            if [[ "$jump_dst" != /usr/local/sbin/vps-fail2ban-ignore-jump ]]; then
+                printf '[DEFAULT]\nignorecommand = %s <ip>\n' "$jump_dst" > "$jump_file"
+            fi
+            chmod 644 "$jump_file"
+            echo "fail2ban jump-host ignorecommand enabled for: ${hosts_value}"
+        else
+            echo "ERROR: ${jump_src} is missing; jump-host ignorecommand not installed." >&2
+        fi
+    else
+        rm -f "$jump_file" "$hosts_env"
+        echo "fail2ban jump-host ignorecommand disabled."
     fi
 
     if (( ! owner_active )); then

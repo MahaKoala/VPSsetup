@@ -16,8 +16,8 @@ assert "INSTALL_VIBECODE_CRUSH" not in cloud_init, "Crush must stay out of cloud
 assert "STAGE_DEEPSEEK_SUPERAGENT" not in cloud_init, "Research worker must stay out of cloud-init"
 assert 'if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" ]]' in installer
 assert 'if [[ "${STAGE_DEEPSEEK_SUPERAGENT:-0}" == "1" ]]' in installer
-assert 'download "vps-vibecode-crush.sh"' in installer
-assert 'download "vps-deepseek-superagent.sh"' in installer
+assert "worker_scripts+=(vps-vibecode-crush.sh)" in installer
+assert "worker_scripts+=(vps-deepseek-superagent.sh)" in installer
 
 for worker in ("vps-vibecode-crush.sh", "vps-deepseek-superagent.sh"):
     subprocess.run(["bash", "-n", str(ROOT / worker)], check=True)

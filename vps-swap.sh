@@ -27,7 +27,8 @@ done
    { echo "Invalid swap sizing bounds" >&2; exit 1; }
 
 # Do not overwrite an existing swap setup (including provider-managed swap).
-if swapon --noheadings --show=NAME | grep -q '[^[:space:]]'; then
+swap_names="$(swapon --noheadings --show=NAME 2>/dev/null || true)"
+if [[ "$swap_names" =~ [^[:space:]] ]]; then
     echo "[swap] existing active swap retained"
     swapon --show
     exit 0
@@ -54,10 +55,12 @@ fi
 echo "[swap] RAM=${ram_mb}MB; creating ${size_mb}MB at $SWAP_FILE"
 created=0
 cleanup_swap() {
+    local rc=$?
     if (( created )); then
         swapoff "$SWAP_FILE" >/dev/null 2>&1 || true
-        rm -f "$SWAP_FILE"
+        rm -f "$SWAP_FILE" || true
     fi
+    return "$rc"
 }
 trap cleanup_swap ERR
 fallocate -l "${size_mb}M" "$SWAP_FILE"

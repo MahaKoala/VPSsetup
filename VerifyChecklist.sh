@@ -276,6 +276,15 @@ else
         else
             warn "could not read sshd ignoreip (fail2ban-client get sshd ignoreip)"
         fi
+        ignorecmd="$(fail2ban-client get sshd ignorecommand 2>/dev/null || true)"
+        if [[ -n "$ignorecmd" && "$ignorecmd" != "None" ]]; then
+            ok "sshd ignorecommand: ${ignorecmd}"
+        else
+            note "sshd ignorecommand unset"
+        fi
+        if [[ -r /etc/vps/fail2ban-ignore-hosts.env ]]; then
+            note "jump-host DNS allow-list: $(grep -E '^FAIL2BAN_IGNORE_HOSTS=' /etc/vps/fail2ban-ignore-hosts.env)"
+        fi
     else
         warn "skipping fail2ban-client status (need root)"
     fi

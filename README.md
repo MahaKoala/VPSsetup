@@ -86,24 +86,35 @@ You will want these in hand:
 
 `SSH_ID` defaults to `mahakoala` and `SSH_ID_TYPED_KEYS` defaults to `ED25519 ECDSA RSA` (a typed URL that 404s is only a warning). Bootstrap always installs the built-in `mahakoala-vps-access` public key and **adds** any `SSH_AUTHORIZED_KEYS` you set. Every line is checked with `ssh-keygen -lf`.
 
-`FAIL2BAN_IGNOREIP` defaults to `108.227.210.79` and `FAIL2BAN_IGNOREIP_UNTIL` defaults to `2027-03-15`. This repository is public, so that address is visible on purpose. Before the until date, fail2ban ignores it (plus localhost). On that date a daily job deletes that allow-list, reloads fail2ban, and removes itself. `FAIL2BAN_IGNORE_TAILNET` defaults to `1`: while Tailscale is enabled (`INSTALL_TAILSCALE`), fail2ban also permanently ignores the Tailscale ranges `100.64.0.0/10` and `fd7a:115c:a1e0::/48`. That file does not expire. Because a later `jail.d` file replaces `ignoreip` instead of appending, each file that sets it carries the full union, so the owner address is not dropped while both files exist, and the Tailscale ranges remain after the owner list expires. Set `FAIL2BAN_IGNORE_TAILNET=0` or `INSTALL_TAILSCALE=0` to remove the Tailscale file. `VerifyChecklist.sh` prints the effective list from `fail2ban-client get sshd ignoreip`.
+`FAIL2BAN_IGNOREIP` defaults to `108.227.210.79` and `FAIL2BAN_IGNOREIP_UNTIL` defaults to `2027-03-15`. This repository is public, so that address is visible on purpose. Before the until date, fail2ban ignores it (plus localhost). On that date a daily job deletes that allow-list, reloads fail2ban, and removes itself. `FAIL2BAN_IGNORE_TAILNET` defaults to `1`: while Tailscale is enabled (`INSTALL_TAILSCALE`), fail2ban also permanently ignores the Tailscale ranges `100.64.0.0/10` and `fd7a:115c:a1e0::/48`. That file does not expire. Because a later `jail.d` file replaces `ignoreip` instead of appending, each file that sets it carries the full union, so the owner address is not dropped while both files exist, and the Tailscale ranges remain after the owner list expires. Set `FAIL2BAN_IGNORE_TAILNET=0` or `INSTALL_TAILSCALE=0` to remove the Tailscale file. `FAIL2BAN_IGNORE_HOSTS` defaults to `jump.mahakoala.net` (space-separated; empty disables). It is permanent and is not removed when the owner list expires. fail2ban resolves a hostname in `ignoreip` only once at load, so this uses `ignorecommand` (`/usr/local/sbin/vps-fail2ban-ignore-jump`) instead: the IP is ignored only when it is a current A/AAAA address of one of those names, or its PTR is one of those names and that name forward-resolves back to the same IP. DNS errors are not ignored. `VerifyChecklist.sh` prints `fail2ban-client get sshd ignoreip` and `ignorecommand`.
 
 ### Path A — one-line installer (Ubuntu or Debian, cloud-init not required)
 
 The one-line installer downloads the **shared** worker scripts, then runs swap, bootstrap, hardening, and optional tools. Unlike the old design, `vps-init.sh` does **not** embed separate worker copies.
 
+Releases are semver tags. Pin installs to a tag instead of `main`. `v1.0.0` is the current stable release.
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh | sudo bash
+TAG="${TAG:-v1.0.0}"
+curl -fsSL "https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh" | sudo env VPS_SETUP_REF="$TAG" bash
 ```
 
 For unattended provisioning, supply a public-key source:
 
 ```bash
-sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 \
-  bash -c 'curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh | bash'
+TAG="${TAG:-v1.0.0}"
+sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 VPS_SETUP_REF="$TAG" \
+  bash -c "curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh | bash"
 ```
 
-Set `VPS_SETUP_REF` to a reviewed commit or tag when you want reproducible workers. See [the portable installer guide](README_SingleFileVPSinit.md). Any worker can also run independently from `/usr/local/sbin` once downloaded.
+`VPS_SETUP_REF` selects the worker scripts the installer downloads. Keep it on the same tag. An explicit `VPS_SETUP_REF` overrides every copy saved in `/etc/vps/bootstrap.env` (older files have two assignments; bash uses the last). Workers are downloaded into a temporary directory and installed into `/usr/local/sbin` only after every file is non-empty and passes `bash -n`. The saved ref is rewritten only after that install, so a ref that 404s leaves both `/usr/local/sbin` and the previous setting in place. To move an existing VPS onto a newer release:
+
+```bash
+TAG=v1.0.0
+sudo env VPS_SETUP_REF="$TAG" bash -c "curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh | bash"
+```
+
+If a worker is missing from that ref, the installer names the ref and exits instead of a bare curl 404. See [the portable installer guide](README_SingleFileVPSinit.md). Any worker can also run independently from `/usr/local/sbin` once downloaded.
 
 ### Path B — Manual / split files
 
@@ -112,7 +123,8 @@ If you'd rather see and edit each file before running, or if `bash <(curl …)` 
 ```bash
 # 1. Pull the files (run as root on the VPS)
 mkdir -p /etc/vps /usr/local/sbin
-BASE=https://raw.githubusercontent.com/MahaKoala/VPSsetup/main
+TAG="${TAG:-v1.0.0}"
+BASE="https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}"
 curl -fsSL $BASE/bootstrap.env    -o /etc/vps/bootstrap.env
 curl -fsSL $BASE/vps-bootstrap.sh -o /usr/local/sbin/vps-bootstrap.sh
 curl -fsSL $BASE/vps-harden.sh    -o /usr/local/sbin/vps-harden.sh
@@ -134,10 +146,10 @@ nano /etc/vps/bootstrap.env
 If you skipped `vps-tools.sh` and want to add AI tooling later (or refresh it), it's a stand-alone re-runnable step — pull the latest and run as root:
 
 ```bash
-sudo bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-tools.sh)
-
-or as User:
-curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-tools.sh | sudo bash
+TAG="${TAG:-v1.0.0}"
+sudo bash <(curl -fsSL "https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-tools.sh")
+# or, equivalently:
+curl -fsSL "https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-tools.sh" | sudo bash
 ```
 
 It reads the existing `/etc/vps/bootstrap.env` to find `VPS_USER` and installs everything under that user's Homebrew. **Must be run as root** — the env file is mode 600 and the script aborts with a clear error if invoked as a regular user.
@@ -167,7 +179,8 @@ sudo tail -n 100 /var/log/vps-bootstrap.log
 ## ✅ Verify the result
 
 ```bash
-sudo bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/VerifyChecklist.sh)
+TAG="${TAG:-v1.0.0}"
+sudo bash <(curl -fsSL "https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/VerifyChecklist.sh")
 ```
 
 `vps-init.sh` already prompts to run this at the end of every install (interactive runs); for non-interactive runs, opt in with `RUN_VERIFY=1`.
@@ -248,9 +261,10 @@ New accounts receive **no preset password**. The default is `FIRST_LOGIN_PASSWOR
 **Non-cloud-init one-liner:**
 
 ```bash
+TAG="${TAG:-v1.0.0}"
 sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 \
-  INSTALL_BREW=1 INSTALL_VIBECODE_CRUSH=1 \
-  bash -c 'curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh | bash'
+  INSTALL_BREW=1 INSTALL_VIBECODE_CRUSH=1 VPS_SETUP_REF="$TAG" \
+  bash -c "curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh | bash"
 ```
 
 Crush uses the modern `crushrc` format and supports **Anthropic, OpenAI, OpenRouter, Kimi/Moonshot, Kimi Code, GLM (Z.ai/Zhipu), Grok (xAI), and DeepSeek**, with per-user secrets at runtime and separate profiles for MCPs and LSPs. The **DeepSeek Super-Agent research prototype** is a separate, source-only, opt-in worker (`STAGE_DEEPSEEK_SUPERAGENT=1`).

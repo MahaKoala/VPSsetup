@@ -88,10 +88,14 @@ seen_publickey_login() {
 }
 
 root_listed_in_allowusers() {
-    local line
+    local line word
     line="$(grep -E '^AllowUsers[[:space:]]' "$1" || true)"
     [[ -n "$line" ]] || return 1
-    grep -E '^AllowUsers[[:space:]]' "$1" | grep -qw root
+    # shellcheck disable=SC2086
+    for word in $line; do
+        [[ "$word" == "root" ]] && return 0
+    done
+    return 1
 }
 
 config_locks_root() {
