@@ -3,6 +3,7 @@
 from pathlib import Path
 import subprocess
 import json
+import re
 
 import yaml
 
@@ -30,7 +31,7 @@ worker_names = (
     "vps-swap.sh", "vps-bootstrap.sh", "vps-harden.sh",
     "vps-finalize-lockdown.sh", "vps-fail2ban-allowlist-expire.sh",
     "vps-fail2ban-ignore-jump.sh",
-    "vps-tools.sh", "VerifyChecklist.sh",
+    "vps-tools.sh", "vps-skillpacks.sh", "vps-icsds.sh", "VerifyChecklist.sh",
 )
 installer = (ROOT / "vps-init.sh").read_text()
 for worker in worker_names:
@@ -85,7 +86,45 @@ subprocess.run(["bash", str(ROOT / "tests" / "check_finalize_no_login.sh")], che
 subprocess.run(["bash", str(ROOT / "tests" / "check_fail2ban_allowlist.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_fail2ban_ignore_jump.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_vps_init_ref.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_option_flags.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_brew_names.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_thirdparty_skills.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_menu_and_icsds.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_vm13.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_statusline_install.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_ssh_port_listening.sh")], check=True)
+
+bootstrap_text = (ROOT / "vps-bootstrap.sh").read_text()
+tools_text = (ROOT / "vps-tools.sh").read_text()
+assert "sudo -Hiu" not in bootstrap_text
+assert "sudo -Hiu" not in tools_text
+assert "tealdeer" in (ROOT / "bootstrap.env").read_text()
+assert " tldr " not in (ROOT / "bootstrap.env").read_text()
+installer_lines = [line.strip() for line in installer.splitlines() if line.strip()]
+assert installer_lines[-1] == 'run_vps_init "$@"', installer_lines[-1]
+assert "VPS_INIT_DONE=1" in installer
+heredoc = tools_text.split("<<'INNER_EOF'", 1)[1].split("\nINNER_EOF\n", 1)[0]
+after_user = tools_text.split("\nINNER_EOF\n", 1)[1]
+assert "statusline" not in heredoc
+assert '_st ok "tmuxai" "already installed"' in heredoc
+assert heredoc.index('_st ok "tmuxai" "already installed"') < heredoc.index("get.tmuxai.dev")
+assert "HOME=/root" in after_user
+assert "${VPS_SETUP_REF}" in after_user
+for script_name in (
+    "vps-bootstrap.sh", "vps-tools.sh", "vps-vibecode-crush.sh", "vps-deepseek-superagent.sh",
+):
+    body = (ROOT / script_name).read_text()
+    for line in body.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#") or stripped.startswith("echo ") or stripped.startswith("printf "):
+            continue
+        if re.search(
+            r"(^|[;&|(]|then |elif )(brew install |npm i |npm install |git clone )",
+            stripped,
+        ):
+            assert "</dev/null" in stripped, f"{script_name}: {stripped}"
+        if "| bash" in stripped or "|bash" in stripped:
+            raise AssertionError(f"{script_name} still pipes an installer into bash: {stripped}")
 
 script = ROOT / "tests" / "_firstboot_extracted.sh"
 try:

@@ -11,9 +11,9 @@
 #   sudo ./add-sshid-key.sh -i mahakoala -t ALL        # fetch all key types
 #   sudo ./add-sshid-key.sh -i mahakoala -c --no-nopasswd
 #
-# Piped:
-#   curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/add-sshid-key.sh \
-#     | sudo bash -s -- -i mahakoala -c
+# Download, then run (do not pipe the script into bash):
+#   TAG="${TAG:-v1.0.0}"
+#   sudo bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/addnew-sshid-key.sh) -i mahakoala -c"
 
 set -Eeuo pipefail
 umask 077

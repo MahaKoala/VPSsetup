@@ -73,11 +73,94 @@ echo "===== vps-bootstrap @ $(date -Is) ====="
 
 [[ $EUID -eq 0 ]] || { echo "Must run as root"; exit 1; }
 
+# Flags passed in the environment survive `source` of a saved bootstrap.env,
+# and implied Homebrew deps are written back so later workers see them.
+preserve_option_flags() {
+    local phase="$1" name i
+    local -a names=(
+        INSTALL_BREW INSTALL_BREW_PACKAGES INSTALL_TOOLS INSTALL_VIBECODE_CRUSH
+        STAGE_DEEPSEEK_SUPERAGENT INSTALL_TAILSCALE INSTALL_NODE_LTS INSTALL_DOCKER
+        CRUSH_MCP_PROFILE CRUSH_LSP_PROFILE CRUSH_INSTALL_ROOT CRUSH_CONFIG_ONLY
+        CRUSH_OVERWRITE_COMMANDS CRUSH_INSTALL_BIN CRUSH_SETUP_REF \
+        SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC ECC_PROFILE \
+        ECC_REF ECC_CLAUDE_HOOKS VPS_MENU VPS_MENU_UI INSTALL_GEMINI_CLI \
+        INSTALL_CLI_TOOLS INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_CODEX \
+        INSTALL_CLAUDE_CODE INSTALL_CLAUDE_STATUSLINE INSTALL_TMUXAI INSTALL_OLLAMA \
+        ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF ICSDS_TOKEN_FILE \
+        ICSDS_PROJECT_SCAFFOLD_DIR \
+        INSTALL_ICSDS INSTALL_SKILLPACKS
+    )
+    if [[ "$phase" == capture ]]; then
+        _VPS_OPT_NAMES=()
+        _VPS_OPT_VALUES=()
+        for name in "${names[@]}"; do
+            if [[ -n "${!name+x}" ]]; then
+                _VPS_OPT_NAMES+=("$name")
+                _VPS_OPT_VALUES+=("${!name}")
+            fi
+        done
+        return 0
+    fi
+    for i in "${!_VPS_OPT_NAMES[@]}"; do
+        printf -v "${_VPS_OPT_NAMES[$i]}" '%s' "${_VPS_OPT_VALUES[$i]}"
+    done
+    if [[ "${INSTALL_TOOLS:-0}" == "1" ]]; then
+        INSTALL_BREW=1
+        INSTALL_BREW_PACKAGES=1
+    fi
+    if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" && "${CRUSH_CONFIG_ONLY:-0}" != "1" ]]; then
+        INSTALL_BREW=1
+    fi
+}
+
+persist_env_assignment() {
+    local file="$1" name="$2" value="$3" tmp line upper
+    upper="${name^^}"
+    case "$upper" in
+        VPS_MENU)
+            return 0
+            ;;
+        *KEY*|*TOKEN*|*SECRET*|*PASSWORD*)
+            echo "ERROR: refusing to persist ${name}" >&2
+            return 0
+            ;;
+    esac
+    [[ -f "$file" ]] || return 0
+    tmp="$(mktemp)"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" =~ ^[[:space:]]*"${name}"= ]]; then
+            continue
+        fi
+        printf '%s\n' "$line" >> "$tmp"
+    done < "$file"
+    printf '%s=%q\n' "$name" "$value" >> "$tmp"
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
+    chmod 600 "$file"
+}
+
+persist_option_flags() {
+    local file="$1" name
+    [[ -f "$file" ]] || return 0
+    for name in "${_VPS_OPT_NAMES[@]}"; do
+        persist_env_assignment "$file" "$name" "${!name}"
+    done
+    if [[ "${INSTALL_TOOLS:-0}" == "1" || ( "${INSTALL_VIBECODE_CRUSH:-0}" == "1" && "${CRUSH_CONFIG_ONLY:-0}" != "1" ) ]]; then
+        persist_env_assignment "$file" INSTALL_BREW "$INSTALL_BREW"
+    fi
+    if [[ "${INSTALL_TOOLS:-0}" == "1" ]]; then
+        persist_env_assignment "$file" INSTALL_BREW_PACKAGES "$INSTALL_BREW_PACKAGES"
+    fi
+}
+
 ENV_FILE="${ENV_FILE:-/etc/vps/bootstrap.env}"
 mkdir -p /etc/vps
 [[ -f "$ENV_FILE" ]] || { echo "Missing $ENV_FILE"; exit 1; }
 # shellcheck disable=SC1090
+preserve_option_flags capture
 source "$ENV_FILE"
+preserve_option_flags restore
+persist_option_flags "$ENV_FILE"
 
 # Standalone worker: never assume cloud-init supplied every variable.
 : "${VPS_USER:=maha}"
@@ -140,7 +223,9 @@ append_line_if_missing() {
   chown "$owner:$group" "$file"
 }
 
-run_as_user() { sudo -Hiu "$VPS_USER" bash -lc "$*"; }
+# `sudo -i` collapses newlines in a multi-line argument, so `cd "$HOME"`
+# receives the rest of the script as extra arguments. Pass the script on stdin.
+run_as_user() { sudo -Hu "$VPS_USER" bash -s; }
 
 # ---------- 1. Base packages ----------
 echo "--- Base packages ---"
@@ -341,10 +426,10 @@ if [[ "$INSTALL_BREW" == "1" ]]; then
         mkdir -p /home/linuxbrew/.linuxbrew
         chown -R "$VPS_USER:$VPS_USER" /home/linuxbrew
 
-        sudo -Hiu "$VPS_USER" bash -lc '
-          cd "$HOME"
-          NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-        '
+        sudo -Hu "$VPS_USER" bash -s <<'EOF'
+cd "$HOME"
+NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh </dev/null)" </dev/null
+EOF
     fi
 
     # System-wide shellenv covers SSH non-login shells, cron, systemd User=.
@@ -371,50 +456,69 @@ EOF
     # Every sudo-to-user block must `cd "$HOME"` first. sudo -Hu inherits the
     # parent's CWD (typically /root), which the new user cannot read — that's
     # the "current working directory must be readable" error from brew.
-    run_as_user '
-      cd "$HOME"
-      eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
-      brew analytics off || true
-      brew update || true
-    '
+    run_as_user <<'EOF'
+cd "$HOME"
+eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
+brew analytics off </dev/null || true
+brew update </dev/null || true
+EOF
 
     if [[ "$INSTALL_BREW_PACKAGES" == "1" && -n "${BREW_PACKAGES// }" ]]; then
+        # Older bootstrap.env files still list the removed Homebrew formula tldr.
+        brew_packages_fixed="$(printf '%s' "$BREW_PACKAGES" | sed -E 's/(^|[[:space:]])tldr([[:space:]]|$)/\1tealdeer\2/g')"
+        if [[ "$brew_packages_fixed" != "$BREW_PACKAGES" ]]; then
+            BREW_PACKAGES="$brew_packages_fixed"
+            persist_env_assignment "$ENV_FILE" BREW_PACKAGES "$BREW_PACKAGES"
+            echo "--- BREW_PACKAGES: replaced tldr with tealdeer ---"
+        fi
         echo "--- brew install $BREW_PACKAGES ---"
-        sudo -Hiu "$VPS_USER" env BREW_PACKAGES="$BREW_PACKAGES" bash -lc '
-          cd "$HOME"
-          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
-          for pkg in $BREW_PACKAGES; do
-            # Tap-prefixed forms (e.g. oven-sh/bun/bun) install via tap; the
-            # local "already installed" check expects the leaf name only.
-            case "$pkg" in
-                */*/*) name="${pkg##*/}" ;;
-                *)     name="$pkg" ;;
-            esac
-            if brew list --formula "$name" >/dev/null 2>&1; then
-              printf "[STATUS] ok|brew %s|already installed\n" "$name"
-            elif brew install "$pkg"; then
-              printf "[STATUS] ok|brew %s|installed\n" "$name"
-            else
-              printf "[STATUS] warn|brew %s|install failed\n" "$name"
-            fi
-          done
-        '
+        sudo -Hu "$VPS_USER" env BREW_PACKAGES="$BREW_PACKAGES" bash -s <<'EOF'
+cd "$HOME"
+eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
+for pkg in $BREW_PACKAGES; do
+  # Tap-prefixed forms (e.g. oven-sh/bun/bun) install via tap; the
+  # local "already installed" check expects the leaf name only.
+  case "$pkg" in
+    */*/*) name="${pkg##*/}" ;;
+    *)     name="$pkg" ;;
+  esac
+  if brew list --formula "$name" >/dev/null 2>&1 </dev/null; then
+    printf "[STATUS] ok|brew %s|already installed\n" "$name"
+  elif brew install "$pkg" </dev/null; then
+    printf "[STATUS] ok|brew %s|installed\n" "$name"
+  else
+    printf "[STATUS] warn|brew %s|install failed\n" "$name"
+  fi
+done
+EOF
+    fi
+fi
+
+if [[ "${SKILLPACK_ECC:-0}" == "1" || "${VPS_ENSURE_NODE:-0}" == "1" || "${INSTALL_CODEX:-0}" == "1" || "${INSTALL_GEMINI_CLI:-0}" == "1" ]]; then
+    if [[ -f /usr/local/lib/vpssetup/vps-menu.sh ]]; then
+        # shellcheck disable=SC1091
+        source /usr/local/lib/vpssetup/vps-menu.sh
+        vps_ensure_node_18
     fi
 fi
 
 # ---------- 6. Optional: Node via nvm (only if INSTALL_NODE_LTS=1) ----------
 if [[ "$INSTALL_NODE_LTS" == "1" ]]; then
     echo "--- Node LTS via nvm ---"
-    sudo -Hiu "$VPS_USER" env NVM_VERSION="$NVM_VERSION" bash -lc '
-      cd "$HOME"
-      export NVM_DIR="$HOME/.nvm"
-      [ -s "$NVM_DIR/nvm.sh" ] || curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_VERSION}/install.sh" | bash
-      . "$NVM_DIR/nvm.sh"
-      nvm install --lts
-      nvm alias default "lts/*"
-      corepack enable || true
-      node -v; npm -v
-    '
+    sudo -Hu "$VPS_USER" env NVM_VERSION="$NVM_VERSION" bash -s <<'EOF'
+cd "$HOME"
+export NVM_DIR="$HOME/.nvm"
+if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+  bash -c "$(curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_VERSION}/install.sh" </dev/null)" </dev/null
+fi
+# shellcheck disable=SC1091
+. "$NVM_DIR/nvm.sh"
+nvm install --lts </dev/null
+nvm alias default "lts/*" </dev/null
+corepack enable </dev/null || true
+node -v
+npm -v
+EOF
 fi
 
 # ---------- 7. Optional: Docker ----------

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://icsds.local/schemas/handoff.schema.json",
+  "title": "ICSDS context envelope",
+  "description": "Portable context envelope per ICSDS v0.1.0. MUST NOT carry tokens, passwords, full chats or private chain-of-thought.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "context_id", "tenant_id", "project_id", "agent_id",
+    "task_id", "objective", "acceptance_criteria", "checkpoint", "references",
+    "classification", "access_scope", "policy_ref", "pending_approvals",
+    "created_at", "retention_days", "version", "hash"
+  ],
+  "properties": {
+    "schema_version":     { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "context_id":         { "type": "string", "minLength": 1 },
+    "tenant_id":          { "type": "string", "minLength": 1 },
+    "project_id":         { "type": "string", "minLength": 1 },
+    "agent_id":           { "type": "string", "minLength": 1 },
+    "task_id":            { "type": "string", "minLength": 1 },
+    "objective":          { "type": "string", "minLength": 1 },
+    "acceptance_criteria": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "checkpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "next_action"],
+      "properties": {
+        "state":       { "type": "string" },
+        "next_action": { "type": "string" }
+      }
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["uri", "revision", "classification", "retrieved_at"],
+        "properties": {
+          "uri":            { "type": "string" },
+          "revision":       { "type": "string" },
+          "classification": { "$ref": "#/$defs/classification" },
+          "retrieved_at":   { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "classification":     { "$ref": "#/$defs/classification" },
+    "access_scope":       { "type": "array", "items": { "type": "string" } },
+    "policy_ref":         { "type": "string" },
+    "pending_approvals":  { "type": "array", "items": { "type": "string" } },
+    "created_at":         { "type": "string", "format": "date-time" },
+    "retention_days":     { "type": "integer", "minimum": 0 },
+    "version":            { "type": "integer", "minimum": 1 },
+    "hash":               { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "decision_summaries": { "type": "array", "items": { "type": "string" } },
+    "artifact_digests":   { "type": "array", "items": { "type": "string" } },
+    "budget_limits":      { "type": "object" },
+    "capabilities":       { "type": "object" },
+    "expires_at":         { "type": "string", "format": "date-time" }
+  },
+  "patternProperties": { "^x-": {} },
+  "$defs": {
+    "classification": { "type": "string", "enum": ["public", "internal", "confidential", "restricted"] }
+  }
+}

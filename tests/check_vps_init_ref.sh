@@ -99,7 +99,7 @@ echo "PASS: missing worker names the ref and how to change it"
 # The effective ref is printed only after saved settings are applied.
 init_text="$(cat "$ROOT/vps-init.sh")"
 print_at="$(printf '%s\n' "$init_text" | awk '/echo "=== VPSsetup:/{print NR; exit}')"
-apply_at="$(printf '%s\n' "$init_text" | awk '/^apply_explicit_setup_ref$/{print NR; exit}')"
+apply_at="$(printf '%s\n' "$init_text" | awk '/^[[:space:]]*apply_explicit_setup_ref$/{print NR; exit}')"
 [[ -n "$print_at" && -n "$apply_at" && "$print_at" -gt "$apply_at" ]]
 echo "PASS: effective ref is printed after it is loaded"
 

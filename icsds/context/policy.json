@@ -1,0 +1,21 @@
+{
+  "policy_id": "policy:vpssetup-generic-v1",
+  "version": 1,
+  "model_allowlist": ["architect", "delivery", "micro"],
+  "tool_allowlist": [
+    "run_shell_command",
+    "read_files",
+    "apply_file_diffs",
+    "grep",
+    "file_glob"
+  ],
+  "denied_tools": ["ssh", "scp", "rsync", "curl", "wget", "eval", "exec"],
+  "approval_required_for": [
+    "prod-systems",
+    "credentials-secrets",
+    "customer-data",
+    "destructive-ops"
+  ],
+  "classification_max": "internal",
+  "notes": "Least privilege. Projects may narrow this policy, never broaden it. Conflicts stop execution. This deny list is project policy, not a global Claude settings.json."
+}

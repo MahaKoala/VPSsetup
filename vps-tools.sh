@@ -3,7 +3,8 @@
 #
 # Usage:
 #   sudo /usr/local/sbin/vps-tools.sh
-#   sudo bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-tools.sh)
+#   TAG="${TAG:-v1.0.0}"
+#   sudo bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-tools.sh)"
 #
 # Idempotent. Safe to re-run.
 
@@ -14,10 +15,92 @@ set -Eeuo pipefail
 # friendly error.
 [[ $EUID -eq 0 ]] || { echo "Must run as root (try: sudo $0)"; exit 1; }
 
+# Flags passed in the environment survive `source` of a saved bootstrap.env.
+preserve_option_flags() {
+    local phase="$1" name i
+    local -a names=(
+        INSTALL_BREW INSTALL_BREW_PACKAGES INSTALL_TOOLS INSTALL_VIBECODE_CRUSH
+        STAGE_DEEPSEEK_SUPERAGENT INSTALL_TAILSCALE INSTALL_NODE_LTS INSTALL_DOCKER
+        CRUSH_MCP_PROFILE CRUSH_LSP_PROFILE CRUSH_INSTALL_ROOT CRUSH_CONFIG_ONLY
+        CRUSH_OVERWRITE_COMMANDS CRUSH_INSTALL_BIN CRUSH_SETUP_REF \
+        SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC ECC_PROFILE \
+        ECC_REF ECC_CLAUDE_HOOKS VPS_MENU VPS_MENU_UI INSTALL_GEMINI_CLI \
+        INSTALL_CLI_TOOLS INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_CODEX \
+        INSTALL_CLAUDE_CODE INSTALL_CLAUDE_STATUSLINE INSTALL_TMUXAI INSTALL_OLLAMA \
+        ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF ICSDS_TOKEN_FILE \
+        ICSDS_PROJECT_SCAFFOLD_DIR \
+        INSTALL_ICSDS INSTALL_SKILLPACKS
+    )
+    if [[ "$phase" == capture ]]; then
+        _VPS_OPT_NAMES=()
+        _VPS_OPT_VALUES=()
+        for name in "${names[@]}"; do
+            if [[ -n "${!name+x}" ]]; then
+                _VPS_OPT_NAMES+=("$name")
+                _VPS_OPT_VALUES+=("${!name}")
+            fi
+        done
+        return 0
+    fi
+    for i in "${!_VPS_OPT_NAMES[@]}"; do
+        printf -v "${_VPS_OPT_NAMES[$i]}" '%s' "${_VPS_OPT_VALUES[$i]}"
+    done
+    if [[ "${INSTALL_TOOLS:-0}" == "1" ]]; then
+        INSTALL_BREW=1
+        INSTALL_BREW_PACKAGES=1
+    fi
+    if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" && "${CRUSH_CONFIG_ONLY:-0}" != "1" ]]; then
+        INSTALL_BREW=1
+    fi
+}
+
+persist_env_assignment() {
+    local file="$1" name="$2" value="$3" tmp line upper
+    upper="${name^^}"
+    case "$upper" in
+        VPS_MENU)
+            return 0
+            ;;
+        *KEY*|*TOKEN*|*SECRET*|*PASSWORD*)
+            echo "ERROR: refusing to persist ${name}" >&2
+            return 0
+            ;;
+    esac
+    [[ -f "$file" ]] || return 0
+    tmp="$(mktemp)"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" =~ ^[[:space:]]*"${name}"= ]]; then
+            continue
+        fi
+        printf '%s\n' "$line" >> "$tmp"
+    done < "$file"
+    printf '%s=%q\n' "$name" "$value" >> "$tmp"
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
+    chmod 600 "$file"
+}
+
+persist_option_flags() {
+    local file="$1" name
+    [[ -f "$file" ]] || return 0
+    for name in "${_VPS_OPT_NAMES[@]}"; do
+        persist_env_assignment "$file" "$name" "${!name}"
+    done
+    if [[ "${INSTALL_TOOLS:-0}" == "1" || ( "${INSTALL_VIBECODE_CRUSH:-0}" == "1" && "${CRUSH_CONFIG_ONLY:-0}" != "1" ) ]]; then
+        persist_env_assignment "$file" INSTALL_BREW "$INSTALL_BREW"
+    fi
+    if [[ "${INSTALL_TOOLS:-0}" == "1" ]]; then
+        persist_env_assignment "$file" INSTALL_BREW_PACKAGES "$INSTALL_BREW_PACKAGES"
+    fi
+}
+
 ENV_FILE="${ENV_FILE:-/etc/vps/bootstrap.env}"
 [[ -f "$ENV_FILE" ]] || { echo "Missing $ENV_FILE — run vps-bootstrap.sh first"; exit 1; }
 # shellcheck disable=SC1090
+preserve_option_flags capture
 source "$ENV_FILE"
+preserve_option_flags restore
+persist_option_flags "$ENV_FILE"
 
 [[ -n "${VPS_USER:-}" ]] || { echo "VPS_USER not set in $ENV_FILE"; exit 1; }
 id -u "$VPS_USER" &>/dev/null || { echo "User $VPS_USER does not exist; run vps-bootstrap.sh first"; exit 1; }
@@ -29,6 +112,12 @@ exec > >(tee -a "$LOG") 2>&1
 
 echo "===== vps-tools @ $(date -Is) ====="
 echo "Installing AI/agent tooling for user: $VPS_USER"
+_tools_home="$(getent passwd "$VPS_USER" | cut -d: -f6 || true)"
+if [[ -n "$_tools_home" && -f "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-thirdparty-skills.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-thirdparty-skills.sh"
+    vps_repair_user_harness_dirs "$_tools_home"
+fi
 
 # Run the user-side install via stdin heredoc, NOT `bash -lc "$multi-line"`.
 # `bash -lc` round-trips the script through argv and collapses newlines on
@@ -37,86 +126,102 @@ echo "Installing AI/agent tooling for user: $VPS_USER"
 #
 # `cd "$HOME"` first because brew refuses to run when CWD is unreadable
 # (e.g. /root after `sudo -Hu` without -i changing directory).
-sudo -Hu "$VPS_USER" bash -l -s <<'INNER_EOF'
+sudo -Hu "$VPS_USER" \
+    INSTALL_OPENCODE="${INSTALL_OPENCODE:-0}" \
+    INSTALL_CRUSH_CLI="${INSTALL_CRUSH_CLI:-0}" \
+    INSTALL_CODEX="${INSTALL_CODEX:-0}" \
+    INSTALL_CLAUDE_CODE="${INSTALL_CLAUDE_CODE:-0}" \
+    INSTALL_CLI_TOOLS="${INSTALL_CLI_TOOLS:-0}" \
+    INSTALL_TMUXAI="${INSTALL_TMUXAI:-0}" \
+    INSTALL_GEMINI_CLI="${INSTALL_GEMINI_CLI:-0}" \
+    bash -l -s <<'INNER_EOF'
 set +e   # don't abort the whole tools run if one upstream is flaky
 cd "$HOME"
+export PATH="/opt/vps/node/bin:/home/linuxbrew/.linuxbrew/bin:$PATH"
 
 # [STATUS] kind|step|detail — parsed by vps-init.sh's end-of-install report
 _st() { printf '[STATUS] %s|%s|%s\n' "$1" "$2" "${3:-}"; }
 
 if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
     eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
+    export PATH="/opt/vps/node/bin:$PATH"
 
     echo "--- code agents (brew taps) ---"
-    for tap_pkg in sst/tap/opencode charmbracelet/tap/crush; do
-        pkg_short="${tap_pkg##*/}"
-        if brew list "$pkg_short" >/dev/null 2>&1; then
-            _st ok "$pkg_short" "already installed"
-        elif brew install "$tap_pkg"; then
-            _st ok "$pkg_short" "installed via tap"
+    if [ "${INSTALL_OPENCODE:-0}" = 1 ]; then
+        if brew list opencode >/dev/null 2>&1; then
+            _st ok "opencode" "already installed"
+        elif brew install sst/tap/opencode </dev/null; then
+            _st ok "opencode" "installed via tap"
         else
-            _st warn "$pkg_short" "tap install failed"
+            _st warn "opencode" "tap install failed"
         fi
-    done
+    fi
+    if [ "${INSTALL_CRUSH_CLI:-0}" = 1 ]; then
+        if brew list crush >/dev/null 2>&1; then
+            _st ok "crush" "already installed"
+        elif brew install charmbracelet/tap/crush </dev/null; then
+            _st ok "crush" "installed via tap"
+        else
+            _st warn "crush" "tap install failed"
+        fi
+    fi
 
     echo "--- OpenAI Codex CLI ---"
-    if command -v npm >/dev/null; then
-        if npm i -g @openai/codex; then
-            _st ok "@openai/codex" "installed via npm"
+    if [ "${INSTALL_CODEX:-0}" = 1 ]; then
+        if command -v npm >/dev/null; then
+            if npm i -g @openai/codex </dev/null; then
+                _st ok "@openai/codex" "installed via npm"
+            else
+                _st warn "@openai/codex" "npm install failed"
+            fi
         else
-            _st warn "@openai/codex" "npm install failed"
+            _st warn "@openai/codex" "npm not found; skipped"
         fi
-    else
-        _st warn "@openai/codex" "npm not found; skipped"
     fi
 
     echo "--- Anthropic Claude Code ---"
-    if curl -fsSL https://claude.ai/install.sh | bash; then
-        _st ok "claude-code" "installed"
-    else
-        _st warn "claude-code" "installer failed"
-    fi
-
-    echo "--- Claude Code statusline (CustomConfigs) ---"
-    # Install the statusline for BOTH root and $VPS_USER so `claude` works
-    # the same way regardless of who invokes it. The bundled install.sh
-    # resolves "$HOME/.claude" — so we run it twice with two different HOMEs:
-    #   1. as root (current context) — lands in /root/.claude
-    #   2. as $VPS_USER via `sudo -Hu`  — lands in /home/<user>/.claude
-    # The mktemp dir is mode 700 owned by root; we install for root first
-    # while ownership is still root, then chown to $VPS_USER for step 2.
-    statusline_url="https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/CustomConfigs/claude-statusline-export.tar.gz"
-    statusline_tmp="$(mktemp -d)"
-    if curl -fsSL "$statusline_url" -o "$statusline_tmp/bundle.tar.gz" \
-       && tar -xzf "$statusline_tmp/bundle.tar.gz" -C "$statusline_tmp"; then
-        if bash "$statusline_tmp/claude-statusline-export/install.sh"; then
-            _st ok "claude-statusline" "installed for root"
+    if [ "${INSTALL_CLAUDE_CODE:-0}" = 1 ]; then
+        if bash -c "$(curl -fsSL https://claude.ai/install.sh </dev/null)" </dev/null; then
+            _st ok "claude-code" "installed"
         else
-            _st warn "claude-statusline" "install failed for root"
+            _st warn "claude-code" "installer failed"
         fi
-        chown -R "$VPS_USER:$VPS_USER" "$statusline_tmp"
-        if sudo -Hu "$VPS_USER" bash "$statusline_tmp/claude-statusline-export/install.sh"; then
-            _st ok "claude-statusline" "installed for $VPS_USER"
-        else
-            _st warn "claude-statusline" "install failed for $VPS_USER"
-        fi
-    else
-        _st warn "claude-statusline" "download/extract failed"
     fi
-    rm -rf "$statusline_tmp"
 
     echo "--- terminal niceties ---"
+    if [ "${INSTALL_CLI_TOOLS:-0}" = 1 ]; then
     for pkg in lazygit glow ranger zoxide btop chafa csvlens; do
         if brew list --formula "$pkg" >/dev/null 2>&1; then
             _st ok "brew $pkg" "already installed"
-        elif brew install "$pkg"; then
+        elif brew install "$pkg" </dev/null; then
             _st ok "brew $pkg" "installed"
         else
             _st warn "brew $pkg" "install failed"
         fi
     done
+    fi
 else
     _st fail "brew" "not found at /home/linuxbrew/.linuxbrew/bin/brew — skipping all brew tools"
+fi
+
+echo "--- Gemini CLI ---"
+if [ "${INSTALL_GEMINI_CLI:-0}" = 1 ]; then
+    mkdir -p "$HOME/.local/bin"
+    export PATH="$HOME/.local/bin:$PATH"
+    if command -v gemini >/dev/null 2>&1; then
+        _st ok "gemini-cli" "already installed"
+    elif command -v npm >/dev/null 2>&1; then
+        # --prefix keeps the global install in the admin user's home when the
+        # Node prefix is root-owned (/opt/vps/node). Homebrew npm can still
+        # see the binary because ~/.local/bin is on PATH.
+        if npm i -g --prefix "$HOME/.local" @google/gemini-cli </dev/null; then
+            _st ok "gemini-cli" "installed via npm"
+        else
+            _st warn "gemini-cli" "npm install failed"
+        fi
+    else
+        _st warn "gemini-cli" "npm not found; Node >= 18 is required"
+    fi
 fi
 
 # Ensure ~/.local/bin is in PATH (Claude Code installs there). Idempotent.
@@ -127,8 +232,11 @@ for rc in "$HOME/.profile" "$HOME/.bashrc"; do
 done
 [ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
 
+if [ "${INSTALL_TMUXAI:-0}" = 1 ]; then
 echo "--- tmuxai ---"
-if curl -fsSL https://get.tmuxai.dev | bash; then
+if command -v tmuxai >/dev/null 2>&1; then
+    _st ok "tmuxai" "already installed"
+elif bash -c "$(curl -fsSL https://get.tmuxai.dev </dev/null)" </dev/null; then
     _st ok "tmuxai" "installed"
 else
     _st warn "tmuxai" "installer failed"
@@ -325,12 +433,41 @@ fi
 echo "--- tmux plugin manager ---"
 if [ -d "$HOME/.tmux/plugins/tpm" ]; then
     _st ok "tpm" "already cloned"
-elif git clone https://github.com/tmux-plugins/tpm "$HOME/.tmux/plugins/tpm"; then
+elif git clone https://github.com/tmux-plugins/tpm "$HOME/.tmux/plugins/tpm" </dev/null; then
     _st ok "tpm" "cloned"
 else
     _st warn "tpm" "git clone failed"
 fi
+fi
 INNER_EOF
+
+# Statusline runs as root, outside the user heredoc. That heredoc is the
+# user's stdin, and its installers used to consume the rest of it. install.sh
+# writes to $HOME/.claude, so root and the admin user each get their own HOME.
+if [[ "${INSTALL_CLAUDE_STATUSLINE:-0}" == "1" ]]; then
+echo "--- Claude Code statusline (CustomConfigs) ---"
+: "${VPS_SETUP_REF:=main}"
+statusline_url="https://raw.githubusercontent.com/MahaKoala/VPSsetup/${VPS_SETUP_REF}/CustomConfigs/claude-statusline-export.tar.gz"
+statusline_tmp="$(mktemp -d)"
+statusline_script="$statusline_tmp/claude-statusline-export/install.sh"
+if curl -fsSL "$statusline_url" -o "$statusline_tmp/bundle.tar.gz" </dev/null \
+   && tar -xzf "$statusline_tmp/bundle.tar.gz" -C "$statusline_tmp"; then
+    if env HOME=/root bash "$statusline_script" </dev/null; then
+        printf '[STATUS] ok|claude-statusline|installed for root\n'
+    else
+        printf '[STATUS] warn|claude-statusline|install failed for root\n'
+    fi
+    chown -R "$VPS_USER:$VPS_USER" "$statusline_tmp"
+    if sudo -Hu "$VPS_USER" bash "$statusline_script" </dev/null; then
+        printf '[STATUS] ok|claude-statusline|installed for %s\n' "$VPS_USER"
+    else
+        printf '[STATUS] warn|claude-statusline|install failed for %s\n' "$VPS_USER"
+    fi
+else
+    printf '[STATUS] warn|claude-statusline|download/extract failed\n'
+fi
+rm -rf "$statusline_tmp"
+fi
 
 # Mirror tmuxai's config to /root/.config/tmuxai/ so `tmuxai` works when
 # invoked by root too (a common point of confusion: AI tool binaries are on
@@ -368,10 +505,11 @@ if [[ -n "$USER_HOME" ]]; then
 fi
 
 # Ollama runs as a system daemon, not under $VPS_USER
+if [[ "${INSTALL_OLLAMA:-0}" == "1" ]]; then
 echo "--- Ollama (system daemon) ---"
 if command -v ollama &>/dev/null; then
     printf '[STATUS] ok|ollama|already installed\n'
-elif curl -fsSL https://ollama.com/install.sh | sh; then
+elif bash -c "$(curl -fsSL https://ollama.com/install.sh </dev/null)" </dev/null; then
     printf '[STATUS] ok|ollama|installed\n'
 else
     printf '[STATUS] warn|ollama|installer failed\n'
@@ -380,6 +518,7 @@ if systemctl enable --now ollama 2>/dev/null; then
     printf '[STATUS] ok|ollama service|enabled\n'
 else
     printf '[STATUS] warn|ollama service|could not enable\n'
+fi
 fi
 
 echo "===== vps-tools complete @ $(date -Is) ====="

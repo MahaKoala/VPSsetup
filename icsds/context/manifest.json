@@ -1,0 +1,17 @@
+{
+  "schema_version": "0.1.0",
+  "name": "vpssetup-generic",
+  "harness": "vps",
+  "model_allowlist": [
+    { "id": "architect", "tier": "architect", "tool_calling": true, "json_schema_strict": true, "note": "model chosen by the operator" },
+    { "id": "delivery", "tier": "delivery", "tool_calling": true, "json_schema_strict": true, "note": "model chosen by the operator" },
+    { "id": "micro", "tier": "micro", "tool_calling": true, "json_schema_strict": true, "note": "model chosen by the operator" }
+  ],
+  "denied_models": [],
+  "required_capabilities": ["tool_calling", "json_schema_strict"],
+  "fail_on_unsupported": true,
+  "audit": {
+    "date": "2026-12-16",
+    "method": "vendored generic ICSDS v0.1.0; operator verifies the chosen model"
+  }
+}

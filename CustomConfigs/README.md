@@ -56,7 +56,7 @@ Then restart Claude Code.
 
 1. Checks for `jq` and `bc` (and bails out with a hint if either is missing).
 2. Copies `statusline-command.sh` into `~/.claude/` and makes it executable.
-3. Merges the `statusLine` block into `~/.claude/settings.json` using `jq`. If the file already exists, a timestamped backup is saved alongside it (`settings.json.bak.YYYYMMDD-HHMMSS`).
+3. Merges the `statusLine` block into `~/.claude/settings.json` using `jq`. If that block is already identical, the file is left unchanged and no backup is written. Otherwise a timestamped backup is saved (`settings.json.bak.YYYYMMDD-HHMMSS`) and older backups of that file are removed.
 
 No manual JSON editing required.
 

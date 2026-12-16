@@ -45,7 +45,10 @@ SSH_PORT="${SSH_PORT:-22}"
 FIRST_LOGIN_PASSWORD_PROMPT="${FIRST_LOGIN_PASSWORD_PROMPT:-0}"
 SWAP_MODE="${SWAP_MODE:-auto}"
 INSTALL_BREW="${INSTALL_BREW:-0}"
+INSTALL_BREW_PACKAGES="${INSTALL_BREW_PACKAGES:-0}"
 INSTALL_TOOLS="${INSTALL_TOOLS:-0}"
+INSTALL_VIBECODE_CRUSH="${INSTALL_VIBECODE_CRUSH:-0}"
+BREW_PACKAGES="${BREW_PACKAGES:-}"
 
 EUID_NOW="${EUID:-$(id -u)}"
 if (( EUID_NOW != 0 )); then
@@ -356,6 +359,156 @@ else
             warn "$tool NOT in PATH for $VPS_USER (or not installed)"
         fi
     done
+fi
+
+# Warn only. These run when the related install flag is on.
+user_home=""
+if [[ -n "$VPS_USER" ]] && id -u "$VPS_USER" &>/dev/null; then
+    user_home="$(getent passwd "$VPS_USER" | cut -d: -f6)"
+fi
+user_has_command() {
+    local cmd="$1"
+    sudo -Hu "$VPS_USER" bash -c \
+        'cd "$HOME" || exit 1
+         if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
+             eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
+         fi
+         command -v "$1" >/dev/null' _ "$cmd" </dev/null
+}
+brew_leaf_command() {
+    local pkg="$1" leaf="$1"
+    [[ "$pkg" == */* ]] && leaf="${pkg##*/}"
+    case "$leaf" in
+        tealdeer) printf '%s\n' tldr ;;
+        git-delta) printf '%s\n' delta ;;
+        ripgrep) printf '%s\n' rg ;;
+        # The other default formulas install a command of the same name.
+        # oven-sh/bun/bun is reduced to its leaf, bun, above.
+        *) printf '%s\n' "$leaf" ;;
+    esac
+}
+
+if [[ "$INSTALL_BREW_PACKAGES" == "1" ]]; then
+    section "Homebrew packages from BREW_PACKAGES"
+    if [[ -z "$user_home" ]]; then
+        warn "VPS_USER missing — cannot check BREW_PACKAGES"
+    elif [[ -z "${BREW_PACKAGES// }" ]]; then
+        warn "INSTALL_BREW_PACKAGES=1 but BREW_PACKAGES is empty"
+    else
+        for pkg in $BREW_PACKAGES; do
+            leaf_cmd="$(brew_leaf_command "$pkg")"
+            if user_has_command "$leaf_cmd"; then
+                ok "$pkg resolves as $leaf_cmd"
+            else
+                warn "$pkg does not resolve as $leaf_cmd for $VPS_USER"
+            fi
+        done
+    fi
+fi
+
+if [[ "$INSTALL_TOOLS" == "1" ]]; then
+    section "tmuxai"
+    if [[ -z "$user_home" ]]; then
+        warn "VPS_USER missing — cannot check tmuxai"
+    else
+        if user_has_command tmuxai; then
+            ok "tmuxai resolves for $VPS_USER"
+        else
+            warn "tmuxai not in PATH for $VPS_USER"
+        fi
+        if [[ -f "$user_home/.config/tmuxai/config.yaml" ]]; then
+            ok "tmuxai config present"
+        else
+            warn "tmuxai config missing at $user_home/.config/tmuxai/config.yaml"
+        fi
+    fi
+    section "Claude statusline"
+    if [[ -x /root/.claude/statusline-command.sh ]]; then
+        ok "statusline command for root"
+    else
+        warn "statusline command missing for root (/root/.claude/statusline-command.sh)"
+    fi
+    if [[ -n "$user_home" && -x "$user_home/.claude/statusline-command.sh" ]]; then
+        ok "statusline command for $VPS_USER"
+    else
+        warn "statusline command missing for ${VPS_USER:-user} (${user_home:-home}/.claude/statusline-command.sh)"
+    fi
+fi
+
+if [[ "$INSTALL_VIBECODE_CRUSH" == "1" ]]; then
+    section "Crush config"
+    if [[ -n "$user_home" && -d "$user_home/.config/crush" ]] && [[ -n "$(ls -A "$user_home/.config/crush" 2>/dev/null)" ]]; then
+        ok "Crush config present at $user_home/.config/crush"
+    else
+        warn "Crush config missing at ${user_home:-~/$VPS_USER}/.config/crush"
+    fi
+fi
+
+if [[ "${INSTALL_ICSDS:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" ]]; then
+    section "Agent context (ICSDS)"
+    if [[ -s /etc/vps/icsds/AGENTS.md ]]; then
+        ok "ICSDS AGENTS.md is present"
+    else
+        warn "ICSDS AGENTS.md is missing"
+    fi
+    if [[ -f /etc/vps/icsds/ICSDS_SOURCE ]]; then
+        ok "ICSDS source recorded"
+    else
+        warn "ICSDS source file is missing"
+    fi
+    if [[ -L "${user_home:-}/.config/icsds" ]]; then
+        ok "icsds symlink is present"
+    else
+        warn "icsds symlink is missing for ${VPS_USER:-the admin user}"
+    fi
+fi
+if [[ -s /var/lib/vps/icsds-fetch.warn ]]; then
+    warn "ICSDS private template fetch failed: $(head -n 1 /var/lib/vps/icsds-fetch.warn)"
+fi
+if grep -qE '^[[:space:]]*ICSDS_TOKEN=' /etc/vps/bootstrap.env 2>/dev/null; then
+    fail "ICSDS_TOKEN is present in bootstrap.env"
+fi
+if grep -q 'ICSDS_TOKEN=' /var/log/vps-bootstrap.log 2>/dev/null; then
+    fail "ICSDS_TOKEN is present in the install log"
+fi
+
+if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" ]]; then
+    section "Third-party skillpacks"
+    state_file="${VPS_SKILLPACK_STATE:-/var/lib/vps/skillpacks/installed.tsv}"
+    if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" ]]; then
+        if [[ -f "$state_file" ]] && grep -q $'^mattpocock\t' "$state_file"; then
+            ok "mattpocock/skills recorded at ${MATTPOCOCK_SKILLS_REF:-v1.3.2}"
+        else
+            warn "mattpocock/skills selected but not recorded in $state_file"
+        fi
+        if [[ "${MATTPOCOCK_SKILLS_REF:-v1.3.2}" != "v1.3.2" ]]; then
+            warn "MATTPOCOCK_SKILLS_REF is ${MATTPOCOCK_SKILLS_REF}, pin is v1.3.2"
+        fi
+    fi
+    if [[ "${SKILLPACK_ECC:-0}" == "1" ]]; then
+        ecc_dir="/opt/vps/skillpacks/ecc@${ECC_REF:-v2.2.3}"
+        if [[ -d "$ecc_dir/.git" ]]; then
+            ecc_head="$(git -C "$ecc_dir" rev-parse HEAD 2>/dev/null || true)"
+            if [[ "${ECC_REF:-v2.2.3}" == "v2.2.3" && "$ecc_head" == "c05b2d6614f62f6db0047669aa4eefb223d478f9" ]]; then
+                ok "ECC checkout matches v2.2.3"
+            else
+                warn "ECC checkout ${ecc_head:-missing} does not match the v2.2.3 pin"
+            fi
+        else
+            warn "ECC selected but $ecc_dir is not a git checkout"
+        fi
+        if [[ "${ECC_CLAUDE_HOOKS:-off}" != "off" && "${ECC_CLAUDE_HOOKS}" != "0" ]]; then
+            warn "ECC Claude hooks are enabled; they run commands automatically"
+        else
+            ok "ECC Claude hooks are off"
+        fi
+    fi
+fi
+if [[ -s /var/lib/vps/skillpack.warn ]]; then
+    section "Skillpack warnings"
+    while IFS= read -r line; do
+        [[ -n "$line" ]] && warn "$line"
+    done < /var/lib/vps/skillpack.warn
 fi
 
 # ============================================================
