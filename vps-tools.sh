@@ -166,7 +166,9 @@ done
 [ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
 
 echo "--- tmuxai ---"
-if bash -c "$(curl -fsSL https://get.tmuxai.dev </dev/null)" </dev/null; then
+if command -v tmuxai >/dev/null 2>&1; then
+    _st ok "tmuxai" "already installed"
+elif bash -c "$(curl -fsSL https://get.tmuxai.dev </dev/null)" </dev/null; then
     _st ok "tmuxai" "installed"
 else
     _st warn "tmuxai" "installer failed"

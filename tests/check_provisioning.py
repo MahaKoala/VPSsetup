@@ -87,6 +87,8 @@ subprocess.run(["bash", str(ROOT / "tests" / "check_fail2ban_allowlist.sh")], ch
 subprocess.run(["bash", str(ROOT / "tests" / "check_fail2ban_ignore_jump.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_vps_init_ref.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_option_flags.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_brew_names.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_statusline_install.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_ssh_port_listening.sh")], check=True)
 
 bootstrap_text = (ROOT / "vps-bootstrap.sh").read_text()
@@ -101,6 +103,8 @@ assert "VPS_INIT_DONE=1" in installer
 heredoc = tools_text.split("<<'INNER_EOF'", 1)[1].split("\nINNER_EOF\n", 1)[0]
 after_user = tools_text.split("\nINNER_EOF\n", 1)[1]
 assert "statusline" not in heredoc
+assert '_st ok "tmuxai" "already installed"' in heredoc
+assert heredoc.index('_st ok "tmuxai" "already installed"') < heredoc.index("get.tmuxai.dev")
 assert "HOME=/root" in after_user
 assert "${VPS_SETUP_REF}" in after_user
 for script_name in (

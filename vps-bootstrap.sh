@@ -447,6 +447,13 @@ brew update </dev/null || true
 EOF
 
     if [[ "$INSTALL_BREW_PACKAGES" == "1" && -n "${BREW_PACKAGES// }" ]]; then
+        # Older bootstrap.env files still list the removed Homebrew formula tldr.
+        brew_packages_fixed="$(printf '%s' "$BREW_PACKAGES" | sed -E 's/(^|[[:space:]])tldr([[:space:]]|$)/\1tealdeer\2/g')"
+        if [[ "$brew_packages_fixed" != "$BREW_PACKAGES" ]]; then
+            BREW_PACKAGES="$brew_packages_fixed"
+            persist_env_assignment "$ENV_FILE" BREW_PACKAGES "$BREW_PACKAGES"
+            echo "--- BREW_PACKAGES: replaced tldr with tealdeer ---"
+        fi
         echo "--- brew install $BREW_PACKAGES ---"
         sudo -Hu "$VPS_USER" env BREW_PACKAGES="$BREW_PACKAGES" bash -s <<'EOF'
 cd "$HOME"

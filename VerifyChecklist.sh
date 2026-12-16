@@ -381,6 +381,9 @@ brew_leaf_command() {
     case "$leaf" in
         tealdeer) printf '%s\n' tldr ;;
         git-delta) printf '%s\n' delta ;;
+        ripgrep) printf '%s\n' rg ;;
+        # The other default formulas install a command of the same name.
+        # oven-sh/bun/bun is reduced to its leaf, bun, above.
         *) printf '%s\n' "$leaf" ;;
     esac
 }
