@@ -1,0 +1,36 @@
+{
+  "schema_version": "0.1.0",
+  "note": "Public endpoints only. The operator verifies capabilities before envelope work. Tiers are architect, delivery, and micro.",
+  "providers": [
+    {
+      "provider": "OpenAI",
+      "openai_compatible": "https://api.openai.com/v1"
+    },
+    {
+      "provider": "Anthropic",
+      "anthropic_compatible": "https://api.anthropic.com"
+    },
+    {
+      "provider": "DeepSeek",
+      "openai_compatible": "https://api.deepseek.com/v1",
+      "anthropic_compatible": "https://api.deepseek.com/anthropic"
+    },
+    {
+      "provider": "Moonshot (Kimi)",
+      "openai_compatible": "https://api.moonshot.ai/v1"
+    },
+    {
+      "provider": "MiniMax",
+      "openai_compatible": "https://api.minimax.io/v1"
+    },
+    {
+      "provider": "xAI (Grok)",
+      "openai_compatible": "https://api.x.ai/v1"
+    },
+    {
+      "provider": "Z.AI (GLM)",
+      "openai_compatible": "https://api.z.ai/api/coding/paas/v4",
+      "anthropic_compatible": "https://api.z.ai/api/anthropic"
+    }
+  ]
+}

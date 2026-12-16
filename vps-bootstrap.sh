@@ -81,7 +81,10 @@ preserve_option_flags() {
         INSTALL_BREW INSTALL_BREW_PACKAGES INSTALL_TOOLS INSTALL_VIBECODE_CRUSH
         STAGE_DEEPSEEK_SUPERAGENT INSTALL_TAILSCALE INSTALL_NODE_LTS INSTALL_DOCKER
         CRUSH_MCP_PROFILE CRUSH_LSP_PROFILE CRUSH_INSTALL_ROOT CRUSH_CONFIG_ONLY
-        CRUSH_OVERWRITE_COMMANDS CRUSH_INSTALL_BIN CRUSH_SETUP_REF
+        CRUSH_OVERWRITE_COMMANDS CRUSH_INSTALL_BIN CRUSH_SETUP_REF \
+        SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC ECC_PROFILE \
+        ECC_REF ECC_CLAUDE_HOOKS VPS_MENU VPS_MENU_UI INSTALL_GEMINI_CLI \
+        INSTALL_ICSDS INSTALL_SKILLPACKS
     )
     if [[ "$phase" == capture ]]; then
         _VPS_OPT_NAMES=()
@@ -473,6 +476,21 @@ for pkg in $BREW_PACKAGES; do
     printf "[STATUS] warn|brew %s|install failed\n" "$name"
   fi
 done
+EOF
+    fi
+fi
+
+if [[ "${SKILLPACK_ECC:-0}" == "1" || "${VPS_ENSURE_NODE:-0}" == "1" ]]; then
+    if [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
+        echo "--- Node for ECC (Homebrew node; BREW_PACKAGES is not rewritten) ---"
+        sudo -Hu "$VPS_USER" bash -s <<'EOF'
+cd "$HOME"
+eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
+if command -v node >/dev/null 2>&1; then
+  echo "node already installed: $(node -v)"
+else
+  brew install node </dev/null
+fi
 EOF
     fi
 fi

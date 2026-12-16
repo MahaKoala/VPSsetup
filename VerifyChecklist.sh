@@ -444,6 +444,39 @@ if [[ "$INSTALL_VIBECODE_CRUSH" == "1" ]]; then
     fi
 fi
 
+if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" ]]; then
+    section "Third-party skillpacks"
+    state_file="${VPS_SKILLPACK_STATE:-/var/lib/vps/skillpacks/installed.tsv}"
+    if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" ]]; then
+        if [[ -f "$state_file" ]] && grep -q $'^mattpocock\t' "$state_file"; then
+            ok "mattpocock/skills recorded at ${MATTPOCOCK_SKILLS_REF:-v1.3.2}"
+        else
+            warn "mattpocock/skills selected but not recorded in $state_file"
+        fi
+        if [[ "${MATTPOCOCK_SKILLS_REF:-v1.3.2}" != "v1.3.2" ]]; then
+            warn "MATTPOCOCK_SKILLS_REF is ${MATTPOCOCK_SKILLS_REF}, pin is v1.3.2"
+        fi
+    fi
+    if [[ "${SKILLPACK_ECC:-0}" == "1" ]]; then
+        ecc_dir="/opt/vps/skillpacks/ecc@${ECC_REF:-v2.2.3}"
+        if [[ -d "$ecc_dir/.git" ]]; then
+            ecc_head="$(git -C "$ecc_dir" rev-parse HEAD 2>/dev/null || true)"
+            if [[ "${ECC_REF:-v2.2.3}" == "v2.2.3" && "$ecc_head" == "c05b2d6614f62f6db0047669aa4eefb223d478f9" ]]; then
+                ok "ECC checkout matches v2.2.3"
+            else
+                warn "ECC checkout ${ecc_head:-missing} does not match the v2.2.3 pin"
+            fi
+        else
+            warn "ECC selected but $ecc_dir is not a git checkout"
+        fi
+        if [[ "${ECC_CLAUDE_HOOKS:-off}" != "off" && "${ECC_CLAUDE_HOOKS}" != "0" ]]; then
+            warn "ECC Claude hooks are enabled; they run commands automatically"
+        else
+            ok "ECC Claude hooks are off"
+        fi
+    fi
+fi
+
 # ============================================================
 # Listening ports (info only)
 # ============================================================

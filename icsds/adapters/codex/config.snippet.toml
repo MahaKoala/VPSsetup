@@ -1,0 +1,8 @@
+# GENERATED from context/policy.json. Merge into ~/.codex/config.toml or .codex/config.toml.
+# AGENTS.md needs no adapter — Codex reads it natively (global: ~/.codex/AGENTS.md).
+
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+
+[mcp_servers]
+# allowlist only — tools denied in context/policy.json must not appear here

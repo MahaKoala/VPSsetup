@@ -92,7 +92,13 @@ You will want these in hand:
 
 The one-line installer downloads the **shared** worker scripts, then runs swap, bootstrap, hardening, and optional tools. Unlike the old design, `vps-init.sh` does **not** embed separate worker copies.
 
-Releases are semver tags. Pin installs to a tag instead of `main`. `v1.0.0` is the current stable release.
+Releases are semver tags. Pin installs to a tag instead of `main`. `v1.0.0` is the current stable release. The installer menu and third-party skillpacks ship in `v1.2.0`, which is not tagged yet. Until that tag exists, use the newest existing tag. See [skillpacks](README_Skillpacks.md).
+
+```bash
+# Applies once v1.2.0 is released. That tag does not exist yet.
+TAG="${TAG:-v1.2.0}"
+sudo env VPS_SETUP_REF="$TAG" VPS_MENU=1 bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/$TAG/vps-init.sh)"
+```
 
 ```bash
 TAG="${TAG:-v1.0.0}"

@@ -21,6 +21,6 @@ jobs:
       - name: Validate optional Crush and DeepSeek workers
         run: python3 tests/check_vibecode_crush.py
       - name: Shellcheck (error-level diagnostics)
-        run: shellcheck --severity=error ./*.sh
+        run: shellcheck --severity=error ./*.sh lib/*.sh
       - name: Validate cloud-init schema
         run: cloud-init schema -c cloud-init.yaml --annotate

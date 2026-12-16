@@ -34,6 +34,17 @@ OPTION_FLAG_NAMES=(
     CRUSH_OVERWRITE_COMMANDS
     CRUSH_INSTALL_BIN
     CRUSH_SETUP_REF
+    SKILLPACK_MATTPOCOCK
+    MATTPOCOCK_SKILLS_REF
+    SKILLPACK_ECC
+    ECC_PROFILE
+    ECC_REF
+    ECC_CLAUDE_HOOKS
+    VPS_MENU
+    VPS_MENU_UI
+    INSTALL_GEMINI_CLI
+    INSTALL_ICSDS
+    INSTALL_SKILLPACKS
 )
 OPTION_FLAG_EXPLICIT=()
 OPTION_FLAG_VALUES=()
@@ -336,6 +347,31 @@ if [[ "${INSTALL_TOOLS:-0}" == "1" && "${INSTALL_BREW:-0}" != "1" ]]; then
     exit 1
 fi
 
+_vps_lib_dir="${VPS_LIB_DIR:-/usr/local/lib/vpssetup}"
+mkdir -p "$_vps_lib_dir"
+_script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
+if [[ -f "$_script_dir/lib/vps-menu.sh" ]]; then
+    cp -f "$_script_dir/lib/vps-menu.sh" "$_script_dir/lib/vps-thirdparty-skills.sh" "$_vps_lib_dir/" 2>/dev/null || true
+else
+    for _lib in lib/vps-menu.sh lib/vps-thirdparty-skills.sh; do
+        curl -fLsS --retry 3 --connect-timeout 10 --max-time 120 \
+            "$BASE/$_lib" -o "$_vps_lib_dir/${_lib##*/}" </dev/null \
+            || echo "WARN: $_lib is not at ${VPS_SETUP_REF}; continuing without it." >&2
+    done
+fi
+if [[ -f "$_vps_lib_dir/vps-menu.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$_vps_lib_dir/vps-menu.sh"
+    vps_apply_preset "${VPS_PRESET:-}"
+    apply_explicit_options
+    _menu_engine="$(vps_menu_engine)"
+    if [[ "$_menu_engine" != none ]]; then
+        vps_menu_ask_skillpacks "$_menu_engine" || exit 1
+    fi
+    vps_resolve_inherit
+    vps_apply_brew_dependencies
+fi
+
 worker_scripts=(
     vps-swap.sh
     vps-bootstrap.sh
@@ -344,6 +380,7 @@ worker_scripts=(
     vps-fail2ban-allowlist-expire.sh
     vps-fail2ban-ignore-jump.sh
     vps-tools.sh
+    vps-skillpacks.sh
     VerifyChecklist.sh
 )
 if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" ]]; then
@@ -373,6 +410,13 @@ if (( VPS_SETUP_REF_EXPLICIT )); then
     persist_setup_ref "$ENV_FILE" "$VPS_SETUP_REF"
 fi
 persist_option_flags "$ENV_FILE"
+for _persist_name in SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC \
+    ECC_PROFILE ECC_REF ECC_CLAUDE_HOOKS INSTALL_BREW INSTALL_GEMINI_CLI; do
+    if [[ -n "${!_persist_name+x}" ]]; then
+        persist_env_assignment "$ENV_FILE" "$_persist_name" "${!_persist_name}"
+    fi
+done
+unset _persist_name
 
 echo "=== Stage 1: dynamic swap ==="
 "$SBIN_DIR/vps-swap.sh" || echo "WARN: swap setup failed (unsupported filesystem or container?); continuing without swap" >&2
@@ -393,6 +437,10 @@ fi
 if [[ "${STAGE_DEEPSEEK_SUPERAGENT:-0}" == "1" ]]; then
     echo "=== Optional stage: DeepSeek Super-Agent source only ==="
     "$SBIN_DIR/vps-deepseek-superagent.sh"
+fi
+if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" ]]; then
+    echo "=== Skillpacks ==="
+    "$SBIN_DIR/vps-skillpacks.sh"
 fi
 if [[ "$RUN_VERIFY" == "1" || "$interactive" == "1" ]]; then
     echo "=== Stage 5: verification ==="
