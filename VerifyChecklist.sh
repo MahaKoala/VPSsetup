@@ -444,6 +444,31 @@ if [[ "$INSTALL_VIBECODE_CRUSH" == "1" ]]; then
     fi
 fi
 
+if [[ "${INSTALL_ICSDS:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" ]]; then
+    section "Agent context (ICSDS)"
+    if [[ -s /etc/vps/icsds/AGENTS.md ]]; then
+        ok "ICSDS AGENTS.md is present"
+    else
+        warn "ICSDS AGENTS.md is missing"
+    fi
+    if [[ -f /etc/vps/icsds/ICSDS_SOURCE ]]; then
+        ok "ICSDS source recorded"
+    else
+        warn "ICSDS source file is missing"
+    fi
+    if [[ -L "${user_home:-}/.config/icsds" ]]; then
+        ok "icsds symlink is present"
+    else
+        warn "icsds symlink is missing for ${VPS_USER:-the admin user}"
+    fi
+fi
+if grep -qE '^[[:space:]]*ICSDS_TOKEN=' /etc/vps/bootstrap.env 2>/dev/null; then
+    fail "ICSDS_TOKEN is present in bootstrap.env"
+fi
+if grep -q 'ICSDS_TOKEN=' /var/log/vps-bootstrap.log 2>/dev/null; then
+    fail "ICSDS_TOKEN is present in the install log"
+fi
+
 if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" ]]; then
     section "Third-party skillpacks"
     state_file="${VPS_SKILLPACK_STATE:-/var/lib/vps/skillpacks/installed.tsv}"

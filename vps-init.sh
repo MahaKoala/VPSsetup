@@ -145,7 +145,14 @@ apply_explicit_options() {
 
 # Replace every assignment of one name and append a single shell-quoted value.
 persist_env_assignment() {
-    local file="$1" name="$2" value="$3" tmp line
+    local file="$1" name="$2" value="$3" tmp line upper
+    upper="${name^^}"
+    case "$upper" in
+        *TOKEN*|*SECRET*)
+            echo "ERROR: refusing to persist ${name}" >&2
+            return 1
+            ;;
+    esac
     [[ -f "$file" ]] || return 0
     tmp="$(mktemp)"
     while IFS= read -r line || [[ -n "$line" ]]; do
@@ -352,7 +359,36 @@ mkdir -p "$_vps_lib_dir"
 _script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
 if [[ -f "$_script_dir/lib/vps-menu.sh" ]]; then
     cp -f "$_script_dir/lib/vps-menu.sh" "$_script_dir/lib/vps-thirdparty-skills.sh" "$_vps_lib_dir/" 2>/dev/null || true
+    if [[ -d "$_script_dir/icsds" ]]; then
+        mkdir -p /usr/local/share/vpssetup
+        rm -rf /usr/local/share/vpssetup/icsds /usr/local/share/vpssetup/skillpacks
+        cp -a "$_script_dir/icsds" "$_script_dir/skillpacks" /usr/local/share/vpssetup/
+    fi
 else
+    # The context files ride in the GitHub archive of this same ref. A separate
+    # committed tarball would be a second copy that can drift from these files.
+    # The archive is still checked for absolute paths, "..", and escaping symlinks.
+    _archive="$(mktemp)"
+    if curl -fLsS "https://github.com/MahaKoala/VPSsetup/archive/refs/heads/${VPS_SETUP_REF}.tar.gz" \
+        -o "$_archive" </dev/null || \
+       curl -fLsS "https://github.com/MahaKoala/VPSsetup/archive/refs/tags/${VPS_SETUP_REF}.tar.gz" \
+        -o "$_archive" </dev/null; then
+        if vps_tar_is_safe "$_archive" 2>/dev/null || bash -c 'source "$1"; vps_tar_is_safe "$2"' _ "$_vps_lib_dir/vps-menu.sh" "$_archive"; then
+            _top="$(mktemp -d)"
+            tar -xzf "$_archive" -C "$_top"
+            _root="$(find "$_top" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+            mkdir -p "$_vps_lib_dir" /usr/local/share/vpssetup
+            cp -f "$_root/lib/"*.sh "$_vps_lib_dir/" 2>/dev/null || true
+            rm -rf /usr/local/share/vpssetup/icsds /usr/local/share/vpssetup/skillpacks
+            cp -a "$_root/icsds" "$_root/skillpacks" /usr/local/share/vpssetup/ 2>/dev/null || true
+            rm -rf "$_top"
+        else
+            echo "WARN: context archive for ${VPS_SETUP_REF} failed the path check." >&2
+        fi
+    else
+        echo "WARN: context archive for ${VPS_SETUP_REF} was not downloaded. Menu and ICSDS stay on built-in prompts." >&2
+    fi
+    rm -f "$_archive"
     for _lib in lib/vps-menu.sh lib/vps-thirdparty-skills.sh; do
         curl -fLsS --retry 3 --connect-timeout 10 --max-time 120 \
             "$BASE/$_lib" -o "$_vps_lib_dir/${_lib##*/}" </dev/null \
@@ -366,7 +402,7 @@ if [[ -f "$_vps_lib_dir/vps-menu.sh" ]]; then
     apply_explicit_options
     _menu_engine="$(vps_menu_engine)"
     if [[ "$_menu_engine" != none ]]; then
-        vps_menu_ask_skillpacks "$_menu_engine" || exit 1
+        vps_menu_run "$_menu_engine" || exit 1
     fi
     vps_resolve_inherit
     vps_apply_brew_dependencies
@@ -381,6 +417,7 @@ worker_scripts=(
     vps-fail2ban-ignore-jump.sh
     vps-tools.sh
     vps-skillpacks.sh
+    vps-icsds.sh
     VerifyChecklist.sh
 )
 if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" ]]; then
@@ -411,12 +448,21 @@ if (( VPS_SETUP_REF_EXPLICIT )); then
 fi
 persist_option_flags "$ENV_FILE"
 for _persist_name in SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC \
-    ECC_PROFILE ECC_REF ECC_CLAUDE_HOOKS INSTALL_BREW INSTALL_GEMINI_CLI; do
+    ECC_PROFILE ECC_REF ECC_CLAUDE_HOOKS INSTALL_BREW INSTALL_GEMINI_CLI \
+    INSTALL_ICSDS ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF ICSDS_TOKEN_FILE \
+    INSTALL_SKILLPACKS VPS_MENU VPS_MENU_UI; do
+    upper="${_persist_name^^}"
+    case "$upper" in
+        *TOKEN*|*SECRET*) continue ;;
+    esac
     if [[ -n "${!_persist_name+x}" ]]; then
         persist_env_assignment "$ENV_FILE" "$_persist_name" "${!_persist_name}"
     fi
 done
-unset _persist_name
+unset _persist_name upper
+if declare -F vps_menu_persist >/dev/null 2>&1; then
+    vps_menu_persist "$ENV_FILE"
+fi
 
 echo "=== Stage 1: dynamic swap ==="
 "$SBIN_DIR/vps-swap.sh" || echo "WARN: swap setup failed (unsupported filesystem or container?); continuing without swap" >&2
@@ -441,6 +487,10 @@ fi
 if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" ]]; then
     echo "=== Skillpacks ==="
     "$SBIN_DIR/vps-skillpacks.sh"
+fi
+if [[ "${INSTALL_ICSDS:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" ]]; then
+    echo "=== ICSDS agent context ==="
+    "$SBIN_DIR/vps-icsds.sh"
 fi
 if [[ "$RUN_VERIFY" == "1" || "$interactive" == "1" ]]; then
     echo "=== Stage 5: verification ==="

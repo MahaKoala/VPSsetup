@@ -480,18 +480,11 @@ EOF
     fi
 fi
 
-if [[ "${SKILLPACK_ECC:-0}" == "1" || "${VPS_ENSURE_NODE:-0}" == "1" ]]; then
-    if [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
-        echo "--- Node for ECC (Homebrew node; BREW_PACKAGES is not rewritten) ---"
-        sudo -Hu "$VPS_USER" bash -s <<'EOF'
-cd "$HOME"
-eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
-if command -v node >/dev/null 2>&1; then
-  echo "node already installed: $(node -v)"
-else
-  brew install node </dev/null
-fi
-EOF
+if [[ "${SKILLPACK_ECC:-0}" == "1" || "${VPS_ENSURE_NODE:-0}" == "1" || "${INSTALL_CODEX:-0}" == "1" || "${INSTALL_GEMINI_CLI:-0}" == "1" ]]; then
+    if [[ -f /usr/local/lib/vpssetup/vps-menu.sh ]]; then
+        # shellcheck disable=SC1091
+        source /usr/local/lib/vpssetup/vps-menu.sh
+        vps_ensure_node_18
     fi
 fi
 

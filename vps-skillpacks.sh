@@ -124,6 +124,15 @@ fi
 
 if [[ "${SKILLPACK_ECC}" == "1" ]]; then
     echo "=== affaan-m/ecc ${ECC_REF} profile ${ECC_PROFILE} (MIT) ==="
+    if [[ -f "$LIB_DIR/vps-menu.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$LIB_DIR/vps-menu.sh"
+        vps_ensure_node_18
+    elif [[ -f "$(dirname "$0")/../lib/vps-menu.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$0")/../lib/vps-menu.sh"
+        vps_ensure_node_18
+    fi
     if [[ "$ECC_PROFILE" == "full" ]]; then
         echo "WARN: ECC profile full installs about 1000 skills." >&2
     fi
