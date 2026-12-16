@@ -309,8 +309,8 @@ icsds_generate
 printf '%s\n%s\n' "$MARKER" 'old fully managed body' > "$tmp/home/.claude/CLAUDE.md"
 icsds_generate
 [[ ! -e "$tmp/home/.claude/CLAUDE.md.icsds-new" ]]
+grep -q 'old fully managed body' "$tmp/home/.claude/CLAUDE.md"
 grep -q 'BEGIN vpssetup-icsds' "$tmp/home/.claude/CLAUDE.md"
-head -n 1 "$tmp/home/.claude/CLAUDE.md" | grep -q 'BEGIN vpssetup-icsds'
 printf '%s\n' 'keep this extra line from the sidecar' "$MARKER" '@/etc/vps/icsds/AGENTS.md' > "$tmp/home/.claude/CLAUDE.md.icsds-new"
 icsds_generate
 [[ ! -e "$tmp/home/.claude/CLAUDE.md.icsds-new" ]]
@@ -617,5 +617,181 @@ if ! grep -Eq 'npm i -g .*@google/gemini-cli' "$ROOT/vps-tools.sh"; then
     exit 1
 fi
 echo "PASS: Gemini CLI install is wired"
+
+# An old fully managed CLAUDE.md plus a sidecar that uses the older marker.
+# User lines stay, the file is the admin user's, mode 600, and the marker is
+# not repeated outside the block.
+note_home="$(getent passwd "$VPS_TEST_USER" | cut -d: -f6)"
+sudo bash -c "set -euo pipefail
+source '$ROOT/vps-icsds.sh'
+export VPS_USER='$VPS_TEST_USER'
+export ICSDS_SHARE='$ROOT/icsds'
+export ICSDS_ROOT='$tmp/icsds-note'
+export ICSDS_HOME_OVERRIDE='$note_home'
+export ICSDS_SCOPE=user
+export ICSDS_SOURCE=vendored
+export INSTALL_CLAUDE_CODE=1
+export INSTALL_CODEX=0 INSTALL_OPENCODE=0 INSTALL_CRUSH_CLI=0
+export INSTALL_VIBECODE_CRUSH=0 INSTALL_GEMINI_CLI=0 INSTALL_TMUXAI=0
+unset ICSDS_REPO
+mkdir -p '$note_home/.claude'
+old='<!-- vpssetup-icsds: managed; edit /etc/vps/icsds/AGENTS.md -->'
+cat > '$note_home/.claude/CLAUDE.md' <<EOF
+\$old
+@/etc/vps/icsds/AGENTS.md
+
+## Claude Code bindings
+Follow the canonical guide. Do not copy a second policy here.
+# maha note run14 keep me
+EOF
+printf '%s\n%s\n' \"\$old\" '# sidecar note keep me' > '$note_home/.claude/CLAUDE.md.icsds-new'
+icsds_install_vendored
+icsds_generate
+"
+note_file="$note_home/.claude/CLAUDE.md"
+[[ ! -e "${note_file}.icsds-new" ]]
+sudo grep -q '# maha note run14 keep me' "$note_file"
+sudo grep -q '# sidecar note keep me' "$note_file"
+sudo grep -q 'BEGIN vpssetup-icsds' "$note_file"
+[[ "$(sudo grep -c '<!-- vpssetup-icsds:' "$note_file")" == 1 ]]
+[[ "$(sudo stat -c %U "$note_file")" == "$VPS_TEST_USER" ]]
+[[ "$(sudo stat -c %a "$note_file")" == 600 ]]
+echo "PASS: old CLAUDE.md notes survive migration and the file stays user-owned mode 600"
+
+# Whiptail defaults follow the saved profile and the current yes/no answers.
+mkdir -p "$tmp/menu-bin"
+cat > "$tmp/menu-bin/whiptail" <<'EOF'
+#!/bin/bash
+printf '%s\n' "$*" >> "$WHIPTAIL_LOG"
+args=("$@")
+i=0
+default=""
+while [[ $i -lt ${#args[@]} ]]; do
+    if [[ "${args[$i]}" == --default-item ]]; then
+        default="${args[$((i + 1))]}"
+    fi
+    i=$((i + 1))
+done
+if [[ "$*" == *--yesno* ]]; then
+    if [[ "$*" == *--defaultno* ]]; then
+        exit 1
+    fi
+    exit 0
+fi
+if [[ "$*" == *--checklist* ]]; then
+    i=0
+    while [[ $i -lt ${#args[@]} ]]; do
+        if [[ "${args[$i]}" == --checklist ]]; then
+            i=$((i + 5))
+            out=""
+            while [[ $((i + 2)) -lt ${#args[@]} ]]; do
+                tag="${args[$i]}"
+                status="${args[$((i + 2))]}"
+                if [[ "$status" == ON ]]; then
+                    out+="$tag "
+                fi
+                i=$((i + 3))
+            done
+            printf '%s' "${out% }" >&2
+            exit 0
+        fi
+        i=$((i + 1))
+    done
+fi
+if [[ "$*" == *--menu* ]]; then
+    printf '%s\n' "$default" >&2
+    exit 0
+fi
+exit 0
+EOF
+chmod +x "$tmp/menu-bin/whiptail"
+WHIPTAIL_LOG="$tmp/whiptail.log" PATH="$tmp/menu-bin:$PATH" \
+    python3 - "$ROOT" "$tmp/menu.out" <<'PY'
+import os, pty, select, sys
+root, outp = sys.argv[1:3]
+script = r'''
+set -euo pipefail
+source "$1/lib/vps-menu.sh"
+export VPS_MENU_ACTIVE_ENGINE=whiptail
+export SKILLPACK_ECC=1
+export ECC_PROFILE=core
+export ECC_CLAUDE_HOOKS=off
+export INSTALL_ICSDS=1
+export ICSDS_SOURCE=vendored
+vps_menu_plain_screen 6
+printf 'profile=%s hooks=%s\n' "$ECC_PROFILE" "$ECC_CLAUDE_HOOKS"
+vps_menu_plain_screen 5
+printf 'icsds=%s source=%s\n' "$INSTALL_ICSDS" "$ICSDS_SOURCE"
+'''
+pid, fd = pty.fork()
+if pid == 0:
+    os.execve("/bin/bash", ["bash", "-c", script, "bash", root], os.environ)
+chunks = []
+while True:
+    ready, _, _ = select.select([fd], [], [], 15)
+    if not ready:
+        break
+    try:
+        data = os.read(fd, 4096)
+    except OSError:
+        break
+    if not data:
+        break
+    chunks.append(data)
+_, status = os.waitpid(pid, 0)
+open(outp, "wb").write(b"".join(chunks))
+if os.WEXITSTATUS(status) != 0:
+    sys.stderr.write(open(outp, "rb").read().decode("utf-8", "replace"))
+    raise SystemExit("whiptail default menu failed")
+PY
+grep -q 'profile=core hooks=off' "$tmp/menu.out"
+grep -q 'icsds=1 source=vendored' "$tmp/menu.out"
+grep -q -- '--default-item core' "$tmp/whiptail.log"
+grep -q -- '--defaultno' "$tmp/whiptail.log"
+echo "PASS: whiptail radiolist and yes/no prompts default to the saved values"
+
+# Plain Enter keeps the current ICSDS answer and the current ECC hooks setting.
+python3 - "$ROOT" "$tmp/plain-menu.out" <<'PY'
+import os, pty, select, sys
+root, outp = sys.argv[1:3]
+script = r'''
+set -euo pipefail
+source "$1/lib/vps-menu.sh"
+export VPS_MENU_ACTIVE_ENGINE=plain
+export SKILLPACK_ECC=1
+export ECC_PROFILE=core
+export ECC_CLAUDE_HOOKS=on
+export INSTALL_ICSDS=1
+export ICSDS_SOURCE=repo
+vps_menu_plain_screen 5
+printf 'icsds=%s source=%s\n' "$INSTALL_ICSDS" "$ICSDS_SOURCE"
+vps_menu_plain_screen 6
+printf 'profile=%s hooks=%s\n' "$ECC_PROFILE" "$ECC_CLAUDE_HOOKS"
+'''
+pid, fd = pty.fork()
+if pid == 0:
+    os.execve("/bin/bash", ["bash", "-c", script, "bash", root], os.environ)
+os.write(fd, b"\n\n\n\n\n")
+chunks = []
+while True:
+    ready, _, _ = select.select([fd], [], [], 15)
+    if not ready:
+        break
+    try:
+        data = os.read(fd, 4096)
+    except OSError:
+        break
+    if not data:
+        break
+    chunks.append(data)
+_, status = os.waitpid(pid, 0)
+open(outp, "wb").write(b"".join(chunks))
+if os.WEXITSTATUS(status) != 0:
+    sys.stderr.write(open(outp, "rb").read().decode("utf-8", "replace"))
+    raise SystemExit("plain menu defaults failed")
+PY
+grep -q 'icsds=1 source=repo' "$tmp/plain-menu.out"
+grep -q 'profile=core hooks=on' "$tmp/plain-menu.out"
+echo "PASS: plain Enter keeps the current ICSDS and ECC answers"
 
 echo "ALL VM13 REGRESSIONS PASSED"

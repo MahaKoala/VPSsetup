@@ -669,12 +669,19 @@ vps_ui_input() {
 }
 
 vps_ui_yesno() {
-    local prompt="$1" rc=0
+    local prompt="$1" default="${2:-yes}" rc=0 errexit=0
+    local -a extra=()
+    # set -e is global. Restore the caller's setting before returning a
+    # non-zero status, or a "No" answer aborts the menu.
+    [[ $- == *e* ]] && errexit=1
     if vps_ui_whiptail; then
+        if [[ "$default" == "no" ]]; then
+            extra=(--defaultno)
+        fi
         set +e
-        whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --yesno "$prompt" 12 70 </dev/tty
+        whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" "${extra[@]}" --yesno "$prompt" 12 70 </dev/tty
         rc=$?
-        set -e
+        if (( errexit )); then set -e; else set +e; fi
         if (( rc == 255 )); then
             VPS_MENU_ACTIVE_ENGINE=plain
             return 2
@@ -692,7 +699,12 @@ vps_menu_plain_screen() {
             if [[ "${VPS_MENU_ACTIVE_ENGINE:-plain}" == "whiptail" ]] && command -v whiptail >/dev/null 2>&1; then
                 local choice rc=0
                 set +e
-                choice="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --menu "Preset" 18 70 6 \
+                local preset_default="${VPS_PRESET:-saved}"
+                case "$preset_default" in
+                    saved|minimal|dev|full-ai|custom) ;;
+                    *) preset_default=saved ;;
+                esac
+                choice="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --default-item "$preset_default" --menu "Preset" 18 70 6 \
                     saved "Saved choices" minimal "Minimal" dev "Dev" full-ai "Full AI" custom "Custom" \
                     3>&1 1>&2 2>&3 </dev/tty)"
                 rc=$?
@@ -808,16 +820,18 @@ vps_menu_plain_screen() {
             ;;
         5)
             if vps_ui_whiptail; then
-                local yn=1 answer
+                local yn=1 answer icsds_default=no repo_default=no
+                [[ "${INSTALL_ICSDS:-0}" == "1" ]] && icsds_default=yes
+                [[ "${ICSDS_SOURCE:-vendored}" == "repo" ]] && repo_default=yes
                 set +e
-                vps_ui_yesno "Install ICSDS shared context for the chosen harnesses?"
+                vps_ui_yesno "Install ICSDS shared context for the chosen harnesses?" "$icsds_default"
                 yn=$?
                 set -e
                 if vps_ui_whiptail; then
                     if (( yn == 0 )); then INSTALL_ICSDS=1; else INSTALL_ICSDS=0; fi
                     if [[ "$INSTALL_ICSDS" == "1" ]]; then
                         set +e
-                        vps_ui_yesno "Use your private template repo instead of the built-in generic ICSDS?"
+                        vps_ui_yesno "Use your private template repo instead of the built-in generic ICSDS?" "$repo_default"
                         yn=$?
                         set -e
                         if (( yn == 0 )); then
@@ -836,13 +850,21 @@ vps_menu_plain_screen() {
                     return 0
                 fi
             fi
-            vps_menu_say "Install ICSDS shared context? [y/N] (current ${INSTALL_ICSDS:-0})"
+            vps_menu_say "Install ICSDS shared context? [y/N] (current ${INSTALL_ICSDS:-0}; Enter keeps it)"
             line="$(vps_menu_read)"
-            if [[ "$line" =~ ^[Yy] ]]; then INSTALL_ICSDS=1; else INSTALL_ICSDS=0; fi
+            if [[ -z "$line" ]]; then
+                :
+            elif [[ "$line" =~ ^[Yy] ]]; then
+                INSTALL_ICSDS=1
+            else
+                INSTALL_ICSDS=0
+            fi
             if [[ "$INSTALL_ICSDS" == "1" ]]; then
-                vps_menu_say "Source: 1 built-in generic (default)  2 private template repo"
+                vps_menu_say "Source: 1 built-in generic  2 private template repo (current ${ICSDS_SOURCE:-vendored}; Enter keeps it)"
                 line="$(vps_menu_read)"
-                if [[ "$line" == "2" ]]; then
+                if [[ -z "$line" ]]; then
+                    :
+                elif [[ "$line" == "2" ]]; then
                     ICSDS_SOURCE=repo
                     vps_menu_say "Repo [${ICSDS_REPO:-MahaKoala/icsds-template}]:"
                     line="$(vps_menu_read)"; [[ -n "$line" ]] && ICSDS_REPO="$line"
@@ -868,7 +890,10 @@ vps_menu_plain_screen() {
                 if vps_ui_whiptail; then
                     local profile="" hooks_rc=1
                     set +e
-                    profile="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --menu \
+                    local hooks_default=no
+                    [[ "${ECC_CLAUDE_HOOKS:-off}" == "on" || "${ECC_CLAUDE_HOOKS:-off}" == "1" ]] && hooks_default=yes
+                    profile="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" \
+                        --default-item "${ECC_PROFILE:-core}" --menu \
                         "ECC profile. full is about 1000 skills." 18 70 7 \
                         minimal "minimal" opencode "opencode" core "core (default)" \
                         developer "developer" security "security" research "research" full "full" \
@@ -877,7 +902,7 @@ vps_menu_plain_screen() {
                     [[ -n "$profile" ]] && ECC_PROFILE="$profile"
                     [[ "$ECC_PROFILE" == "full" ]] && whiptail --title "VPSsetup" --msgbox "ECC profile full is large." 8 60 </dev/tty || true
                     set +e
-                    vps_ui_yesno "Enable ECC hooks? They run commands automatically."
+                    vps_ui_yesno "Enable ECC hooks? They run commands automatically." "$hooks_default"
                     hooks_rc=$?
                     set -e
                     if (( hooks_rc == 0 )); then ECC_CLAUDE_HOOKS=on; else ECC_CLAUDE_HOOKS=off; fi
@@ -888,9 +913,15 @@ vps_menu_plain_screen() {
                 line="$(vps_menu_read)"
                 [[ -n "$line" ]] && ECC_PROFILE="$line"
                 [[ "$ECC_PROFILE" == "full" ]] && vps_menu_say "WARN: ECC profile full is large."
-                vps_menu_say "Enable ECC Claude hooks? They run commands automatically. [y/N]"
+                vps_menu_say "Enable ECC Claude hooks? They run commands automatically. [y/N] (current ${ECC_CLAUDE_HOOKS:-off}; Enter keeps it)"
                 line="$(vps_menu_read)"
-                if [[ "$line" =~ ^[Yy] ]]; then ECC_CLAUDE_HOOKS=on; else ECC_CLAUDE_HOOKS=off; fi
+                if [[ -z "$line" ]]; then
+                    :
+                elif [[ "$line" =~ ^[Yy] ]]; then
+                    ECC_CLAUDE_HOOKS=on
+                else
+                    ECC_CLAUDE_HOOKS=off
+                fi
             fi
             VPS_MENU_NEXT=7
             ;;
@@ -909,7 +940,7 @@ vps_menu_plain_screen() {
                 local action="" rc=0
                 whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --msgbox "$(vps_menu_summary)" 24 78 </dev/tty || true
                 set +e
-                action="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --menu "Confirm" 14 60 3 \
+                action="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --default-item install --menu "Confirm" 14 60 3 \
                     install "Install" back "Back" cancel "Cancel" 3>&1 1>&2 2>&3 </dev/tty)"
                 rc=$?
                 set -e

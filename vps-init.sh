@@ -540,6 +540,7 @@ if [[ -f "$_vps_lib_dir/vps-menu.sh" ]]; then
     _menu_engine="$(vps_menu_engine)"
     if [[ "$_menu_engine" != none ]]; then
         vps_menu_run "$_menu_engine" || exit 1
+        VPS_MENU_INSTALLED=1
     fi
     vps_resolve_inherit
     vps_apply_brew_dependencies
@@ -648,7 +649,9 @@ if [[ "${INSTALL_ICSDS:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" || "${INSTALL
         printf '%s\n' "ICSDS exited non-zero" >> /var/lib/vps/icsds-fetch.warn
     fi
 fi
-if [[ "$RUN_VERIFY" == "1" || "$interactive" == "1" ]]; then
+# First interactive installs, menu installs, and every re-run that installs
+# get the checklist. NONINTERACTIVE first installs still wait for RUN_VERIFY=1.
+if [[ "$RUN_VERIFY" == "1" || "$interactive" == "1" || "${VPS_MENU_INSTALLED:-0}" == "1" || "$new_config" != "1" ]]; then
     echo "=== Stage 5: verification ==="
     "$SBIN_DIR/VerifyChecklist.sh"
 fi

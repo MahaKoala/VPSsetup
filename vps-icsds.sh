@@ -334,16 +334,67 @@ icsds_prepare_dir() {
     done
 }
 
+# Managed lines from this installer, including the older marker that did not
+# mention vps-icsds.sh. User notes are everything else.
+icsds_line_is_managed() {
+    local line="$1"
+    [[ "$line" == "<!-- vpssetup-icsds:"* ]] && return 0
+    case "$line" in
+        "$BEGIN_MARK"|"$END_MARK") return 0 ;;
+        "@/etc/vps/icsds/AGENTS.md") return 0 ;;
+        "## Claude Code bindings"|"## Gemini CLI bindings") return 0 ;;
+        "Follow the canonical guide. Do not copy a second policy here.") return 0 ;;
+        "Import the canonical guide.") return 0 ;;
+    esac
+    return 1
+}
+
+# Lines the operator added around an old fully managed file.
+icsds_user_text() {
+    local file="$1" line seen=0
+    [[ -f "$file" ]] || return 0
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if icsds_line_is_managed "$line"; then
+            continue
+        fi
+        if [[ -z "$line" && "$seen" == 0 ]]; then
+            continue
+        fi
+        seen=1
+        printf '%s\n' "$line"
+    done < "$file"
+}
+
+icsds_own_user_file() {
+    local dest="$1" home="$2" owner group
+    if [[ "$home" == /root ]]; then
+        owner=root
+        group=root
+    elif id "$VPS_USER" >/dev/null 2>&1; then
+        owner="$VPS_USER"
+        group="$(id -gn "$VPS_USER")"
+    else
+        chmod 600 "$dest" 2>/dev/null || true
+        return 0
+    fi
+    chown "$owner:$group" "$dest" 2>/dev/null || true
+    chmod 600 "$dest" 2>/dev/null || true
+}
+
 icsds_write_file() {
     local dest="$1" home="$2"
-    local dir tmp sha owner group claude_migrated=0
+    local dir tmp sha owner group claude_migrated=0 kept
     dir="$(dirname "$dest")"
     icsds_prepare_dir "$dir" "$home"
     tmp="$(mktemp)"
     cat > "$tmp"
     if [[ "$(basename "$dest")" == "CLAUDE.md" ]]; then
-        if [[ ! -f "$dest" || "$(head -n 1 "$dest")" == "$MARKER" ]]; then
+        if [[ ! -f "$dest" || "$(head -n 1 "$dest")" == "$MARKER" || "$(head -n 1 "$dest")" == "<!-- vpssetup-icsds:"* ]]; then
+            kept="$(icsds_user_text "$dest")"
             {
+                if [[ -n "$kept" ]]; then
+                    printf '%s\n\n' "$kept"
+                fi
                 printf '%s\n' "$BEGIN_MARK"
                 cat "$tmp"
                 printf '%s\n' "$END_MARK"
@@ -420,6 +471,7 @@ icsds_write_file() {
     if [[ -n "$owner" ]]; then
         chown "$owner:$group" "$dest" 2>/dev/null || true
     fi
+    icsds_own_user_file "$dest" "$home"
     local state_tmp
     state_tmp="$(mktemp)"
     if [[ -f "$ICSDS_ROOT/adapters.state" ]]; then
@@ -433,17 +485,15 @@ icsds_write_file() {
 # the managed block. Keep lines that are not already in CLAUDE.md, then remove
 # the sidecar.
 icsds_absorb_claude_sidecar() {
-    local dest="$1" side extra line merged
+    local dest="$1" home="$2" side extra line merged
     side="${dest}.icsds-new"
     [[ -f "$side" && -f "$dest" ]] || return 0
     grep -qF "$BEGIN_MARK" "$dest" || return 0
     extra="$(mktemp)"
     while IFS= read -r line || [[ -n "$line" ]]; do
-        case "$line" in
-            "$BEGIN_MARK"|"$END_MARK"|"$MARKER"|"") continue ;;
-            "@/etc/vps/icsds/AGENTS.md"|"## Claude Code bindings") continue ;;
-            "Follow the canonical guide. Do not copy a second policy here.") continue ;;
-        esac
+        if icsds_line_is_managed "$line" || [[ -z "$line" ]]; then
+            continue
+        fi
         grep -qxF "$line" "$dest" && continue
         printf '%s\n' "$line" >> "$extra"
     done < "$side"
@@ -451,6 +501,7 @@ icsds_absorb_claude_sidecar() {
         merged="$(mktemp)"
         cat "$extra" "$dest" > "$merged"
         mv "$merged" "$dest"
+        icsds_own_user_file "$dest" "$home"
     fi
     rm -f "$extra" "$side"
 }
@@ -490,7 +541,7 @@ icsds_generate() {
             dest="$(icsds_dest_for "$home" "$harness")"
             icsds_body_for "$harness" | icsds_write_file "$dest" "$home"
             if [[ "$harness" == claude ]]; then
-                icsds_absorb_claude_sidecar "$dest"
+                icsds_absorb_claude_sidecar "$dest" "$home"
             fi
         done
     done < <(icsds_homes)
