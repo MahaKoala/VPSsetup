@@ -117,7 +117,11 @@ vps_design_fetch_skill() {
         return 1
     fi
     found="$(find "$dest" -type d -path "*/${relpath}" -print -quit)"
-    if [[ -z "$found" || ! -f "$found/SKILL.md" ]]; then
+    if [[ -z "$found" ]]; then
+        vps_agency_warn "design skill ${id} archive did not contain ${relpath}"
+        return 1
+    fi
+    if [[ ! -f "$found/SKILL.md" ]] && ! find "$found" -mindepth 2 -maxdepth 2 -type f -name SKILL.md -print -quit | grep -q .; then
         vps_agency_warn "design skill ${id} has no SKILL.md at ${relpath}"
         return 1
     fi
@@ -129,6 +133,21 @@ vps_design_fetch_skill() {
             ;;
     esac
     printf '%s\n' "$found"
+}
+
+# Point the skill's name field at the directory we install, so a harness
+# does not load two packs that share an upstream name such as "animate".
+vps_design_rewrite_name() {
+    local file="$1" newname="$2" tmp
+    tmp="$(mktemp)"
+    awk -v name="$newname" '
+        BEGIN {fence=0; done=0}
+        /^---$/ {fence++; print; next}
+        fence==1 && !done && /^name:/ {print "name: " name; done=1; next}
+        {print}
+    ' "$file" > "$tmp"
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
 }
 
 vps_design_stage() {
@@ -151,6 +170,7 @@ vps_install_design_skills() {
     local name dest mode sha marker recorded current manifest copy_sh copy_log
     local fails=0 i dir
     local -a pending_dest=() pending_name=() pending_sha=() pending_ref=()
+    local -A design_seen=()
     local -a wanted=()
     if ! vps_design_enabled; then
         return 0
@@ -181,15 +201,49 @@ vps_install_design_skills() {
             fails=1
             continue
         }
+        local -a pieces=()
+        local piece piece_name
+        if [[ -f "$src/SKILL.md" ]]; then
+            pieces=("$src")
+        else
+            while IFS= read -r piece; do
+                [[ -n "$piece" ]] && pieces+=("$piece")
+            done < <(find "$src" -mindepth 2 -maxdepth 2 -type f -name SKILL.md -printf '%h\n' | sort)
+        fi
+        if [[ ${#pieces[@]} -eq 0 ]]; then
+            vps_agency_warn "design skill ${id} has no SKILL.md"
+            fails=1
+            continue
+        fi
+        for piece in "${pieces[@]}"; do
+        if [[ "$id" == "emil-skills" && ${#pieces[@]} -gt 1 ]]; then
+            piece_name="design-emil-$(basename "$piece")"
+        elif [[ ${#pieces[@]} -gt 1 ]]; then
+            piece_name="design-${id}-$(basename "$piece")"
+        else
+            piece_name="design-${id}"
+        fi
+        if ! vps_skill_name_ok "$piece_name"; then
+            vps_agency_warn "design skill ${piece_name} is not a safe name"
+            fails=1
+            continue
+        fi
+        if [[ -n "${design_seen[$piece_name]:-}" ]]; then
+            vps_agency_warn "design skill ${piece_name} repeats a name already queued"
+            fails=1
+            continue
+        fi
+        design_seen[$piece_name]=1
         staged="$(mktemp -d)"
-        if ! vps_design_stage "$src" "$staged"; then
-            vps_agency_warn "design skill ${id} could not be staged"
+        if ! vps_design_stage "$piece" "$staged"; then
+            vps_agency_warn "design skill ${piece_name} could not be staged"
             rm -rf "$staged"
             fails=1
             continue
         fi
+        vps_design_rewrite_name "$staged/SKILL.md" "$piece_name"
         chmod -R a+rX "$staged" 2>/dev/null || true
-        name="design-${id}"
+        name="$piece_name"
         sha="$(vps_sha256_file "$staged/SKILL.md")"
         while IFS= read -r dir; do
             [[ -n "$dir" ]] || continue
@@ -214,7 +268,7 @@ vps_install_design_skills() {
             pending_ref+=("$ref")
         done < <(vps_harness_skill_dirs "$home")
         if [[ "${INSTALL_TMUXAI:-0}" == "1" ]] && ! vps_tmuxai_skills_enabled "$home"; then
-            dest="$home/.config/tmuxai/kb/design-skills/${id}.md"
+            dest="$home/.config/tmuxai/kb/design-skills/${name}.md"
             if [[ ! -e "$dest" ]] || vps_state_has design-skills "$dest"; then
                 recorded="$(vps_state_sha design-skills "$dest" 2>/dev/null || true)"
                 if [[ -e "$dest" && "$recorded" != "$sha" && -n "$recorded" ]]; then
@@ -233,6 +287,7 @@ vps_install_design_skills() {
                 echo "NOTE: leaving existing $dest" >&2
             fi
         fi
+        done
     done < <(vps_design_catalog)
     if [[ ${#pending_dest[@]} -eq 0 ]]; then
         if [[ "${INSTALL_CLAUDE_CODE:-0}" != "1" && "${INSTALL_CODEX:-0}" != "1" \

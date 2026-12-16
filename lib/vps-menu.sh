@@ -101,8 +101,8 @@ vps_apply_preset() {
             INSTALL_SKILLPACKS=""
             SKILLPACK_MATTPOCOCK=1
             SKILLPACK_ECC=0
-            SKILLPACK_AGENCY=0
-            SKILLPACK_WSHOBSON=0
+            SKILLPACK_AGENCY=1
+            SKILLPACK_WSHOBSON=1
             WSHOBSON_PLUGINS=starter
             SKILLPACK_DESIGN=0
             VPS_DESIGN_SKILLS=none
@@ -123,9 +123,9 @@ vps_apply_preset() {
             INSTALL_SKILLPACKS="icsds-core vps-ops"
             SKILLPACK_MATTPOCOCK=1
             SKILLPACK_ECC=1
-            SKILLPACK_AGENCY=0
-            SKILLPACK_WSHOBSON=0
-            WSHOBSON_PLUGINS="${WSHOBSON_PLUGINS:-starter}"
+            SKILLPACK_AGENCY=1
+            SKILLPACK_WSHOBSON=1
+            WSHOBSON_PLUGINS=starter
             SKILLPACK_DESIGN=0
             VPS_DESIGN_SKILLS=none
             ECC_PROFILE="${ECC_PROFILE:-core}"

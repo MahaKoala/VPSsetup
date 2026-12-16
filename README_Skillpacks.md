@@ -1,6 +1,6 @@
 # Third-party skillpacks
 
-Matt Pocock and ECC are off unless you turn them on in the installer menu, export the flag, or use a preset. `dev` enables Matt Pocock's skills. `full-ai` enables both of those. The Agency pack and wshobson/agents are off in every preset, including `full-ai`. `v1.2.0` is the current stable release and does not include either pack; they are on later commits.
+Matt Pocock, ECC, The Agency, and wshobson/agents are off unless you turn them on in the installer menu, export the flag, or use a preset. `dev` enables Matt Pocock, The Agency, and wshobson with `WSHOBSON_PLUGINS=starter`. `full-ai` enables those plus ECC. Minimal, and a run with no preset, leave The Agency and wshobson off. `v1.2.0` is the current stable release and does not include these packs; they are on later commits.
 
 ```bash
 TAG=v1.2.0
@@ -99,7 +99,7 @@ One optional pack, off in every preset. The menu item is `design-skills`. After 
 
 Each included repo is pinned to a tag or a commit. The installer downloads that GitHub archive, checks the member names, and copies only the skill directory. It does not run upstream `install.sh` scripts. Files that pipe `curl` or `wget` into a shell, and non-markdown files larger than 2 MB, are left out. Installed directories are named `design-<id>` so they do not replace Matt Pocock, ECC, The Agency, or wshobson files. A failed skill is a line in `/var/lib/vps/skillpack.warn`.
 
-`ui-ux-pro-max` runs a local Python search script when the agent uses it. Python 3 is already installed by the base image; this pack does not install Node, Playwright, or a browser. `clone-website` is instructions for rebuilding a page from a URL. It does not download a browser. `archify` can be a large archive because the repository contains more than the skill; only the `archify/` skill directory is kept.
+`emil-skills` is one checklist row. It installs every skill directory under `skills/` in that repository. Each one is copied to `design-emil-<folder>/`, and the `name` field in `SKILL.md` is rewritten to that same id so it does not collide with another pack. `ui-ux-pro-max` runs a local Python search script when the agent uses it. Python 3 is already installed by the base image; this pack does not install Node, Playwright, or a browser. `clone-website` is instructions for rebuilding a page from a URL. It does not download a browser. `archify` can be a large archive because the repository contains more than the skill; only the `archify/` skill directory is kept.
 
 | id | Repository | Pin | License |
 |---|---|---|---|
@@ -109,7 +109,7 @@ Each included repo is pinned to a tag or a commit. The installer downloads that 
 | `archify` | [tt-a1i/archify](https://github.com/tt-a1i/archify) | tag `v3.3.5`, `9045d28304f325409b5170198633bb653fc203b9` | Apache-2.0 |
 | `hallmark` | [Nutlope/hallmark](https://github.com/Nutlope/hallmark) | commit `04977e15f3dfd6ee4b74c887dac3eb52665d6c92` | MIT |
 | `diagram-design` | [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) | commit `f2013f5efdaedc65706aaf4fecedce7687c1223e` | MIT |
-| `emil-design-eng` | [emilkowalski/skills](https://github.com/emilkowalski/skills) | commit `2f93ed7588b98677c9c7906ff60f9691dc4dd50a` | MIT |
+| `emil-skills` | [emilkowalski/skills](https://github.com/emilkowalski/skills) | commit `2f93ed7588b98677c9c7906ff60f9691dc4dd50a` | MIT |
 | `clone-website` | [JCodesMore/ai-website-cloner-template](https://github.com/JCodesMore/ai-website-cloner-template) | tag `v0.6.2`, `14085f8ba2a15b5e7f509c78dfc4017dbbfced6d` | MIT |
 | `frontend-slides` | [zarazhangrui/frontend-slides](https://github.com/zarazhangrui/frontend-slides) | tag `v2.1.0`, `24e420e4acef9850505142c449415ac867e43633` | MIT |
 
