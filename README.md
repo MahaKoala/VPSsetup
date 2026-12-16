@@ -107,7 +107,7 @@ sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 VPS_SETUP_
   bash -c "curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh | bash"
 ```
 
-`VPS_SETUP_REF` selects the worker scripts the installer downloads. Keep it on the same tag. An explicit `VPS_SETUP_REF` overrides every copy saved in `/etc/vps/bootstrap.env` (older files have two assignments; bash uses the last). The saved file is rewritten only after every worker download succeeds, so a ref that 404s leaves the previous setting in place. To move an existing VPS onto a newer release:
+`VPS_SETUP_REF` selects the worker scripts the installer downloads. Keep it on the same tag. An explicit `VPS_SETUP_REF` overrides every copy saved in `/etc/vps/bootstrap.env` (older files have two assignments; bash uses the last). Workers are downloaded into a temporary directory and installed into `/usr/local/sbin` only after every file is non-empty and passes `bash -n`. The saved ref is rewritten only after that install, so a ref that 404s leaves both `/usr/local/sbin` and the previous setting in place. To move an existing VPS onto a newer release:
 
 ```bash
 TAG=v1.0.0
