@@ -30,9 +30,18 @@ umask 077
 # cannot leave a half-applied set of workers behind.
 WORKER_STAGE="$(mktemp -d)"
 template=""
+# A false [[ ]] && cmd returns 1. With set -e that status becomes the script's
+# exit code, so an existing install (empty template) would fail after success.
+# Capture the real status first and exit with it after cleanup.
 cleanup_init() {
-    rm -rf "$WORKER_STAGE"
-    [[ -n "$template" ]] && rm -f "$template"
+    local rc=$?
+    if [[ -n "$WORKER_STAGE" ]]; then
+        rm -rf "$WORKER_STAGE" || true
+    fi
+    if [[ -n "$template" ]]; then
+        rm -f "$template" || true
+    fi
+    exit "$rc"
 }
 trap cleanup_init EXIT
 

@@ -240,3 +240,64 @@ if find "$sbin" -mindepth 1 -maxdepth 1 -type f ! -name '*.sh' | grep -q .; then
     exit 1
 fi
 echo "PASS: workers install only after every staged file checks out"
+
+# An existing install leaves template empty. The EXIT trap must not turn that
+# false [[ -n $template ]] into the script's status, and a real failure must
+# keep its own code.
+cleanup_fn="$(awk '
+  /^cleanup_init\(\)/ {p=1}
+  p {print}
+  p && /^}$/ {exit}
+' "$ROOT/vps-init.sh")"
+[[ -n "$cleanup_fn" ]]
+if printf '%s\n' "$cleanup_fn" | grep -q '&& rm'; then
+    echo "FAIL: cleanup_init still uses a trailing &&" >&2
+    exit 1
+fi
+run_cleanup() {
+    local want="$1" stage tpl rc
+    stage="$(mktemp -d)"
+    tpl="$(mktemp)"
+    printf 'template\n' > "$tpl"
+    set +e
+    if [[ "$want" == "0" ]]; then
+        bash -c "set -Eeuo pipefail"$'\n'"$cleanup_fn"$'\n''
+            template=""
+            WORKER_STAGE="$1"
+            trap cleanup_init EXIT
+            true
+        ' _ "$stage"
+    else
+        bash -c "set -Eeuo pipefail"$'\n'"$cleanup_fn"$'\n''
+            template=""
+            WORKER_STAGE="$1"
+            trap cleanup_init EXIT
+            exit "$2"
+        ' _ "$stage" "$want"
+    fi
+    rc=$?
+    set -e
+    [[ "$rc" == "$want" ]]
+    [[ ! -e "$stage" ]]
+    # Empty template means the extra file is not the trap's template, so it stays.
+    [[ -f "$tpl" ]]
+    rm -f "$tpl"
+}
+run_cleanup 0
+run_cleanup 7
+# A real template file is removed, and the original status is still kept.
+stage="$(mktemp -d)"
+tpl="$(mktemp)"
+printf 'template\n' > "$tpl"
+set +e
+bash -c "set -Eeuo pipefail"$'\n'"$cleanup_fn"$'\n''
+    template="$2"
+    WORKER_STAGE="$1"
+    trap cleanup_init EXIT
+    exit 9
+' _ "$stage" "$tpl"
+rc=$?
+set -e
+[[ "$rc" == "9" ]]
+[[ ! -e "$stage" && ! -e "$tpl" ]]
+echo "PASS: empty-template cleanup exits 0 on success and keeps a failed status"

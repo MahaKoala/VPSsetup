@@ -171,7 +171,8 @@ chmod 600 "$AUTH_FILE"
 
 # ---------- tempfile with cleanup ----------
 TMP="$(mktemp)"
-trap 'rm -f "$TMP"' EXIT INT TERM
+trap 'rc=$?; rm -f "$TMP" || true; exit "$rc"' EXIT
+trap 'rm -f "$TMP" || true' INT TERM
 
 # ---------- fetch + append ----------
 fetch_and_add() {

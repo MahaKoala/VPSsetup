@@ -7,7 +7,7 @@ set -Eeuo pipefail
 VPS_SETUP_REF="${VPS_SETUP_REF:-main}"
 base="https://raw.githubusercontent.com/MahaKoala/VPSsetup/$VPS_SETUP_REF"
 tmp="$(mktemp)"
-trap 'rm -f "$tmp"' EXIT
+trap 'rc=$?; rm -f "$tmp" || true; exit "$rc"' EXIT
 curl -fLsS --retry 3 --max-time 120 "$base/vps-init.sh" -o "$tmp"
 bash -n "$tmp"
 bash "$tmp" "$@"

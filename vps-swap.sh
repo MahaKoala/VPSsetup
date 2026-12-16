@@ -55,10 +55,12 @@ fi
 echo "[swap] RAM=${ram_mb}MB; creating ${size_mb}MB at $SWAP_FILE"
 created=0
 cleanup_swap() {
+    local rc=$?
     if (( created )); then
         swapoff "$SWAP_FILE" >/dev/null 2>&1 || true
-        rm -f "$SWAP_FILE"
+        rm -f "$SWAP_FILE" || true
     fi
+    return "$rc"
 }
 trap cleanup_swap ERR
 fallocate -l "${size_mb}M" "$SWAP_FILE"
