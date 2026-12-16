@@ -1,10 +1,17 @@
 # Third-party skillpacks
 
-Both packs are off unless you turn them on in the installer menu, export the flag, or use a preset. `dev` enables Matt Pocock's skills. `full-ai` enables both. The snippet below applies once `v1.2.0` is released. That tag does not exist yet.
+Both packs are off unless you turn them on in the installer menu, export the flag, or use a preset. `dev` enables Matt Pocock's skills. `full-ai` enables both. `v1.2.0` is the current stable release.
 
 ```bash
-TAG="${TAG:-v1.2.0}"
-sudo env VPS_SETUP_REF="$TAG" VPS_MENU=1 bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/$TAG/vps-init.sh)"
+TAG=v1.2.0
+sudo env VPS_SETUP_REF="$TAG" VPS_MENU=1 bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/vpssetup/$TAG/vps-init.sh)"
+```
+
+Without the menu:
+
+```bash
+TAG=v1.2.0
+sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/vpssetup/$TAG/vps-init.sh)"
 ```
 
 ## Matt Pocock skills
