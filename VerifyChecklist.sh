@@ -472,7 +472,7 @@ if grep -q 'ICSDS_TOKEN=' /var/log/vps-bootstrap.log 2>/dev/null; then
     fail "ICSDS_TOKEN is present in the install log"
 fi
 
-if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" ]]; then
+if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agency-agents "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" wshobson "* ]]; then
     section "Third-party skillpacks"
     state_file="${VPS_SKILLPACK_STATE:-/var/lib/vps/skillpacks/installed.tsv}"
     if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" ]]; then
@@ -501,6 +501,36 @@ if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" ]]; th
             warn "ECC Claude hooks are enabled; they run commands automatically"
         else
             ok "ECC Claude hooks are off"
+        fi
+    fi
+    if [[ "${SKILLPACK_AGENCY:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agency-agents "* ]]; then
+        if [[ -f "$state_file" ]] && grep -q $'^agency-agents\t' "$state_file"; then
+            ok "agency-agents recorded at ${AGENCY_AGENTS_REF:-dca2ec4dfad654e7e0b355786aa79566ecdeb7d1}"
+        else
+            warn "agency-agents selected but not recorded in $state_file"
+        fi
+        if [[ "${AGENCY_AGENTS_REF:-dca2ec4dfad654e7e0b355786aa79566ecdeb7d1}" != "dca2ec4dfad654e7e0b355786aa79566ecdeb7d1" ]]; then
+            warn "AGENCY_AGENTS_REF is ${AGENCY_AGENTS_REF}, pin is dca2ec4dfad654e7e0b355786aa79566ecdeb7d1"
+        fi
+    fi
+    if [[ "${SKILLPACK_WSHOBSON:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" wshobson "* ]]; then
+        if [[ -f "$state_file" ]] && grep -q $'^wshobson\t' "$state_file"; then
+            ok "wshobson/agents recorded at ${WSHOBSON_AGENTS_REF:-ec7a90c03fcb6a453bf79e14de611b23d04c1c53} (${WSHOBSON_PLUGINS:-starter})"
+        else
+            warn "wshobson/agents selected but not recorded in $state_file"
+        fi
+        if [[ "${WSHOBSON_AGENTS_REF:-ec7a90c03fcb6a453bf79e14de611b23d04c1c53}" != "ec7a90c03fcb6a453bf79e14de611b23d04c1c53" ]]; then
+            warn "WSHOBSON_AGENTS_REF is ${WSHOBSON_AGENTS_REF}, pin is ec7a90c03fcb6a453bf79e14de611b23d04c1c53"
+        fi
+        if [[ "${WSHOBSON_PLUGINS:-starter}" == "all" ]]; then
+            warn "WSHOBSON_PLUGINS=all installs the full local catalog"
+        fi
+    fi
+    if [[ "${SKILLPACK_DESIGN:-0}" == "1" ]] || [[ "${VPS_DESIGN_SKILLS:-none}" != "none" && -n "${VPS_DESIGN_SKILLS:-}" ]]; then
+        if [[ -f "$state_file" ]] && grep -q $'^design-skills\t' "$state_file"; then
+            ok "design skills recorded (${VPS_DESIGN_SKILLS:-none})"
+        else
+            warn "design skills selected (${VPS_DESIGN_SKILLS:-none}) but not recorded in $state_file"
         fi
     fi
 fi

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install third-party skillpacks for the harnesses the operator selected.
-# mattpocock/skills (MIT) and affaan-m/ecc (MIT). Off unless the flag or a preset enables them.
+# mattpocock/skills (MIT), affaan-m/ecc (MIT), and msitarzewski/agency-agents (MIT).
+# Off unless the flag, INSTALL_SKILLPACKS, or a preset enables them.
 set -Eeuo pipefail
 
 [[ $EUID -eq 0 ]] || { echo "Must run as root" >&2; exit 1; }
@@ -8,7 +9,10 @@ set -Eeuo pipefail
 ENV_FILE="${ENV_FILE:-/etc/vps/bootstrap.env}"
 skill_flag_names=(
     SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC ECC_PROFILE
-    ECC_REF ECC_CLAUDE_HOOKS INSTALL_CLAUDE_CODE INSTALL_CODEX INSTALL_GEMINI_CLI
+    ECC_REF ECC_CLAUDE_HOOKS SKILLPACK_AGENCY AGENCY_AGENTS_REF
+    SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS
+    SKILLPACK_DESIGN VPS_DESIGN_SKILLS
+    INSTALL_CLAUDE_CODE INSTALL_CODEX INSTALL_GEMINI_CLI
     INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_VIBECODE_CRUSH INSTALL_TMUXAI
     TMUXAI_SKILLS_ENABLED
 )
@@ -40,10 +44,24 @@ else
     echo "ERROR: vps-thirdparty-skills.sh is not installed." >&2
     exit 1
 fi
+if [[ -f "$LIB_DIR/vps-design-skills.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$LIB_DIR/vps-design-skills.sh"
+elif [[ -f "$(dirname "$0")/../lib/vps-design-skills.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$(dirname "$0")/../lib/vps-design-skills.sh"
+fi
 
 : "${VPS_USER:=maha}"
 : "${SKILLPACK_MATTPOCOCK:=0}"
 : "${SKILLPACK_ECC:=0}"
+: "${SKILLPACK_AGENCY:=0}"
+: "${AGENCY_AGENTS_REF:=dca2ec4dfad654e7e0b355786aa79566ecdeb7d1}"
+: "${SKILLPACK_WSHOBSON:=0}"
+: "${WSHOBSON_AGENTS_REF:=ec7a90c03fcb6a453bf79e14de611b23d04c1c53}"
+: "${WSHOBSON_PLUGINS:=starter}"
+: "${SKILLPACK_DESIGN:=0}"
+: "${VPS_DESIGN_SKILLS:=none}"
 : "${MATTPOCOCK_SKILLS_REF:=v1.3.2}"
 : "${ECC_REF:=v2.2.3}"
 : "${ECC_PROFILE:=core}"
@@ -97,6 +115,100 @@ fetch_mattpocock() {
         -o "$dest/src.tar.gz" </dev/null
     tar -xzf "$dest/src.tar.gz" -C "$dest"
     find "$dest" -mindepth 1 -maxdepth 1 -type d -name 'skills-*' -print -quit
+}
+
+fetch_agency() {
+    if [[ -n "${AGENCY_AGENTS_SRC:-}" ]]; then
+        printf '%s\n' "$AGENCY_AGENTS_SRC"
+        return 0
+    fi
+    local dest archive top
+    dest="$(mktemp -d)"
+    _skill_tmps+=("$dest")
+    archive="$dest/src.tar.gz"
+    curl -fLsS "https://github.com/msitarzewski/agency-agents/archive/${AGENCY_AGENTS_REF}.tar.gz" \
+        -o "$archive" </dev/null || {
+        vps_skillpack_warn "agency-agents archive ${AGENCY_AGENTS_REF} could not be downloaded"
+        return 1
+    }
+    if ! declare -F vps_tar_is_safe >/dev/null 2>&1; then
+        if [[ -f "$LIB_DIR/vps-menu.sh" ]]; then
+            # shellcheck disable=SC1091
+            source "$LIB_DIR/vps-menu.sh"
+        elif [[ -f "$(dirname "$0")/../lib/vps-menu.sh" ]]; then
+            # shellcheck disable=SC1091
+            source "$(dirname "$0")/../lib/vps-menu.sh"
+        fi
+    fi
+    if declare -F vps_tar_is_safe >/dev/null 2>&1; then
+        vps_tar_is_safe "$archive" || {
+            vps_skillpack_warn "agency-agents archive failed the safety check"
+            return 1
+        }
+    fi
+    tar -xzf "$archive" -C "$dest"
+    top="$(find "$dest" -mindepth 1 -maxdepth 1 -type d -name 'agency-agents-*' -print -quit)"
+    if [[ -z "$top" || ! -d "$top/engineering" ]]; then
+        vps_skillpack_warn "agency-agents archive did not contain the agent tree"
+        return 1
+    fi
+    if [[ "$AGENCY_AGENTS_REF" == "$AGENCY_AGENTS_COMMIT" ]]; then
+        case "$(basename "$top")" in
+            "agency-agents-${AGENCY_AGENTS_COMMIT}") ;;
+            *)
+                vps_skillpack_warn "agency-agents archive was ${top}, expected commit ${AGENCY_AGENTS_COMMIT}"
+                return 1
+                ;;
+        esac
+    fi
+    printf '%s\n' "$top"
+}
+
+fetch_wshobson() {
+    if [[ -n "${WSHOBSON_AGENTS_SRC:-}" ]]; then
+        printf '%s\n' "$WSHOBSON_AGENTS_SRC"
+        return 0
+    fi
+    local dest archive top
+    dest="$(mktemp -d)"
+    _skill_tmps+=("$dest")
+    archive="$dest/src.tar.gz"
+    curl -fLsS "https://github.com/wshobson/agents/archive/${WSHOBSON_AGENTS_REF}.tar.gz" \
+        -o "$archive" </dev/null || {
+        vps_skillpack_warn "wshobson/agents archive ${WSHOBSON_AGENTS_REF} could not be downloaded"
+        return 1
+    }
+    if ! declare -F vps_tar_is_safe >/dev/null 2>&1; then
+        if [[ -f "$LIB_DIR/vps-menu.sh" ]]; then
+            # shellcheck disable=SC1091
+            source "$LIB_DIR/vps-menu.sh"
+        elif [[ -f "$(dirname "$0")/../lib/vps-menu.sh" ]]; then
+            # shellcheck disable=SC1091
+            source "$(dirname "$0")/../lib/vps-menu.sh"
+        fi
+    fi
+    if declare -F vps_tar_is_safe >/dev/null 2>&1; then
+        vps_tar_is_safe "$archive" || {
+            vps_skillpack_warn "wshobson/agents archive failed the safety check"
+            return 1
+        }
+    fi
+    tar -xzf "$archive" -C "$dest"
+    top="$(find "$dest" -mindepth 1 -maxdepth 1 -type d -name 'agents-*' -print -quit)"
+    if [[ -z "$top" || ! -d "$top/plugins" ]]; then
+        vps_skillpack_warn "wshobson/agents archive did not contain plugins/"
+        return 1
+    fi
+    if [[ "$WSHOBSON_AGENTS_REF" == "$WSHOBSON_AGENTS_COMMIT" ]]; then
+        case "$(basename "$top")" in
+            "agents-${WSHOBSON_AGENTS_COMMIT}") ;;
+            *)
+                vps_skillpack_warn "wshobson/agents archive was ${top}, expected commit ${WSHOBSON_AGENTS_COMMIT}"
+                return 1
+                ;;
+        esac
+    fi
+    printf '%s\n' "$top"
 }
 
 install_ecc_unmapped() {
@@ -246,6 +358,30 @@ if [[ "${SKILLPACK_ECC}" == "1" ]]; then
     fi
 fi
 
+if vps_agency_enabled; then
+    echo "=== msitarzewski/agency-agents ${AGENCY_AGENTS_REF} (MIT) ==="
+    if src="$(fetch_agency)"; then
+        # scripts/install.sh is interactive and writes project files plus
+        # tools this installer does not ship. Conversion stays in the
+        # archive; copies run as the admin user with cwd set to their home.
+        vps_install_agency_tree "$src" "$home" "$AGENCY_AGENTS_REF" || true
+    fi
+fi
+
+if vps_wshobson_enabled; then
+    echo "=== wshobson/agents ${WSHOBSON_AGENTS_REF} plugins ${WSHOBSON_PLUGINS} (MIT) ==="
+    if src="$(fetch_wshobson)"; then
+        # make install-* needs uv and writes harness config through upstream
+        # adapters. Hooks and MCP manifests are not copied.
+        vps_install_wshobson_tree "$src" "$home" "$WSHOBSON_AGENTS_REF" || true
+    fi
+fi
+
+if declare -F vps_design_enabled >/dev/null 2>&1 && vps_design_enabled; then
+    echo "=== design skills (${VPS_DESIGN_SKILLS:-none}) ==="
+    vps_install_design_skills "$home" || true
+fi
+
 install_vendored_skillpacks() {
     local share pack skill dir
     local -a dirs=()
@@ -267,6 +403,8 @@ install_vendored_skillpacks() {
         vps_prepare_user_dir "$dir"
     done
     for pack in ${INSTALL_SKILLPACKS:-}; do
+        # agency-agents is fetched from GitHub, not the vendored share.
+        [[ "$pack" == "agency-agents" || "$pack" == "wshobson" || "$pack" == "design-skills" ]] && continue
         [[ -d "$share/$pack" ]] || {
             echo "WARN: skillpack $pack is not in $share" >&2
             continue

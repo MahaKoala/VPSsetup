@@ -1,0 +1,296 @@
+#!/usr/bin/env bash
+# Optional design-skill pack. Each row in skillpacks/design-skills.tsv is one
+# skill. The installer downloads that repo's GitHub archive and copies only
+# the named skill directory. It does not run upstream install scripts.
+# Sourced by vps-skillpacks.sh and by tests.
+
+VPS_DESIGN_SKILLS="${VPS_DESIGN_SKILLS:-none}"
+
+if ! declare -F vps_agency_warn >/dev/null 2>&1; then
+    vps_agency_warn() { echo "WARN: $*" >&2; }
+fi
+
+vps_design_catalog_file() {
+    if [[ -n "${VPS_DESIGN_CATALOG:-}" && -f "${VPS_DESIGN_CATALOG}" ]]; then
+        printf '%s\n' "$VPS_DESIGN_CATALOG"
+        return 0
+    fi
+    if [[ -f /usr/local/share/vpssetup/skillpacks/design-skills.tsv ]]; then
+        printf '%s\n' /usr/local/share/vpssetup/skillpacks/design-skills.tsv
+        return 0
+    fi
+    local here
+    here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+    printf '%s\n' "$here/skillpacks/design-skills.tsv"
+}
+
+# id, repo, ref, commit, license, skill_path, title
+vps_design_catalog() {
+    local file
+    file="$(vps_design_catalog_file)"
+    [[ -f "$file" ]] || return 0
+    awk -F '\t' 'NF && $1 !~ /^#/ {print}' "$file"
+}
+
+vps_design_enabled() {
+    [[ "${SKILLPACK_DESIGN:-0}" == "1" ]] && return 0
+    case " ${INSTALL_SKILLPACKS:-} " in
+        *" design-skills "*) return 0 ;;
+    esac
+    [[ -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ]]
+}
+
+vps_design_wanted() {
+    local choice="${VPS_DESIGN_SKILLS:-none}" id
+    [[ "$choice" == "none" || -z "$choice" ]] && return 0
+    if [[ "$choice" == "all" ]]; then
+        vps_design_catalog | awk -F '\t' '{print $1}'
+        return 0
+    fi
+    choice="${choice//,/ }"
+    for id in $choice; do
+        printf '%s\n' "$id"
+    done
+}
+
+# A file that fetches a remote shell, or a bulky non-markdown blob, stays out.
+vps_design_file_ok() {
+    local file="$1" base size
+    base="$(basename "$file")"
+    [[ "$file" == *"/node_modules/"* || "$file" == *"/vendor/"* || "$file" == *"/.git/"* ]] && return 1
+    case "$base" in
+        *.exe|*.dll|*.so|*.dylib|*.bin|*.wasm) return 1 ;;
+    esac
+    size="$(stat -c '%s' "$file" 2>/dev/null || echo 0)"
+    if (( size > 2000000 )) && [[ "$base" != *.md ]]; then
+        return 1
+    fi
+    case "$base" in
+        *.sh|*.bash|*.py|*.js|*.mjs|*.cjs)
+            if grep -qE 'curl[^|]*\|[[:space:]]*(ba)?sh|wget[^|]*\|[[:space:]]*(ba)?sh' "$file"; then
+                return 1
+            fi
+            ;;
+    esac
+    return 0
+}
+
+vps_design_archive_url() {
+    local repo="$1" ref="$2"
+    case "$ref" in
+        v*|skill-v*)
+            printf 'https://github.com/%s/archive/refs/tags/%s.tar.gz\n' "$repo" "$ref"
+            ;;
+        *)
+            printf 'https://github.com/%s/archive/%s.tar.gz\n' "$repo" "$ref"
+            ;;
+    esac
+}
+
+# Print the extracted skill directory, or nothing on failure.
+vps_design_fetch_skill() {
+    local id="$1" repo="$2" ref="$3" commit="$4" relpath="$5"
+    local dest archive top found
+    if [[ -n "${DESIGN_SKILLS_SRC:-}" && -d "${DESIGN_SKILLS_SRC}/${id}" ]]; then
+        printf '%s\n' "${DESIGN_SKILLS_SRC}/${id}"
+        return 0
+    fi
+    dest="$(mktemp -d)"
+    if [[ -n "${_skill_tmps+x}" ]]; then
+        _skill_tmps+=("$dest")
+    fi
+    archive="$dest/src.tar.gz"
+    curl -fLsS "$(vps_design_archive_url "$repo" "$ref")" -o "$archive" </dev/null || {
+        vps_agency_warn "design skill ${id} archive ${ref} could not be downloaded"
+        return 1
+    }
+    if declare -F vps_tar_is_safe >/dev/null 2>&1; then
+        vps_tar_is_safe "$archive" || {
+            vps_agency_warn "design skill ${id} archive failed the safety check"
+            return 1
+        }
+    fi
+    # The directory member brings its children. A second glob makes GNU tar
+    # exit 1 even after those children are written.
+    if ! tar --wildcards -xzf "$archive" -C "$dest" "*/${relpath}"; then
+        vps_agency_warn "design skill ${id} archive did not contain ${relpath}"
+        return 1
+    fi
+    found="$(find "$dest" -type d -path "*/${relpath}" -print -quit)"
+    if [[ -z "$found" || ! -f "$found/SKILL.md" ]]; then
+        vps_agency_warn "design skill ${id} has no SKILL.md at ${relpath}"
+        return 1
+    fi
+    top="$(find "$dest" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+    case "$(basename "$top")" in
+        *"$(basename "$repo")"*|*"${commit}"*|*"${ref#v}"*) ;;
+        *)
+            vps_agency_warn "design skill ${id} archive root was $(basename "$top")"
+            ;;
+    esac
+    printf '%s\n' "$found"
+}
+
+vps_design_stage() {
+    local src="$1" dest="$2" rel file
+    mkdir -p "$dest"
+    while IFS= read -r -d '' file; do
+        if ! vps_design_file_ok "$file"; then
+            echo "NOTE: skipping design skill file $file" >&2
+            continue
+        fi
+        rel="${file#"$src"/}"
+        mkdir -p "$dest/$(dirname "$rel")"
+        cp "$file" "$dest/$rel"
+    done < <(find "$src" -type f -print0)
+    [[ -f "$dest/SKILL.md" ]]
+}
+
+vps_install_design_skills() {
+    local home="$1" row id repo ref commit license relpath title src staged
+    local name dest mode sha marker recorded current manifest copy_sh copy_log
+    local fails=0 i dir
+    local -a pending_dest=() pending_name=() pending_sha=() pending_ref=()
+    local -a wanted=()
+    if ! vps_design_enabled; then
+        return 0
+    fi
+    if [[ "${VPS_DESIGN_SKILLS:-none}" == "none" || -z "${VPS_DESIGN_SKILLS:-}" ]]; then
+        vps_agency_warn "design skills selected but VPS_DESIGN_SKILLS is none"
+        return 1
+    fi
+    mapfile -t wanted < <(vps_design_wanted)
+    if [[ ${#wanted[@]} -eq 0 ]]; then
+        vps_agency_warn "design skills selection matched nothing"
+        return 1
+    fi
+    manifest="$(mktemp)"
+    while IFS=$'\t' read -r id repo ref commit license relpath title; do
+        [[ -n "$id" ]] || continue
+        local take=0 want
+        for want in "${wanted[@]}"; do
+            [[ "$want" == "$id" ]] && take=1
+        done
+        [[ "$take" == 1 ]] || continue
+        vps_skill_name_ok "design-${id}" || {
+            vps_agency_warn "design skill id ${id} is not a safe name"
+            fails=1
+            continue
+        }
+        src="$(vps_design_fetch_skill "$id" "$repo" "$ref" "$commit" "$relpath")" || {
+            fails=1
+            continue
+        }
+        staged="$(mktemp -d)"
+        if ! vps_design_stage "$src" "$staged"; then
+            vps_agency_warn "design skill ${id} could not be staged"
+            rm -rf "$staged"
+            fails=1
+            continue
+        fi
+        chmod -R a+rX "$staged" 2>/dev/null || true
+        name="design-${id}"
+        sha="$(vps_sha256_file "$staged/SKILL.md")"
+        while IFS= read -r dir; do
+            [[ -n "$dir" ]] || continue
+            dest="$dir/${name}"
+            marker="$dest/SKILL.md"
+            if [[ -e "$marker" ]]; then
+                if ! vps_state_has design-skills "$dest"; then
+                    echo "NOTE: leaving existing $dest" >&2
+                    continue
+                fi
+                recorded="$(vps_state_sha design-skills "$dest")"
+                current="$(vps_sha256_file "$marker")"
+                if [[ "$current" != "$recorded" || "$current" == "$sha" ]]; then
+                    [[ "$current" != "$recorded" ]] && echo "NOTE: leaving edited $dest" >&2
+                    continue
+                fi
+            fi
+            printf '%s\t%s\td\n' "$dest" "$staged" >> "$manifest"
+            pending_dest+=("$dest")
+            pending_name+=("$name")
+            pending_sha+=("$sha")
+            pending_ref+=("$ref")
+        done < <(vps_harness_skill_dirs "$home")
+        if [[ "${INSTALL_TMUXAI:-0}" == "1" ]] && ! vps_tmuxai_skills_enabled "$home"; then
+            dest="$home/.config/tmuxai/kb/design-skills/${id}.md"
+            if [[ ! -e "$dest" ]] || vps_state_has design-skills "$dest"; then
+                recorded="$(vps_state_sha design-skills "$dest" 2>/dev/null || true)"
+                if [[ -e "$dest" && "$recorded" != "$sha" && -n "$recorded" ]]; then
+                    current="$(vps_sha256_file "$dest")"
+                    if [[ "$current" != "$recorded" ]]; then
+                        echo "NOTE: leaving edited $dest" >&2
+                    fi
+                elif [[ ! -e "$dest" || "$recorded" != "$sha" ]]; then
+                    printf '%s\t%s\tf\n' "$dest" "$staged/SKILL.md" >> "$manifest"
+                    pending_dest+=("$dest")
+                    pending_name+=("$name")
+                    pending_sha+=("$sha")
+                    pending_ref+=("$ref")
+                fi
+            else
+                echo "NOTE: leaving existing $dest" >&2
+            fi
+        fi
+    done < <(vps_design_catalog)
+    if [[ ${#pending_dest[@]} -eq 0 ]]; then
+        if [[ "${INSTALL_CLAUDE_CODE:-0}" != "1" && "${INSTALL_CODEX:-0}" != "1" \
+            && "${INSTALL_GEMINI_CLI:-0}" != "1" && "${INSTALL_OPENCODE:-0}" != "1" \
+            && "${INSTALL_CRUSH_CLI:-0}" != "1" && "${INSTALL_VIBECODE_CRUSH:-0}" != "1" \
+            && "${INSTALL_TMUXAI:-0}" != "1" ]]; then
+            vps_agency_warn "design skills selected but no harness is installed"
+            fails=1
+        fi
+        rm -f "$manifest"
+        [[ "$fails" == "0" ]]
+        return
+    fi
+    copy_log="$(mktemp)"
+    copy_sh="$(mktemp)"
+    cat > "$copy_sh" <<'EOF'
+cd "${HOME:?}" || exit 1
+while IFS=$'\t' read -r dest src mode; do
+    [[ -n "$dest" && -n "$src" ]] || continue
+    if [[ "$mode" == "d" ]]; then
+        if mkdir -p "$dest" && cp -a "$src"/. "$dest"/ \
+            && find "$dest" -type d -exec chmod 755 {} + \
+            && find "$dest" -type f -exec chmod 644 {} +; then
+            printf 'OK\t%s\n' "$dest"
+        else
+            printf 'FAIL\t%s\n' "$dest"
+        fi
+    elif mkdir -p "$(dirname "$dest")" && cp "$src" "$dest" && chmod 644 "$dest"; then
+        printf 'OK\t%s\n' "$dest"
+    else
+        printf 'FAIL\t%s\n' "$dest"
+    fi
+done < "$1"
+EOF
+    chmod a+r "$manifest" "$copy_sh"
+    if [[ $EUID -eq 0 && -n "${VPS_USER:-}" ]] && id "$VPS_USER" >/dev/null 2>&1; then
+        if ! sudo -Hu "$VPS_USER" env HOME="$home" bash "$copy_sh" "$manifest" > "$copy_log"; then
+            vps_agency_warn "design skills could not copy files as $VPS_USER"
+            fails=1
+        fi
+    else
+        if ! env HOME="$home" bash "$copy_sh" "$manifest" > "$copy_log"; then
+            vps_agency_warn "design skills could not copy files into $home"
+            fails=1
+        fi
+    fi
+    for i in "${!pending_dest[@]}"; do
+        dest="${pending_dest[$i]}"
+        if awk -F '\t' -v dest="$dest" '$1=="OK" && $2==dest {found=1} END {exit !found}' "$copy_log"; then
+            vps_state_upsert design-skills "${pending_name[$i]}" "$dest" "${pending_sha[$i]}" "${pending_ref[$i]}"
+            if [[ $EUID -eq 0 && -n "${VPS_USER:-}" ]] && id "$VPS_USER" >/dev/null 2>&1; then
+                chown -R "$VPS_USER:$(id -gn "$VPS_USER")" "$dest" 2>/dev/null || true
+            fi
+        else
+            vps_agency_warn "design skills did not install $dest"
+            fails=1
+        fi
+    done
+    rm -f "$manifest" "$copy_log" "$copy_sh"
+    [[ "$fails" == "0" ]]
+}

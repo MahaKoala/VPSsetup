@@ -92,7 +92,7 @@ You will want these in hand:
 
 The one-line installer downloads the **shared** worker scripts, then runs swap, bootstrap, hardening, and optional tools. Unlike the old design, `vps-init.sh` does **not** embed separate worker copies.
 
-Releases are semver tags. Pin installs to a tag instead of `main`. `v1.2.0` is the current stable release. It includes the installer menu, ICSDS agent context, and the Matt Pocock and ECC skillpacks. See [skillpacks](README_Skillpacks.md).
+Releases are semver tags. Pin installs to a tag instead of `main`. `v1.2.0` is the current stable release. It includes the installer menu, ICSDS agent context, and the Matt Pocock and ECC skillpacks. Later commits add optional skillpacks that stay off until you select them: The Agency (`msitarzewski/agency-agents`, MIT), the wshobson/agents plugin marketplace (MIT, starter plugins by default), and a design-skills pack whose individual skills start unchecked. See [skillpacks](README_Skillpacks.md).
 
 ```bash
 TAG=v1.2.0
