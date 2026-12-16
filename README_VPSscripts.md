@@ -1,6 +1,6 @@
 # VPSsetup scripts and architecture
 
-**One pipeline, three entry points** for Ubuntu 24.04 and compatible Debian-family VPS hosts.
+**One pipeline, three entry points** for Ubuntu and Debian only. Tested: Ubuntu 20.04, 22.04, and 24.04; Debian 12 and 13. Debian 11 is end of life (its package repositories return 404) and is not supported. Other distributions are refused.
 
 | Entry point | Purpose |
 |---|---|
@@ -16,6 +16,7 @@ Both cloud-init and one-line installation download the **same standalone worker 
 sudo /usr/local/sbin/vps-swap.sh
 sudo /usr/local/sbin/vps-bootstrap.sh
 sudo /usr/local/sbin/vps-harden.sh
+sudo /usr/local/sbin/vps-finalize-lockdown.sh   # after the new user's first publickey login
 sudo /usr/local/sbin/vps-tools.sh             # full legacy AI suite; optional
 sudo /usr/local/sbin/vps-vibecode-crush.sh   # standalone Crush setup; optional
 sudo /usr/local/sbin/VerifyChecklist.sh
@@ -25,7 +26,8 @@ sudo /usr/local/sbin/VerifyChecklist.sh
 |---|---|
 | `vps-swap.sh` | 50% of detected RAM by default; bounded, disk-space-aware, preserves existing swap |
 | `vps-bootstrap.sh` | Installs base packages, creates configurable user, fetches and validates keys, optional Homebrew |
-| `vps-harden.sh` | Enforces effective OpenSSH configuration, manages project UFW rules without resetting unrelated ones, Fail2Ban, updates, sysctl, Tailscale |
+| `vps-harden.sh` | Enforces effective OpenSSH configuration, keeps root key-login until the new user has logged in, manages project UFW rules without resetting unrelated ones, Fail2Ban, updates, sysctl, Tailscale |
+| `vps-finalize-lockdown.sh` | After sshd records a key login for the new user, sets `PermitRootLogin no`, drops root from `AllowUsers`, checks `sshd -t`, reloads ssh, and disables its timer |
 | `vps-tools.sh` | Optional complete AI/dev suite; use `INSTALL_TOOLS=1` |
 | `vps-vibecode-crush.sh` | Optional Crush provider profiles, MCP/LSP setup, and slash commands; `INSTALL_VIBECODE_CRUSH=1` |
 | `vps-deepseek-superagent.sh` | Optional research source staging only; `STAGE_DEEPSEEK_SUPERAGENT=1`, never runs it |
@@ -38,7 +40,8 @@ Each worker reads the saved `/etc/vps/bootstrap.env`, and **none requires cloud-
 All defaults are defined in [`bootstrap.env`](bootstrap.env). Particularly important:
 
 - `VPS_USER` and `VPS_HOSTNAME` set user and optional explicit FQDN.
-- `SSH_ID` + `SSH_ID_TYPED_KEYS="RSA ECDSA-SK"` select validated public-key sources; `SSH_GH_USER` and `SSH_AUTHORIZED_KEYS` are alternatives.
+- `SSH_ID` defaults to `mahakoala`. `SSH_ID_TYPED_KEYS` defaults to `ED25519 ECDSA RSA` (typed fetches warn on 404). `SSH_GH_USER` is optional. `SSH_AUTHORIZED_KEYS` adds extra keys; bootstrap always also installs the built-in `mahakoala-vps-access` key and validates every line with `ssh-keygen -lf`.
+- `FAIL2BAN_IGNOREIP` defaults to `108.227.210.79` (this repository is public, so that address is visible on purpose). `FAIL2BAN_IGNOREIP_UNTIL` defaults to `2027-03-15`. Before that date, harden writes a fail2ban `ignoreip` jail that also keeps localhost. On that date a daily timer or cron job deletes that jail, reloads fail2ban, and removes itself. `FAIL2BAN_IGNORE_TAILNET` defaults to `1` and, while `INSTALL_TAILSCALE` is on, writes a separate non-expiring jail for `100.64.0.0/10` and `fd7a:115c:a1e0::/48`. Later `jail.d` files replace `ignoreip`, so each file carries the full union. After the owner date, the Tailscale ranges stay. `FAIL2BAN_IGNORE_TAILNET=0` or `INSTALL_TAILSCALE=0` removes the Tailscale file.
 - `FIRST_LOGIN_PASSWORD_PROMPT=0` means a **new** admin has no preset password and no first-login prompt. Password auth over SSH is disabled separately.
 - `SWAP_MODE=auto`, `SWAP_PERCENT=50`, `SWAP_MIN_MB=512`, `SWAP_MAX_MB=4096` and disk reserve control swap on any RAM size.
 - `INSTALL_BREW=0`, `INSTALL_TOOLS=0`, `INSTALL_VIBECODE_CRUSH=0`: optional AI tool installations are opt-in.

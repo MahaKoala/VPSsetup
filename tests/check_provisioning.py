@@ -28,6 +28,7 @@ for setting in (
 
 worker_names = (
     "vps-swap.sh", "vps-bootstrap.sh", "vps-harden.sh",
+    "vps-finalize-lockdown.sh", "vps-fail2ban-allowlist-expire.sh",
     "vps-tools.sh", "VerifyChecklist.sh",
 )
 installer = (ROOT / "vps-init.sh").read_text()
@@ -64,8 +65,23 @@ for original, expected in (
     )
     assert output == expected, f"{original}: expected {expected}, got {output}"
 assert harden_text.index('systemctl mask ssh.socket') > harden_text.index('EFFECTIVE="$(sshd -T)"'), "Do not mask socket before validating SSH policy"
+assert "disable --now ssh.socket" not in harden_text, "disable --now ssh.socket orphans the listener"
+assert "systemctl disable ssh.socket" in harden_text
+assert "systemctl restart ssh.service" not in harden_text, "restarting ssh.service while the socket holds port 22 drops SSH"
+assert "reload-or-restart" not in harden_text, "reload-or-restart starts ssh when the unit looks inactive and kills the live listener"
+assert "systemctl reload ssh.service" in harden_text
+assert 'sport = :' in harden_text
+assert "kill -HUP" in harden_text
+finalize_text = (ROOT / "vps-finalize-lockdown.sh").read_text()
+assert "systemctl restart" not in finalize_text
+assert "reload-or-restart" not in finalize_text
+assert "systemctl reload" in finalize_text
+assert 'sport = :' in finalize_text
+assert "kill -HUP" in finalize_text
 assert "FIRST_LOGIN_PASSWORD_PROMPT" in (ROOT / "vps-bootstrap.sh").read_text()
 assert "ECDSA-SK" in (ROOT / "vps-bootstrap.sh").read_text()
+subprocess.run(["bash", str(ROOT / "tests" / "check_finalize_no_login.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_fail2ban_allowlist.sh")], check=True)
 
 script = ROOT / "tests" / "_firstboot_extracted.sh"
 try:

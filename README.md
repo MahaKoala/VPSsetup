@@ -4,7 +4,7 @@
 
 # 🛡️ VPSSETUP
 
-**Idempotent, opinionated, lockout-safe provisioning for Ubuntu 24.04 VPSs.**
+**Idempotent, opinionated, lockout-safe provisioning for Ubuntu and Debian VPSs.**
 
 *From bare root SSH to fully hardened, Tailscale-meshed, AI-tooled — in one command.*
 
@@ -68,6 +68,8 @@ The three worker scripts run sequentially and idempotently. Each step is indepen
 
 Operator guide for a brand-new Ubuntu 24.04 VPS where you can SSH in as `root` (the default state on Hetzner, DigitalOcean, Vultr, Linode, Contabo, OVH, RackNerd, Scaleway, etc.).
 
+Supported operating systems: **Ubuntu and Debian only.** A host is accepted when `ID` or `ID_LIKE` in `/etc/os-release` contains `ubuntu` or `debian`. Tested versions: Ubuntu 20.04, 22.04, and 24.04; Debian 12 and 13. Debian 11 is end of life (its package repositories return 404) and is not supported. Every other distribution is refused by the bootstrap OS check.
+
 > 💡 **First-time installer?** Read [README_SampleExperience.md](README_SampleExperience.md) alongside this — it walks through every wizard prompt with the actual output you should see, so you know what's normal vs. what indicates a problem. Failure paths are catalogued in [README_Troubleshooting.md](README_Troubleshooting.md).
 
 ### Before you begin
@@ -82,7 +84,11 @@ You will want these in hand:
   - Raw `authorized_keys` content
 - A Tailscale auth key *(strongly recommended)* — generate at [login.tailscale.com/admin/settings/keys](https://login.tailscale.com/admin/settings/keys). Make it **ephemeral**, **tagged** (e.g. `tag:vps`), and short-lived (1 hour is plenty). The tag(s) you choose at key generation **must already exist** in `tagOwners` in your `tailscale.json` ACL — the script defaults to using those tags as-is and *not* overriding them with `--advertise-tags`, which is the safe path.
 
-### Path A — one-line installer (any Linux VPS, cloud-init not required)
+`SSH_ID` defaults to `mahakoala` and `SSH_ID_TYPED_KEYS` defaults to `ED25519 ECDSA RSA` (a typed URL that 404s is only a warning). Bootstrap always installs the built-in `mahakoala-vps-access` public key and **adds** any `SSH_AUTHORIZED_KEYS` you set. Every line is checked with `ssh-keygen -lf`.
+
+`FAIL2BAN_IGNOREIP` defaults to `108.227.210.79` and `FAIL2BAN_IGNOREIP_UNTIL` defaults to `2027-03-15`. This repository is public, so that address is visible on purpose. Before the until date, fail2ban ignores it (plus localhost). On that date a daily job deletes that allow-list, reloads fail2ban, and removes itself. `FAIL2BAN_IGNORE_TAILNET` defaults to `1`: while Tailscale is enabled (`INSTALL_TAILSCALE`), fail2ban also permanently ignores the Tailscale ranges `100.64.0.0/10` and `fd7a:115c:a1e0::/48`. That file does not expire. Because a later `jail.d` file replaces `ignoreip` instead of appending, each file that sets it carries the full union, so the owner address is not dropped while both files exist, and the Tailscale ranges remain after the owner list expires. Set `FAIL2BAN_IGNORE_TAILNET=0` or `INSTALL_TAILSCALE=0` to remove the Tailscale file. `VerifyChecklist.sh` prints the effective list from `fail2ban-client get sshd ignoreip`.
+
+### Path A — one-line installer (Ubuntu or Debian, cloud-init not required)
 
 The one-line installer downloads the **shared** worker scripts, then runs swap, bootstrap, hardening, and optional tools. Unlike the old design, `vps-init.sh` does **not** embed separate worker copies.
 
@@ -190,8 +196,8 @@ You should see, among other things:
 - `Status: active` from UFW
 - A `tailscale0 ALLOW` rule in `ufw status`
 - `tailscale status` showing your tailnet peers and a `tailscale0` IP on the interface
-- `PermitRootLogin prohibit-password` (root SSH allowed by key only — recovery hatch)
-- `AllowUsers <your-user> root` in `sshd -T`
+- `PermitRootLogin prohibit-password` and `AllowUsers <your-user> root` until you have logged in once as `<your-user>` with a public key
+- After that login, `vps-finalize-lockdown.sh` sets `PermitRootLogin no` and removes `root` from `AllowUsers`
 - `Result: PASS` (or `PASS with warnings`)
 
 ---
@@ -387,14 +393,15 @@ These are points worth being explicit about — non-obvious choices and *why*.
 
 ### SSH lockout safety
 
-- **`sshd reload`, not `restart`.** SIGHUP makes sshd re-read config in place; existing sessions survive, only new connections see the new config. But reload requires the service to already be active — on the first transition from socket-activated to service-mode SSH, `start` is the only valid action. The script picks based on `systemctl is-active`. On failure either way, prints `systemctl status` + last 25 journal lines + port listeners + three concrete remediation commands, so the operator never sees a bare exit code.
-- **Orphan-listener cleanup before `start`.** Ubuntu's `ssh.service` has `KillMode=process`; a previous failed start can leave the original `sshd` listener alive and unparented in the unit's cgroup. Before starting, the script scans for processes bound to `SSH_PORT` whose cmdline contains `[listener]` (the master sshd marker — per-connection sshds carrying live SSH sessions never have it) and kills them; `systemctl reset-failed ssh.service` clears systemd's memory of the prior failure.
+- **`sshd reload`, not `restart`.** The decision is whether the SSH port is already open, not whether `ssh.service` looks active. A masked `ssh.socket` often leaves sshd listening while the unit reports inactive. If the port is open, the script disables and masks the socket without stopping it, then reloads `ssh.service` when that unit is active, or sends SIGHUP to the sshd pid from `ss -Htlnp sport = :PORT`. It never starts or restarts ssh in that case. `ssh.service` is enabled so the next boot starts sshd with the socket masked. The service is started only when nothing is listening.
+- **Do not start ssh over a live port.** `reload-or-restart` is a start when `ssh.service` is inactive. On Ubuntu 24.04 that start fails with `Address already in use` and systemd SIGKILLs the sshd that already holds the port. The script does not do that. If the port is open it only reloads or sends SIGHUP. `restore_ssh_listener` remains a last resort and logs loudly if it runs.
 - **sshd drop-in rollback.** Snapshot `99-vps-hardening.conf` to `*.bak` before writing the new one; `sshd -t` validates; on failure restore the backup (or remove ours if there was no prior). A broken drop-in is never left in place.
 - **Pre-flight key check before tightening sshd.** Verify *at least one* of `<user>`'s or `root`'s `authorized_keys` is non-empty before disabling password auth. Warn (don't abort) on empty root keys when `PermitRootLogin` is permissive.
 - **Privilege-separation runtime dir.** `mkdir -p /run/sshd && chmod 0755 /run/sshd` before `sshd -t`. `/run` is a tmpfs; the directory is normally materialised by `ssh.service`'s `RuntimeDirectory=sshd` at start time, but `sshd -t` runs *before* that, so the script has to create it itself.
 - **Defaults block for partial env files.** Every optional `bootstrap.env` var (≈25 of them) gets a `: "${VAR:=default}"` line at the top of `vps-harden.sh`. So `set -u` doesn't trip when an older or hand-edited env file is missing newer vars. Required vars (`VPS_USER`) use `:?` instead — clean error if absent.
-- **Ubuntu 24.04 `ssh.socket`:** disable AND mask it. `disable --now` only removes symlinks (apt operations / package hooks can re-create them); `mask` makes the unit a `/dev/null` symlink that survives package operations.
-- **Mirror keys to root:** yes, during bootstrap, as a transitional safety net. Append+dedupe (not overwrite) so re-runs preserve any keys the cloud provider seeded or that you added by hand. The hardening script then enforces `PermitRootLogin prohibit-password` (no passwords, key-only) so root SSH remains a recovery hatch rather than a routine login path.
+- **Ubuntu 24.04 `ssh.socket`:** if something is listening on the SSH port, `systemctl disable ssh.socket` and `systemctl mask ssh.socket` without stopping it, then `systemctl reload ssh.service` when that unit is active, otherwise SIGHUP the sshd pid from `ss -Htlnp 'sport = :PORT'`. Never start or restart ssh while the port is open. `ssh.service` is enabled so the next boot starts sshd normally with the socket masked. Only when nothing is listening does the script start `ssh.service`. If the port is closed afterwards, `restore_ssh_listener` logs an error and tries to bring `ssh.socket` and `ssh.service` back before the script exits.
+- **Mirror keys to root:** yes, during bootstrap, as a transitional safety net. Append+dedupe (not overwrite) so re-runs preserve any keys the cloud provider seeded or that you added by hand. The first hardening pass keeps `PermitRootLogin prohibit-password` (no passwords, key-only) and leaves `root` in `AllowUsers`.
+- **Root SSH stays until the new user has logged in with a key.** Hardening does not set `PermitRootLogin no` or drop `root` from `AllowUsers` on the first pass, even if `PERMIT_ROOT_LOGIN=no`. `/usr/local/sbin/vps-finalize-lockdown.sh` and `vps-finalize-lockdown.timer` (about once a minute, on containers, pods, and VMs) wait for an sshd-tagged record of that user's key login (`journalctl -t sshd` or `-t sshd-session`, and the same `sshd[pid]:` line in `auth.log`, including ` from `). The script's own status text is not a match. Only then does it set `PermitRootLogin no`, remove `root` from `AllowUsers`, require `sshd -t` to pass, reload ssh, and disable the timer. A failed `sshd -t` restores the previous drop-in and does not reload. Run the same step by hand: `sudo /usr/local/sbin/vps-finalize-lockdown.sh`. Log in once as the new user with your key before closing the root session.
 
 ### Tailscale
 

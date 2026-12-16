@@ -183,7 +183,7 @@ else
         [[ "$eff_x11" == "no" ]]              && ok "X11Forwarding = no"          || warn "X11Forwarding = $eff_x11"
         case "$eff_root" in
             no)                  ok "PermitRootLogin = no" ;;
-            prohibit-password|forced-commands-only) ok "PermitRootLogin = $eff_root (key-only)" ;;
+            prohibit-password|without-password|forced-commands-only) ok "PermitRootLogin = $eff_root (key-only)" ;;
             *)                   warn "PermitRootLogin = $eff_root (consider 'prohibit-password' or 'no')" ;;
         esac
         note "ClientAliveInterval = ${eff_alive:-unset}"
@@ -269,6 +269,12 @@ else
             ok "sshd jail: currently_banned=$curr total_banned=$tot"
         else
             warn "sshd jail not configured in fail2ban"
+        fi
+        ignoreip="$(fail2ban-client get sshd ignoreip 2>/dev/null || true)"
+        if [[ -n "$ignoreip" ]]; then
+            ok "sshd ignoreip: ${ignoreip}"
+        else
+            warn "could not read sshd ignoreip (fail2ban-client get sshd ignoreip)"
         fi
     else
         warn "skipping fail2ban-client status (need root)"

@@ -53,7 +53,7 @@ All workers read `/etc/vps/bootstrap.env` when present; they do not depend on an
 | Setting | Default | Meaning |
 |---|---|---|
 | `FIRST_LOGIN_PASSWORD_PROMPT` | `0` | SSH-key-only initial user; never invents a password |
-| `SSH_ID_TYPED_KEYS` | `RSA ECDSA-SK` | Additional typed SSHID fetches; failure does not remove valid base keys |
+| `SSH_ID_TYPED_KEYS` | `ED25519 ECDSA RSA` | Additional typed SSHID fetches; a 404 does not remove valid base keys |
 | `SWAP_MODE` | `auto` | Independent RAM-aware swap worker; `off` skips |
 | `SWAP_PERCENT` | `50` | 50% of detected RAM, bounded by configured minimum/maximum |
 | `INSTALL_BREW` | `0` | Optional Homebrew |

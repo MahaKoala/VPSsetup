@@ -1,7 +1,69 @@
 #!/usr/bin/env bash
-# vps-bootstrap.sh — first-boot provisioning for Ubuntu 24.04
+# vps-bootstrap.sh — first-boot provisioning for Ubuntu and Debian
 # Idempotent. Safe to re-run.
 set -Eeuo pipefail
+
+# Ubuntu and Debian only. A derivative is accepted when ID or any ID_LIKE
+# token is ubuntu or debian. Debian 11 is end of life (repos 404).
+# OS_RELEASE_FILE overrides /etc/os-release for tests.
+supported_os() {
+    local release="${OS_RELEASE_FILE:-/etc/os-release}"
+    local line key val token
+    local os_id="" os_like="" os_version="" os_codename="" family=0
+    local tested="Tested: Ubuntu 20.04, 22.04, and 24.04; Debian 12 and 13."
+    if [[ ! -r "$release" ]]; then
+        echo "ERROR: cannot read ${release}." >&2
+        echo "       Supported: Ubuntu and Debian only. ${tested}" >&2
+        echo "       Debian 11 is end of life (its package repositories return 404) and is not supported." >&2
+        return 1
+    fi
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        case "$line" in
+            ''|\#*) continue ;;
+        esac
+        key="${line%%=*}"
+        val="${line#*=}"
+        val="${val%\"}"
+        val="${val#\"}"
+        val="${val%\'}"
+        val="${val#\'}"
+        case "$key" in
+            ID) os_id="$val" ;;
+            ID_LIKE) os_like="$val" ;;
+            VERSION_ID) os_version="$val" ;;
+            VERSION_CODENAME) os_codename="$val" ;;
+        esac
+    done < "$release"
+
+    # shellcheck disable=SC2086
+    for token in $os_id $os_like; do
+        token="${token//\"/}"
+        token="${token//\'/}"
+        case "$token" in
+            ubuntu|debian) family=1 ;;
+        esac
+    done
+
+    if [[ "$os_id" == "debian" && ( "$os_version" == 11 || "$os_version" == 11.* || "$os_codename" == "bullseye" ) ]]; then
+        echo "ERROR: Debian 11 is end of life (its package repositories return 404) and is not supported." >&2
+        echo "       Supported: Ubuntu and Debian only. ${tested}" >&2
+        return 1
+    fi
+    if (( family == 0 )); then
+        echo "ERROR: unsupported operating system (ID=${os_id:-unknown}${os_like:+, ID_LIKE=${os_like}})." >&2
+        echo "       Supported: Ubuntu and Debian only (ID or ID_LIKE must contain ubuntu or debian)." >&2
+        echo "       ${tested}" >&2
+        echo "       Debian 11 is end of life (its package repositories return 404) and is not supported." >&2
+        return 1
+    fi
+}
+
+if [[ "${1:-}" == "--check-os" ]]; then
+    supported_os
+    exit
+fi
+supported_os || exit 1
+
 umask 022
 
 LOG=/var/log/vps-bootstrap.log
@@ -23,10 +85,13 @@ source "$ENV_FILE"
 : "${VPS_HOSTNAME:=}"
 : "${VPS_HOSTNAME_PREFIX:=deployeddigital}"
 : "${VPS_ROLE:=dev}"
-: "${SSH_ID:=}"
-: "${SSH_ID_TYPED_KEYS:=RSA ECDSA-SK}"
+: "${SSH_ID:=mahakoala}"
+: "${SSH_ID_TYPED_KEYS:=ED25519 ECDSA RSA}"
 : "${SSH_GH_USER:=}"
 : "${SSH_AUTHORIZED_KEYS:=}"
+# Always installed for the admin user. Operator SSH_AUTHORIZED_KEYS is added
+# to this key; it does not replace it. ssh-keygen -lf validates it with the rest.
+MAHA_BUILTIN_SSH_KEY="ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQCq5NL3khL6TTfPWWJRElPS61rS+0gSlfdTm35TyztFCGXtRCd1cZgOVio15+Oqy5xra7T05/DRTCtB840+cR7y3VvlKGe68HUYYNmhT0nTxeLugoOOO9JaHGHcy64TfnueJfLmts6BTWkZEauMos32vaILeQKzEr1tBj0PjOUhfuyr0toBhzqWE4j13ulX0Ty/DVAX+IkGKUi7lkk3ndCrza5TMuzFfMwAxCBD3sDFjioV2NQhiPu8nr/4dwxIfl/rtzRgamnhqtLeWdST34YdCTIWYcjYpJmLqrP4WrQJsSUMMqjOrRkZS6Gd3hWrPAi4fmvtffJLk69ymlDBp9zzzJr4Rf0lbOvnbPbCqB4wCmmfq1W4x/VUOqQOe75F1V2vD2jDmcK7hDavw7y1J3ndbTc0LuUwpN8qI4ftlLQfTZmmvVhTsAu7urQCA8UfeMubVOqPr9Rokf8diDWABGVMqbwIZrHiLiNIvJGLl8mKe8Z95v5N37mXmmPKGsJgoCtfrOMiRY0AnC87JL2pIYQj/sEXLccqldsZx+MiSsfBOCNbKfdrPSnzQtrfwfZQBY4tlQK5kfSJDcV6KYnkug1Nnt4+pvsOk37aQslSuzWSpApo9mqMQevoRnuJVvYvVUxzss9AKGySQx7NsmhHLm/wxfO3x8pnGBHwPWMmxLhEvQ== mahakoala-vps-access"
 : "${ENABLE_PASSWORDLESS_SUDO:=1}"
 : "${FIRST_LOGIN_PASSWORD_PROMPT:=0}"
 : "${INSTALL_BREW:=0}"
@@ -86,7 +151,7 @@ apt-get install -y --no-install-recommends \
     build-essential pkg-config lsof procps file \
     python3 python3-pip python3-venv \
     fd-find unzip zip jq bc htop tmux rsync \
-    software-properties-common apt-transport-https
+    openssh-client apt-transport-https
 
 # fd-find quirk on Debian/Ubuntu
 if [[ ! -e /usr/local/bin/fd ]] && command -v fdfind >/dev/null; then
@@ -200,7 +265,17 @@ if [[ -n "$SSH_ID" ]]; then
     done
 fi
 [[ -n "$SSH_GH_USER" ]] && fetch_keys "github/$SSH_GH_USER" "https://github.com/$SSH_GH_USER.keys"
+# Built-in key first so a failed fetch still leaves a validated login.
+# add_keys dedupes by key type and blob, including keys that sshid.io also returns.
+add_keys "builtin" "$MAHA_BUILTIN_SSH_KEY"
 [[ -n "$SSH_AUTHORIZED_KEYS" ]] && add_keys "env" "$SSH_AUTHORIZED_KEYS"
+
+# Fail early: an empty authorized_keys means the later AllowUsers/key-only
+# hardening would lock the operator out.
+if [[ ! -s "$AUTH" ]]; then
+    echo "ERROR: no valid SSH public key was installed for $VPS_USER (check SSH_ID / SSH_GH_USER / SSH_AUTHORIZED_KEYS and network access)." >&2
+    exit 1
+fi
 
 # Mirror keys to root as a transitional safety net so you cannot lock yourself
 # out during the first-boot handover. The hardening script can later restrict

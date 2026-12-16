@@ -23,7 +23,7 @@ write_files:
 
       # SSH key sources (at least one required for a fresh VPS)
       SSH_ID="mahakoala"
-      SSH_ID_TYPED_KEYS="RSA ECDSA-SK"
+      SSH_ID_TYPED_KEYS="ED25519 ECDSA RSA"
       SSH_GH_USER=""
       SSH_AUTHORIZED_KEYS=""
       FIRST_LOGIN_PASSWORD_PROMPT="0"

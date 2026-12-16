@@ -56,7 +56,7 @@ ssh.service: Found left-over process 862 (sshd) in control group while starting 
 
 **Cause:** Ubuntu's `ssh.service` defaults to `KillMode=process` — a failed start leaves the master listener `sshd` alive but unparented in the unit's cgroup, blocking the next start because the port is still bound.
 
-**Fix in current scripts:** `vps-harden.sh` writes a systemd override (`/etc/systemd/system/ssh.service.d/00-vps-killmode.conf`) that switches to `KillMode=mixed`. With that in place, `systemctl stop ssh.service` properly tears down the cgroup. The harden script then does a `reset-failed` + `stop` + `start` sequence — all systemd-native, no raw signals.
+**Fix in current scripts:** `vps-harden.sh` writes a systemd override (`/etc/systemd/system/ssh.service.d/00-vps-killmode.conf`) that switches to `KillMode=mixed`. If the SSH port is already open it does not start or restart `ssh.service`, even when that unit looks inactive after the socket is masked. It disables and masks `ssh.socket` without stopping it, then reloads the unit or sends SIGHUP to the listening sshd.
 
 > ⚠️ **Do NOT** use raw `kill -KILL` against sshd PIDs that systemd is tracking — earlier versions of this script tried that, and on at least one Hetzner Ubuntu 24.04 image it triggered PID-1 systemd to abort and freeze the entire box (recovery required power-cycle from cloud panel). The current scripts avoid this; if you're recovering manually, prefer the systemd-native commands below.
 

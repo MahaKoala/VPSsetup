@@ -41,7 +41,8 @@ else
     new_config=1
 fi
 : "${VPS_USER:=maha}"
-: "${SSH_ID:=}"
+: "${SSH_ID:=mahakoala}"
+: "${SSH_ID_TYPED_KEYS:=ED25519 ECDSA RSA}"
 : "${SSH_GH_USER:=}"
 : "${SSH_AUTHORIZED_KEYS:=}"
 : "${INSTALL_BREW:=0}"
@@ -119,14 +120,14 @@ if [[ "${INSTALL_TOOLS:-0}" == "1" && "${INSTALL_BREW:-0}" != "1" ]]; then
 fi
 
 echo "Downloading shared standalone worker scripts from $BASE"
-for script in vps-swap.sh vps-bootstrap.sh vps-harden.sh vps-tools.sh VerifyChecklist.sh; do
+for script in vps-swap.sh vps-bootstrap.sh vps-harden.sh vps-finalize-lockdown.sh vps-fail2ban-allowlist-expire.sh vps-tools.sh VerifyChecklist.sh; do
     download "$script" "/usr/local/sbin/$script"
     chmod 700 "/usr/local/sbin/$script"
     bash -n "/usr/local/sbin/$script"
 done
 
 echo "=== Stage 1: dynamic swap ==="
-/usr/local/sbin/vps-swap.sh
+/usr/local/sbin/vps-swap.sh || echo "WARN: swap setup failed (unsupported filesystem or container?); continuing without swap" >&2
 echo "=== Stage 2: OS packages, user, SSH keys ==="
 /usr/local/sbin/vps-bootstrap.sh
 if [[ "$RUN_HARDEN" == "1" ]]; then
@@ -159,3 +160,17 @@ fi
 echo "=== VPSsetup finished; configuration: $ENV_FILE ==="
 echo "Connect using: ssh $VPS_USER@<server-ip-or-hostname>"
 echo "Keep an existing root console open until the new SSH key login works."
+if [[ "$RUN_HARDEN" == "1" ]]; then
+    cat <<EOF
+
+Root SSH stays key-only until that login succeeds. It is not disabled early.
+Log in ONCE as ${VPS_USER} with your public key:
+    ssh ${VPS_USER}@<server-ip-or-hostname>
+
+After sshd accepts a key login for ${VPS_USER}, root login is removed
+(PermitRootLogin no, root dropped from AllowUsers). The check runs about once
+a minute via vps-finalize-lockdown.timer on every target (container, pod, or VM).
+To apply it immediately after the login:
+    sudo /usr/local/sbin/vps-finalize-lockdown.sh
+EOF
+fi
