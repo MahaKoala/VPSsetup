@@ -181,6 +181,29 @@ persist_option_flags() {
     fi
 }
 
+# Reject absolute paths, "..", and symlinks that point outside the tree.
+vps_archive_is_safe() {
+    local tarfile="$1" name line target
+    [[ -s "$tarfile" ]] || return 1
+    while IFS= read -r name; do
+        name="${name#./}"
+        name="${name%/}"
+        [[ -z "$name" ]] && continue
+        if [[ "$name" == /* || "$name" == ".." || "$name" == ../* || "$name" == */.. || "$name" == */../* ]]; then
+            echo "ERROR: unsafe archive path: $name" >&2
+            return 1
+        fi
+    done < <(tar -tzf "$tarfile")
+    while IFS= read -r line; do
+        [[ "$line" == l* ]] || continue
+        target="${line##* -> }"
+        if [[ "$target" == /* || "$target" == ".." || "$target" == ../* || "$target" == */../* ]]; then
+            echo "ERROR: unsafe archive symlink: $target" >&2
+            return 1
+        fi
+    done < <(tar -tvzf "$tarfile")
+}
+
 download() {
     local remote="$1" local_file="$2" rc=0
     curl -fLsS --retry 3 --connect-timeout 10 --max-time 120 \
@@ -373,7 +396,7 @@ else
         -o "$_archive" </dev/null || \
        curl -fLsS "https://github.com/MahaKoala/VPSsetup/archive/refs/tags/${VPS_SETUP_REF}.tar.gz" \
         -o "$_archive" </dev/null; then
-        if vps_tar_is_safe "$_archive" 2>/dev/null || bash -c 'source "$1"; vps_tar_is_safe "$2"' _ "$_vps_lib_dir/vps-menu.sh" "$_archive"; then
+        if vps_archive_is_safe "$_archive"; then
             _top="$(mktemp -d)"
             tar -xzf "$_archive" -C "$_top"
             _root="$(find "$_top" -mindepth 1 -maxdepth 1 -type d -print -quit)"

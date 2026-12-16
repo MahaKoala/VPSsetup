@@ -13,6 +13,8 @@ out="$(NONINTERACTIVE=1 bash -c 'source "$1"; vps_menu_engine' _ "$ROOT/lib/vps-
 [[ "$out" == none ]]
 out="$(VPS_MENU=0 bash -c 'source "$1"; vps_menu_engine' _ "$ROOT/lib/vps-menu.sh")"
 [[ "$out" == none ]]
+out="$(new_config=0 VPS_MENU=auto bash -c 'source "$1"; vps_menu_engine' _ "$ROOT/lib/vps-menu.sh")"
+[[ "$out" == none ]]
 out="$(setsid bash -c 'source "$1"; vps_menu_engine' _ "$ROOT/lib/vps-menu.sh" </dev/null)"
 [[ "$out" == none ]]
 echo "PASS: no TTY, NONINTERACTIVE, and VPS_MENU=0 skip the menu"

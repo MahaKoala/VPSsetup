@@ -18,6 +18,11 @@ vps_menu_engine() {
         printf '%s\n' none
         return 0
     fi
+    # auto opens only on the first install. A re-run opens when VPS_MENU=1.
+    if [[ "${VPS_MENU:-auto}" == "auto" && "${new_config:-0}" != "1" ]]; then
+        printf '%s\n' none
+        return 0
+    fi
     if [[ "${VPS_MENU_UI:-auto}" == "plain" ]]; then
         printf '%s\n' plain
         return 0
@@ -247,7 +252,8 @@ vps_plain_checklist() {
             echo "WARN: whiptail failed; using plain prompts." >&2
             VPS_MENU_ACTIVE_ENGINE=plain
         elif (( rc != 0 )); then
-            return 1
+            printf '%s' __BACK__
+            return 0
         else
             chosen="${chosen//\"/}"
             printf '%s' "$chosen"
@@ -263,9 +269,13 @@ vps_plain_checklist() {
             esac
             printf '%d [%s] %s\n' "$((i + 1))" "$mark" "${labels[$i]}"
         done
-        echo "Type numbers to toggle (a=all, n=none, Enter keeps the selection)."
+        echo "Type numbers to toggle (a=all, n=none, b=back, Enter keeps the selection)."
     } >/dev/tty
     IFS= read -r line </dev/tty || line=""
+    if [[ "$line" == "b" || "$line" == "B" ]]; then
+        printf '%s' __BACK__
+        return 0
+    fi
     vps_plain_apply_input "$line" "${ids[@]}"
 }
 
@@ -579,14 +589,20 @@ vps_menu_plain_screen() {
         0)
             vps_menu_say "VPSsetup ${VPS_SETUP_REF:-main}: preset" \
                 "1 Saved choices" "2 Minimal" "3 Dev" "4 Full AI" "5 Custom" \
-                "Enter a number (default 5 on a first install, 1 on a re-run)."
+                "Enter a number. A first install defaults to Minimal. A re-run defaults to Saved choices."
             line="$(vps_menu_read)"
             case "${line:-}" in
                 1) VPS_PRESET=saved ;;
                 2) VPS_PRESET=minimal; vps_apply_preset minimal ;;
                 3) VPS_PRESET=dev; vps_apply_preset dev ;;
                 4) VPS_PRESET=full-ai; vps_apply_preset full-ai ;;
-                5|"") ;;
+                5) ;;
+                "")
+                    if [[ "${new_config:-0}" == "1" ]]; then
+                        VPS_PRESET=minimal
+                        vps_apply_preset minimal
+                    fi
+                    ;;
             esac
             if [[ "${new_config:-0}" == "1" ]]; then printf '1\n'; else printf '2\n'; fi
             ;;
@@ -605,6 +621,10 @@ vps_menu_plain_screen() {
             vps_menu_say "Core hardening is always installed: swap, admin user, SSH keys, SSH hardening, UFW, fail2ban, unattended upgrades, delayed root lockdown."
             VPS_PLAIN_STATE="$(vps_menu_state_for core)"
             result="$(vps_plain_checklist "Core: Tailscale is the only toggle" "tailscale|Install Tailscale")"
+            if [[ "$result" == __BACK__ ]]; then
+                if [[ "${new_config:-0}" == "1" ]]; then printf '1\n'; else printf '0\n'; fi
+                return 0
+            fi
             INSTALL_TAILSCALE=0
             [[ " $result " == *" tailscale "* ]] && INSTALL_TAILSCALE=1
             if [[ "$INSTALL_TAILSCALE" == "1" ]]; then
@@ -619,6 +639,7 @@ vps_menu_plain_screen() {
             local -a items=() id
             while IFS= read -r id; do items+=("$id|$id"); done < <(vps_brew_catalog)
             result="$(vps_plain_checklist "Homebrew packages" "${items[@]}")"
+            if [[ "$result" == __BACK__ ]]; then printf '2\n'; return 0; fi
             vps_menu_sync_from_selection brew "$result"
             printf '4\n'
             ;;
@@ -634,6 +655,7 @@ vps_menu_plain_screen() {
                 "tmuxai|tmuxai" \
                 "gemini|Gemini CLI (off by default)" \
                 "ollama|Ollama")"
+            if [[ "$result" == __BACK__ ]]; then printf '3\n'; return 0; fi
             vps_menu_sync_from_selection harness "$result"
             printf '5\n'
             ;;
@@ -664,6 +686,7 @@ vps_menu_plain_screen() {
                 "vps-ops|VPS ops" \
                 "mattpocock|Matt Pocock skills MIT v1.3.2" \
                 "ecc|Everything Claude Code MIT v2.2.3")"
+            if [[ "$result" == __BACK__ ]]; then printf '5\n'; return 0; fi
             vps_menu_sync_from_selection packs "$result"
             if [[ "${SKILLPACK_ECC:-0}" == "1" ]]; then
                 vps_menu_say "ECC profile [${ECC_PROFILE:-core}] (minimal opencode core developer security research full). full is about 1000 skills."
@@ -682,6 +705,7 @@ vps_menu_plain_screen() {
                 "docker|Docker" \
                 "node-lts|Node LTS via nvm" \
                 "deepseek|Stage DeepSeek Super-Agent source")"
+            if [[ "$result" == __BACK__ ]]; then printf '6\n'; return 0; fi
             vps_menu_sync_from_selection extras "$result"
             printf '8\n'
             ;;
