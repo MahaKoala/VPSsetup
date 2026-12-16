@@ -92,17 +92,17 @@ You will want these in hand:
 
 The one-line installer downloads the **shared** worker scripts, then runs swap, bootstrap, hardening, and optional tools. Unlike the old design, `vps-init.sh` does **not** embed separate worker copies.
 
-Releases are semver tags. Pin installs to a tag instead of `main`. `v1.0.0` is the current stable release.
+Releases are semver tags. Pin installs to a tag instead of `main`. `v1.1.0` is the current stable release.
 
 ```bash
-TAG="${TAG:-v1.0.0}"
+TAG="${TAG:-v1.1.0}"
 curl -fsSL "https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh" | sudo env VPS_SETUP_REF="$TAG" bash
 ```
 
 For unattended provisioning, supply a public-key source:
 
 ```bash
-TAG="${TAG:-v1.0.0}"
+TAG="${TAG:-v1.1.0}"
 sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 VPS_SETUP_REF="$TAG" \
   bash -c "curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh | bash"
 ```
@@ -110,7 +110,7 @@ sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 VPS_SETUP_
 `VPS_SETUP_REF` selects the worker scripts the installer downloads. Keep it on the same tag. An explicit `VPS_SETUP_REF` overrides every copy saved in `/etc/vps/bootstrap.env` (older files have two assignments; bash uses the last). Workers are downloaded into a temporary directory and installed into `/usr/local/sbin` only after every file is non-empty and passes `bash -n`. The saved ref is rewritten only after that install, so a ref that 404s leaves both `/usr/local/sbin` and the previous setting in place. To move an existing VPS onto a newer release:
 
 ```bash
-TAG=v1.0.0
+TAG=v1.1.0
 sudo env VPS_SETUP_REF="$TAG" bash -c "curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh | bash"
 ```
 
@@ -123,7 +123,7 @@ If you'd rather see and edit each file before running, or if `bash <(curl …)` 
 ```bash
 # 1. Pull the files (run as root on the VPS)
 mkdir -p /etc/vps /usr/local/sbin
-TAG="${TAG:-v1.0.0}"
+TAG="${TAG:-v1.1.0}"
 BASE="https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}"
 curl -fsSL $BASE/bootstrap.env    -o /etc/vps/bootstrap.env
 curl -fsSL $BASE/vps-bootstrap.sh -o /usr/local/sbin/vps-bootstrap.sh
@@ -146,7 +146,7 @@ nano /etc/vps/bootstrap.env
 If you skipped `vps-tools.sh` and want to add AI tooling later (or refresh it), it's a stand-alone re-runnable step — pull the latest and run as root:
 
 ```bash
-TAG="${TAG:-v1.0.0}"
+TAG="${TAG:-v1.1.0}"
 sudo bash <(curl -fsSL "https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-tools.sh")
 # or, equivalently:
 curl -fsSL "https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-tools.sh" | sudo bash
@@ -179,7 +179,7 @@ sudo tail -n 100 /var/log/vps-bootstrap.log
 ## ✅ Verify the result
 
 ```bash
-TAG="${TAG:-v1.0.0}"
+TAG="${TAG:-v1.1.0}"
 sudo bash <(curl -fsSL "https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/VerifyChecklist.sh")
 ```
 
@@ -261,7 +261,7 @@ New accounts receive **no preset password**. The default is `FIRST_LOGIN_PASSWOR
 **Non-cloud-init one-liner:**
 
 ```bash
-TAG="${TAG:-v1.0.0}"
+TAG="${TAG:-v1.1.0}"
 sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 \
   INSTALL_BREW=1 INSTALL_VIBECODE_CRUSH=1 VPS_SETUP_REF="$TAG" \
   bash -c "curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh | bash"
