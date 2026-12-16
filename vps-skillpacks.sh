@@ -52,6 +52,21 @@ fi
 home="$(getent passwd "$VPS_USER" | cut -d: -f6)"
 [[ -n "$home" && -d "$home" ]] || { echo "ERROR: no home for $VPS_USER" >&2; exit 1; }
 
+_skill_tmps=()
+cleanup_skillpacks() {
+    local rc=$? d
+    if [[ ${#_skill_tmps[@]} -gt 0 ]]; then
+        for d in "${_skill_tmps[@]}"; do
+            rm -rf "$d" || true
+        done
+    fi
+    if [[ -n "${VPS_NODE_TMP:-}" ]]; then
+        rm -rf "$VPS_NODE_TMP" || true
+    fi
+    exit "$rc"
+}
+trap cleanup_skillpacks EXIT
+
 fetch_mattpocock() {
     if [[ -n "${MATTPOCOCK_SRC:-}" ]]; then
         printf '%s\n' "$MATTPOCOCK_SRC"
@@ -64,6 +79,7 @@ fetch_mattpocock() {
         vps_verify_mattpocock_commit "$commit"
     fi
     dest="$(mktemp -d)"
+    _skill_tmps+=("$dest")
     curl -fLsS "https://github.com/mattpocock/skills/archive/refs/tags/${MATTPOCOCK_SKILLS_REF}.tar.gz" \
         -o "$dest/src.tar.gz" </dev/null
     tar -xzf "$dest/src.tar.gz" -C "$dest"
@@ -71,14 +87,15 @@ fetch_mattpocock() {
 }
 
 install_ecc_unmapped() {
-    local src="$1" harness dir skill_dir name
+    local src="$1" harness dir name
     local plan skills_root
-    plan="$(sudo -Hu "$VPS_USER" node "$src/scripts/install-plan.js" --profile "$ECC_PROFILE" --json </dev/null)" || {
+    plan="$(sudo -Hu "$VPS_USER" env PATH="${ecc_path:-$PATH}" "${node_bin:-node}" "$src/scripts/install-plan.js" --profile "$ECC_PROFILE" --json </dev/null)" || {
         echo "WARN: ECC install-plan.js failed; $harness skills were not copied." >&2
         return 0
     }
     skills_root="$(mktemp -d)"
-    printf '%s' "$plan" | node -e '
+    _skill_tmps+=("$skills_root")
+    printf '%s' "$plan" | "${node_bin:-node}" -e '
         const fs = require("fs");
         const plan = JSON.parse(fs.readFileSync(0, "utf8"));
         const ops = plan.operations || [];
@@ -136,10 +153,20 @@ if [[ "${SKILLPACK_ECC}" == "1" ]]; then
     if [[ "$ECC_PROFILE" == "full" ]]; then
         echo "WARN: ECC profile full installs about 1000 skills." >&2
     fi
-    if ! command -v node >/dev/null 2>&1 && ! sudo -Hu "$VPS_USER" bash -c 'command -v node >/dev/null'; then
-        echo "ERROR: ECC requires Node. Install Homebrew node or set INSTALL_NODE_LTS=1." >&2
+    node_bin="$(vps_best_node_bin || true)"
+    if [[ -z "$node_bin" || ! -x "$node_bin" ]]; then
+        echo "ERROR: ECC requires Node >= 18. Install Homebrew node or leave Homebrew off so /opt/vps/node is installed." >&2
         exit 1
     fi
+    node_dir="$(dirname "$node_bin")"
+    ecc_path="${node_dir}:/opt/vps/node/bin:/home/linuxbrew/.linuxbrew/bin:${PATH}"
+    npm_bin="$node_dir/npm"
+    [[ -x "$npm_bin" ]] || npm_bin="npm"
+    vps_as_user() {
+        # sudo's secure_path hides Homebrew and /opt/vps/node. Pass the resolved
+        # directory on PATH and invoke that node binary by its absolute path.
+        sudo -Hu "$VPS_USER" env PATH="$ecc_path" "$@"
+    }
     ecc_dir="${ECC_SRC:-/opt/vps/skillpacks/ecc@${ECC_REF}}"
     if [[ -z "${ECC_SRC:-}" ]]; then
         install -d -o "$VPS_USER" -g "$(id -gn "$VPS_USER")" /opt/vps/skillpacks
@@ -148,7 +175,7 @@ if [[ "${SKILLPACK_ECC}" == "1" ]]; then
             sudo -Hu "$VPS_USER" git clone --depth 1 --branch "$ECC_REF" \
                 https://github.com/affaan-m/ecc.git "$ecc_dir" </dev/null
         fi
-        got="$(git -C "$ecc_dir" rev-parse HEAD)"
+        got="$(sudo -Hu "$VPS_USER" git -C "$ecc_dir" rev-parse HEAD)"
         if [[ "$ECC_REF" == "v2.2.3" && "$got" != "$ECC_COMMIT" ]]; then
             echo "ERROR: ecc $ECC_REF resolved to $got, expected $ECC_COMMIT" >&2
             exit 1
@@ -156,23 +183,65 @@ if [[ "${SKILLPACK_ECC}" == "1" ]]; then
         chown -R "$VPS_USER:$(id -gn "$VPS_USER")" "$ecc_dir"
     fi
     hook_arg="$(vps_ecc_hook_args)"
-    if vps_ecc_targets | grep -qx opencode && [[ ! -f "$ecc_dir/.opencode/dist/index.js" ]]; then
+    echo "Installing ECC npm dependencies with --ignore-scripts"
+    vps_as_user bash -c 'cd "$1" && "$2" install --ignore-scripts --no-audit --no-fund --loglevel=error' _ "$ecc_dir" "$npm_bin" </dev/null
+    mapfile -t ecc_targets < <(vps_ecc_targets)
+    for target in "${ecc_targets[@]}"; do
+        [[ "$target" == "opencode" ]] || continue
+        [[ -f "$ecc_dir/.opencode/dist/index.js" ]] && break
         echo "Building the ECC OpenCode plugin payload (node scripts/build-opencode.js)"
-        sudo -Hu "$VPS_USER" bash -c 'cd "$1" && node scripts/build-opencode.js' _ "$ecc_dir" </dev/null
-    fi
-    while IFS= read -r target; do
+        vps_as_user bash -c 'cd "$1" && "$2" scripts/build-opencode.js' _ "$ecc_dir" "$node_bin" </dev/null
+        break
+    done
+    for target in "${ecc_targets[@]}"; do
         [[ -n "$target" ]] || continue
-        args=(--target "$target" --profile "$ECC_PROFILE")
-        if [[ "$target" == "claude" ]]; then
-            args+=("$hook_arg")
-        fi
+        args=(--target "$target" --profile "$ECC_PROFILE" "$hook_arg")
         echo "ECC target $target (${args[*]})"
-        sudo -Hu "$VPS_USER" bash -c 'cd "$HOME" && "$1" "${@:2}"' _ \
+        vps_as_user bash -c 'cd "$HOME" && "$1" "${@:2}"' _ \
             "$ecc_dir/install.sh" "${args[@]}" </dev/null
-    done < <(vps_ecc_targets)
+    done
     if [[ -z "${ECC_SKIP_UNMAPPED:-}" ]]; then
         install_ecc_unmapped "$ecc_dir"
     fi
+fi
+
+install_vendored_skillpacks() {
+    local share pack skill dir
+    local -a dirs=()
+    if [[ -n "${VPS_SKILLPACK_SHARE:-}" ]]; then
+        share="$VPS_SKILLPACK_SHARE"
+    elif [[ -d /usr/local/share/vpssetup/skillpacks ]]; then
+        share=/usr/local/share/vpssetup/skillpacks
+    else
+        share="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/skillpacks"
+    fi
+    while IFS= read -r dir; do
+        [[ -n "$dir" ]] && dirs+=("$dir")
+    done < <(vps_harness_skill_dirs "$home")
+    if [[ ${#dirs[@]} -eq 0 ]]; then
+        echo "WARN: skillpacks selected but no harness skills directory applies." >&2
+        return 0
+    fi
+    for dir in "${dirs[@]}"; do
+        vps_prepare_user_dir "$dir"
+    done
+    for pack in ${INSTALL_SKILLPACKS:-}; do
+        [[ -d "$share/$pack" ]] || {
+            echo "WARN: skillpack $pack is not in $share" >&2
+            continue
+        }
+        while IFS= read -r skill; do
+            [[ -n "$skill" ]] || continue
+            for dir in "${dirs[@]}"; do
+                vps_install_owned_skill "$pack" "$skill" "$dir" vendored || true
+            done
+        done < <(find "$share/$pack" -mindepth 2 -maxdepth 2 -type f -name SKILL.md -printf '%h\n')
+    done
+}
+
+if [[ -n "${INSTALL_SKILLPACKS:-}" ]]; then
+    echo "=== vendored skillpacks: ${INSTALL_SKILLPACKS} ==="
+    install_vendored_skillpacks
 fi
 
 echo "=== third-party skillpacks finished ==="

@@ -34,6 +34,14 @@ OPTION_FLAG_NAMES=(
     CRUSH_OVERWRITE_COMMANDS
     CRUSH_INSTALL_BIN
     CRUSH_SETUP_REF
+    INSTALL_CLI_TOOLS
+    INSTALL_OPENCODE
+    INSTALL_CRUSH_CLI
+    INSTALL_CODEX
+    INSTALL_CLAUDE_CODE
+    INSTALL_CLAUDE_STATUSLINE
+    INSTALL_TMUXAI
+    INSTALL_OLLAMA
     SKILLPACK_MATTPOCOCK
     MATTPOCOCK_SKILLS_REF
     SKILLPACK_ECC
@@ -44,6 +52,12 @@ OPTION_FLAG_NAMES=(
     VPS_MENU_UI
     INSTALL_GEMINI_CLI
     INSTALL_ICSDS
+    ICSDS_SCOPE
+    ICSDS_SOURCE
+    ICSDS_REPO
+    ICSDS_REF
+    ICSDS_TOKEN_FILE
+    ICSDS_PROJECT_SCAFFOLD_DIR
     INSTALL_SKILLPACKS
 )
 OPTION_FLAG_EXPLICIT=()
@@ -76,6 +90,15 @@ cleanup_init() {
     fi
     if [[ -n "$template" ]]; then
         rm -f "$template" || true
+    fi
+    if [[ -n "${_top:-}" ]]; then
+        rm -rf "$_top" || true
+    fi
+    if [[ -n "${_archive:-}" ]]; then
+        rm -f "$_archive" || true
+    fi
+    if [[ -n "${VPS_NODE_TMP:-}" ]]; then
+        rm -rf "$VPS_NODE_TMP" || true
     fi
     # Unset means this process is not the installer (unit tests call the trap
     # directly). The installer sets the marker to 0 until the body finishes.
@@ -143,14 +166,48 @@ apply_explicit_options() {
     fi
 }
 
+# Names that must never be stored in bootstrap.env. VPS_MENU is a per-run switch.
+# The match is the variable name, so TAILSCALE_AUTHKEY and any KEY, TOKEN,
+# SECRET, or PASSWORD name is dropped and stripped again on the next run.
+vps_env_name_forbidden() {
+    local upper="${1^^}"
+    [[ "$upper" == "VPS_MENU" ]] && return 0
+    case "$upper" in
+        *KEY*|*TOKEN*|*SECRET*|*PASSWORD*) return 0 ;;
+    esac
+    return 1
+}
+
+vps_strip_forbidden_env() {
+    local file="$1" tmp line key upper
+    [[ -f "$file" ]] || return 0
+    tmp="$(mktemp)"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)= ]]; then
+            key="${BASH_REMATCH[1]}"
+            upper="${key^^}"
+            if [[ "$upper" == "VPS_MENU" ]]; then
+                continue
+            fi
+            case "$upper" in
+                *KEY*|*TOKEN*|*SECRET*|*PASSWORD*) continue ;;
+            esac
+        fi
+        printf '%s\n' "$line" >> "$tmp"
+    done < "$file"
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
+    chmod 600 "$file"
+}
+
 # Replace every assignment of one name and append a single shell-quoted value.
 persist_env_assignment() {
     local file="$1" name="$2" value="$3" tmp line upper
     upper="${name^^}"
     case "$upper" in
-        *TOKEN*|*SECRET*)
+        *KEY*|*TOKEN*|*SECRET*|*PASSWORD*|VPS_MENU)
             echo "ERROR: refusing to persist ${name}" >&2
-            return 1
+            return 0
             ;;
     esac
     [[ -f "$file" ]] || return 0
@@ -181,27 +238,77 @@ persist_option_flags() {
     fi
 }
 
-# Reject absolute paths, "..", and symlinks that point outside the tree.
+# Reject absolute paths, any ".." path component, hard links, device files,
+# and symlinks whose target resolves outside the archive tree.
+vps_archive_member_name_unsafe() {
+    local name="$1" part
+    local -a parts=()
+    name="${name#./}"
+    while [[ "$name" == */ ]]; do name="${name%/}"; done
+    [[ -z "$name" ]] && return 1
+    [[ "$name" == /* || "$name" == "~"* ]] && return 0
+    IFS='/' read -ra parts <<< "$name"
+    for part in "${parts[@]}"; do
+        [[ "$part" == ".." ]] && return 0
+    done
+    return 1
+}
+
+vps_archive_link_escapes() {
+    local member="$1" target="$2" base combined part
+    local -a parts=() stack=()
+    [[ "$target" == /* || "$target" == "~"* ]] && return 0
+    base="${member%/*}"
+    [[ "$member" != */* ]] && base=""
+    if [[ -n "$base" ]]; then combined="$base/$target"; else combined="$target"; fi
+    IFS='/' read -ra parts <<< "$combined"
+    for part in "${parts[@]}"; do
+        [[ -z "$part" || "$part" == "." ]] && continue
+        if [[ "$part" == ".." ]]; then
+            if [[ ${#stack[@]} -eq 0 ]]; then
+                return 0
+            fi
+            unset 'stack[-1]'
+        else
+            stack+=("$part")
+        fi
+    done
+    return 1
+}
+
 vps_archive_is_safe() {
-    local tarfile="$1" name line target
+    local tarfile="$1" name line type rest member target
     [[ -s "$tarfile" ]] || return 1
     while IFS= read -r name; do
-        name="${name#./}"
-        name="${name%/}"
-        [[ -z "$name" ]] && continue
-        if [[ "$name" == /* || "$name" == ".." || "$name" == ../* || "$name" == */.. || "$name" == */../* ]]; then
+        if vps_archive_member_name_unsafe "$name"; then
             echo "ERROR: unsafe archive path: $name" >&2
             return 1
         fi
-    done < <(tar -tzf "$tarfile")
+    done < <(LC_ALL=C tar -tzf "$tarfile")
     while IFS= read -r line; do
-        [[ "$line" == l* ]] || continue
-        target="${line##* -> }"
-        if [[ "$target" == /* || "$target" == ".." || "$target" == ../* || "$target" == */../* ]]; then
-            echo "ERROR: unsafe archive symlink: $target" >&2
+        [[ -z "$line" ]] && continue
+        if [[ ! "$line" =~ ^([a-zA-Z-])[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+[0-9,]+[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]+[0-9:]+[[:space:]]+(.*)$ ]]; then
+            echo "ERROR: unreadable archive listing: $line" >&2
             return 1
         fi
-    done < <(tar -tvzf "$tarfile")
+        type="${BASH_REMATCH[1]}"
+        rest="${BASH_REMATCH[2]}"
+        case "$type" in
+            h|b|c)
+                echo "ERROR: unsafe archive member ($type): $rest" >&2
+                return 1
+                ;;
+            l)
+                member="${rest%% -> *}"
+                target="${rest#* -> }"
+                if [[ "$target" == "$rest" ]] || vps_archive_link_escapes "$member" "$target"; then
+                    echo "ERROR: unsafe archive symlink: $member -> $target" >&2
+                    return 1
+                fi
+                ;;
+        esac
+    done < <(LC_ALL=C tar -tvzf "$tarfile")
+    return 0
 }
 
 download() {
@@ -319,11 +426,14 @@ if [[ "$NONINTERACTIVE" != "1" && "$new_config" == "1" && -r /dev/tty && -w /dev
     interactive=1
 fi
 
-if (( interactive )); then
+# The menu asks these questions itself. The older plain prompts stay only
+# when the menu is turned off, so a whiptail run is not mixed with read -p.
+if (( interactive )) && [[ "${VPS_MENU:-auto}" == "0" ]]; then
     echo "Press Enter to keep defaults. All actions are confirmed before execution."
     read -r -p "Linux admin username [$VPS_USER]: " answer </dev/tty
     VPS_USER="${answer:-$VPS_USER}"
     read -r -p "Hostname [auto-detect]: " answer </dev/tty
+    # shellcheck disable=SC2034
     [[ -n "$answer" ]] && VPS_HOSTNAME="$answer"
     read -r -p "SSHID identifier [$SSH_ID]: " answer </dev/tty
     SSH_ID="${answer:-$SSH_ID}"
@@ -390,7 +500,8 @@ if [[ -f "$_script_dir/lib/vps-menu.sh" ]]; then
 else
     # The context files ride in the GitHub archive of this same ref. A separate
     # committed tarball would be a second copy that can drift from these files.
-    # The archive is still checked for absolute paths, "..", and escaping symlinks.
+    # The archive is still checked for absolute paths, "..", hard links,
+    # device files, and symlinks that resolve outside the tree.
     _archive="$(mktemp)"
     if curl -fLsS "https://github.com/MahaKoala/VPSsetup/archive/refs/heads/${VPS_SETUP_REF}.tar.gz" \
         -o "$_archive" </dev/null || \
@@ -461,6 +572,9 @@ if [[ "$new_config" == "1" ]]; then
     while IFS= read -r name; do
         [[ -n "$name" ]] || continue
         [[ "$name" == "VPS_SETUP_REF" ]] && continue
+        if vps_env_name_forbidden "$name"; then
+            continue
+        fi
         printf '%s=%q\n' "$name" "${!name}" >> "$ENV_FILE"
     done < <(awk -F= '/^[A-Z][A-Z0-9_]*=/{print $1}' "$template")
     printf 'VPS_SETUP_REF=%q\n' "$VPS_SETUP_REF" >> "$ENV_FILE"
@@ -473,10 +587,10 @@ persist_option_flags "$ENV_FILE"
 for _persist_name in SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC \
     ECC_PROFILE ECC_REF ECC_CLAUDE_HOOKS INSTALL_BREW INSTALL_GEMINI_CLI \
     INSTALL_ICSDS ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF ICSDS_TOKEN_FILE \
-    INSTALL_SKILLPACKS VPS_MENU VPS_MENU_UI; do
+    INSTALL_SKILLPACKS VPS_MENU_UI; do
     upper="${_persist_name^^}"
     case "$upper" in
-        *TOKEN*|*SECRET*) continue ;;
+        *KEY*|*TOKEN*|*SECRET*|*PASSWORD*|VPS_MENU) continue ;;
     esac
     if [[ -n "${!_persist_name+x}" ]]; then
         persist_env_assignment "$ENV_FILE" "$_persist_name" "${!_persist_name}"
@@ -486,6 +600,7 @@ unset _persist_name upper
 if declare -F vps_menu_persist >/dev/null 2>&1; then
     vps_menu_persist "$ENV_FILE"
 fi
+vps_strip_forbidden_env "$ENV_FILE"
 
 echo "=== Stage 1: dynamic swap ==="
 "$SBIN_DIR/vps-swap.sh" || echo "WARN: swap setup failed (unsupported filesystem or container?); continuing without swap" >&2
@@ -495,7 +610,12 @@ if [[ "$RUN_HARDEN" == "1" ]]; then
     echo "=== Stage 3: SSH, UFW, Tailscale, security ==="
     "$SBIN_DIR/vps-harden.sh"
 fi
-if [[ "${INSTALL_TOOLS:-0}" == "1" ]]; then
+if [[ "${INSTALL_TOOLS:-0}" == "1" || "${INSTALL_TOOLS_EFFECTIVE:-0}" == "1" \
+    || "${INSTALL_OPENCODE:-0}" == "1" || "${INSTALL_CRUSH_CLI:-0}" == "1" \
+    || "${INSTALL_CODEX:-0}" == "1" || "${INSTALL_CLAUDE_CODE:-0}" == "1" \
+    || "${INSTALL_CLAUDE_STATUSLINE:-0}" == "1" || "${INSTALL_TMUXAI:-0}" == "1" \
+    || "${INSTALL_OLLAMA:-0}" == "1" || "${INSTALL_GEMINI_CLI:-0}" == "1" \
+    || "${INSTALL_CLI_TOOLS:-0}" == "1" ]]; then
     echo "=== Stage 4: optional development tools ==="
     "$SBIN_DIR/vps-tools.sh"
 fi
@@ -511,7 +631,7 @@ if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || -n 
     echo "=== Skillpacks ==="
     "$SBIN_DIR/vps-skillpacks.sh"
 fi
-if [[ "${INSTALL_ICSDS:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" ]]; then
+if [[ "${INSTALL_ICSDS:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" || "${INSTALL_GEMINI_CLI:-0}" == "1" ]]; then
     echo "=== ICSDS agent context ==="
     "$SBIN_DIR/vps-icsds.sh"
 fi

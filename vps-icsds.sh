@@ -55,25 +55,75 @@ share_dir() {
     return 1
 }
 
+icsds_member_name_unsafe() {
+    local name="$1" part
+    local -a parts=()
+    name="${name#./}"
+    while [[ "$name" == */ ]]; do name="${name%/}"; done
+    [[ -z "$name" ]] && return 1
+    [[ "$name" == /* || "$name" == "~"* ]] && return 0
+    IFS='/' read -ra parts <<< "$name"
+    for part in "${parts[@]}"; do
+        [[ "$part" == ".." ]] && return 0
+    done
+    return 1
+}
+
+icsds_link_escapes() {
+    local member="$1" target="$2" base combined part
+    local -a parts=() stack=()
+    [[ "$target" == /* || "$target" == "~"* ]] && return 0
+    base="${member%/*}"
+    [[ "$member" != */* ]] && base=""
+    if [[ -n "$base" ]]; then combined="$base/$target"; else combined="$target"; fi
+    IFS='/' read -ra parts <<< "$combined"
+    for part in "${parts[@]}"; do
+        [[ -z "$part" || "$part" == "." ]] && continue
+        if [[ "$part" == ".." ]]; then
+            if [[ ${#stack[@]} -eq 0 ]]; then
+                return 0
+            fi
+            unset 'stack[-1]'
+        else
+            stack+=("$part")
+        fi
+    done
+    return 1
+}
+
 icsds_tar_safe() {
-    local tarfile="$1" name line target
+    local tarfile="$1" name line type rest member target
+    [[ -s "$tarfile" ]] || return 1
     while IFS= read -r name; do
-        name="${name#./}"
-        name="${name%/}"
-        [[ -z "$name" ]] && continue
-        if [[ "$name" == /* || "$name" == ".." || "$name" == ../* || "$name" == */.. || "$name" == */../* ]]; then
+        if icsds_member_name_unsafe "$name"; then
             echo "ERROR: unsafe archive path: $name" >&2
             return 1
         fi
-    done < <(tar -tzf "$tarfile")
+    done < <(LC_ALL=C tar -tzf "$tarfile")
     while IFS= read -r line; do
-        [[ "$line" == l* ]] || continue
-        target="${line##* -> }"
-        if [[ "$target" == /* || "$target" == ".." || "$target" == ../* ]]; then
-            echo "ERROR: unsafe archive symlink: $target" >&2
+        [[ -z "$line" ]] && continue
+        if [[ ! "$line" =~ ^([a-zA-Z-])[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+[0-9,]+[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]+[0-9:]+[[:space:]]+(.*)$ ]]; then
+            echo "ERROR: unreadable archive listing: $line" >&2
             return 1
         fi
-    done < <(tar -tvzf "$tarfile")
+        type="${BASH_REMATCH[1]}"
+        rest="${BASH_REMATCH[2]}"
+        case "$type" in
+            h|b|c)
+                echo "ERROR: unsafe archive member ($type): $rest" >&2
+                return 1
+                ;;
+            l)
+                member="${rest%% -> *}"
+                target="${rest#* -> }"
+                if [[ "$target" == "$rest" ]] || icsds_link_escapes "$member" "$target"; then
+                    echo "ERROR: unsafe archive symlink: $member -> $target" >&2
+                    return 1
+                fi
+                ;;
+        esac
+    done < <(LC_ALL=C tar -tvzf "$tarfile")
+    return 0
 }
 
 icsds_token() {
@@ -138,7 +188,7 @@ icsds_install_vendored() {
 }
 
 icsds_install_repo() {
-    local tmp tar top
+    local tmp top stage sha
     [[ -n "${ICSDS_REPO:-}" ]] || { echo "ERROR: ICSDS_REPO is empty." >&2; return 1; }
     tmp="$(mktemp -d)"
     if ! icsds_fetch_repo "$ICSDS_REPO" "${ICSDS_REF:-master}" "$tmp/src.tar.gz"; then
@@ -156,19 +206,46 @@ icsds_install_repo() {
         rm -rf "$tmp"
         return 1
     fi
+    stage="$(mktemp -d)"
+    mkdir -p "$stage/root"
+    cp -a "$top/AGENTS.md" "$top/context" "$stage/root/"
+    [[ -d "$top/adapters" ]] && cp -a "$top/adapters" "$stage/root/"
+    if [[ -d "$ICSDS_ROOT/skills" ]]; then
+        cp -a "$ICSDS_ROOT/skills" "$stage/root/"
+    fi
+    if [[ -f "$ICSDS_ROOT/adapters.state" ]]; then
+        cp -a "$ICSDS_ROOT/adapters.state" "$stage/root/"
+    fi
+    if [[ -f "$ICSDS_ROOT/ICSDS_SOURCE" ]]; then
+        cp -a "$ICSDS_ROOT/ICSDS_SOURCE" "$stage/root/ICSDS_SOURCE.prev"
+    fi
+    sha="$(sha256sum "$tmp/src.tar.gz" | awk '{print $1}')"
+    {
+        printf '%s@%s\n' "$ICSDS_REPO" "$ICSDS_REF"
+        printf '%s\n' "$sha"
+    } > "$stage/root/ICSDS_SOURCE"
+    if [[ -f "$ICSDS_ROOT/ICSDS_SOURCE" ]] && cmp -s "$stage/root/ICSDS_SOURCE" "$ICSDS_ROOT/ICSDS_SOURCE"; then
+        rm -rf "$tmp" "$stage"
+        echo "ICSDS private template unchanged (${ICSDS_REPO}@${ICSDS_REF})"
+        return 0
+    fi
     if [[ -d "$ICSDS_ROOT" ]]; then
         rm -rf "${ICSDS_ROOT}.prev"
-        mv "$ICSDS_ROOT" "${ICSDS_ROOT}.prev"
+        if ! mv "$ICSDS_ROOT" "${ICSDS_ROOT}.prev"; then
+            echo "WARN: could not move the current ICSDS tree aside. It is unchanged." >&2
+            rm -rf "$tmp" "$stage"
+            return 1
+        fi
     fi
-    mkdir -p "$ICSDS_ROOT"
-    cp -a "$top/AGENTS.md" "$top/context" "$ICSDS_ROOT/"
-    [[ -d "$top/adapters" ]] && cp -a "$top/adapters" "$ICSDS_ROOT/"
-    if [[ -d "${ICSDS_ROOT}.prev/skills" ]]; then
-        cp -a "${ICSDS_ROOT}.prev/skills" "$ICSDS_ROOT/"
+    if ! mkdir -p "$(dirname "$ICSDS_ROOT")" || ! mv "$stage/root" "$ICSDS_ROOT"; then
+        echo "WARN: could not install ${ICSDS_REPO}@${ICSDS_REF}. Restoring the previous tree." >&2
+        if [[ -d "${ICSDS_ROOT}.prev" && ! -d "$ICSDS_ROOT" ]]; then
+            mv "${ICSDS_ROOT}.prev" "$ICSDS_ROOT"
+        fi
+        rm -rf "$tmp" "$stage"
+        return 1
     fi
-    printf '%s@%s\n' "$ICSDS_REPO" "$ICSDS_REF" > "$ICSDS_ROOT/ICSDS_SOURCE"
-    sha256sum "$tmp/src.tar.gz" | awk '{print $1}' >> "$ICSDS_ROOT/ICSDS_SOURCE"
-    rm -rf "$tmp"
+    rm -rf "$tmp" "$stage"
 }
 
 icsds_homes() {
@@ -231,18 +308,55 @@ icsds_chosen_harnesses() {
     [[ "${INSTALL_TMUXAI:-0}" == 1 ]] && printf '%s\n' tmuxai
 }
 
+icsds_prepare_dir() {
+    local dir="$1" home="$2" owner group p
+    if [[ "$home" == /root ]]; then
+        owner=root
+        group=root
+    elif id "$VPS_USER" >/dev/null 2>&1; then
+        owner="$VPS_USER"
+        group="$(id -gn "$VPS_USER")"
+    else
+        mkdir -p "$dir"
+        chmod 755 "$dir" 2>/dev/null || true
+        return 0
+    fi
+    if ! install -d -m 755 -o "$owner" -g "$group" "$dir" 2>/dev/null; then
+        mkdir -p "$dir"
+        chmod 755 "$dir" 2>/dev/null || true
+        return 0
+    fi
+    p="$dir"
+    while [[ "$p" == "$home/"* ]]; do
+        chown "$owner:$group" "$p" 2>/dev/null || true
+        chmod 755 "$p" 2>/dev/null || true
+        p="$(dirname "$p")"
+    done
+}
+
 icsds_write_file() {
     local dest="$1" home="$2"
-    local dir tmp sha owner group
+    local dir tmp sha owner group claude_migrated=0
     dir="$(dirname "$dest")"
-    mkdir -p "$dir"
+    icsds_prepare_dir "$dir" "$home"
     tmp="$(mktemp)"
     cat > "$tmp"
+    if [[ "$(basename "$dest")" == "CLAUDE.md" ]]; then
+        if [[ ! -f "$dest" || "$(head -n 1 "$dest")" == "$MARKER" ]]; then
+            {
+                printf '%s\n' "$BEGIN_MARK"
+                cat "$tmp"
+                printf '%s\n' "$END_MARK"
+            } > "${tmp}.block"
+            mv "${tmp}.block" "$tmp"
+            claude_migrated=1
+        fi
+    fi
     sha="$(sha256sum "$tmp" | awk '{print $1}')"
     if [[ -f "$dest" ]]; then
         local first
         first="$(head -n 1 "$dest")"
-        if [[ "$first" == "$MARKER" ]]; then
+        if [[ "$first" == "$MARKER" && "$claude_migrated" != 1 ]]; then
             local recorded=""
             if [[ -f "$ICSDS_ROOT/adapters.state" ]]; then
                 recorded="$(awk -F '\t' -v d="$dest" '$1==d {print $2; exit}' "$ICSDS_ROOT/adapters.state")"
@@ -255,6 +369,11 @@ icsds_write_file() {
                 echo "WARN: $dest was edited; left in place and wrote ${dest}.icsds-new" >&2
                 return 0
             fi
+            if cmp -s "$tmp" "$dest"; then
+                rm -f "$tmp"
+                return 0
+            fi
+        elif [[ "$claude_migrated" == 1 ]]; then
             if cmp -s "$tmp" "$dest"; then
                 rm -f "$tmp"
                 return 0
@@ -321,9 +440,14 @@ icsds_generate() {
     fi
     while IFS= read -r home; do
         [[ -n "$home" ]] || continue
-        mkdir -p "$home/.config"
+        icsds_prepare_dir "$home/.config" "$home"
         if [[ ! -e "$home/.config/icsds" ]]; then
             ln -s "$ICSDS_ROOT" "$home/.config/icsds"
+            if [[ "$home" == /root ]]; then
+                chown -h root:root "$home/.config/icsds" 2>/dev/null || true
+            elif id "$VPS_USER" >/dev/null 2>&1; then
+                chown -h "$VPS_USER:$(id -gn "$VPS_USER")" "$home/.config/icsds" 2>/dev/null || true
+            fi
         elif [[ ! -L "$home/.config/icsds" ]]; then
             echo "WARN: $home/.config/icsds exists and is not a symlink. Left unchanged." >&2
         fi
@@ -353,7 +477,14 @@ icsds_remove() {
                 ' "$dest" > "$tmp"
                 mv "$tmp" "$dest"
             fi
-        done < <(find "$home" -type f \( -name 'CLAUDE.md' -o -name 'AGENTS.md' -o -name 'CRUSH.md' -o -name 'GEMINI.md' -o -name 'icsds.md' -o -name 'AGENTS.override.md' \) 2>/dev/null)
+        done < <(printf '%s\n' \
+            "$home/.claude/CLAUDE.md" \
+            "$home/.codex/AGENTS.md" \
+            "$home/.codex/AGENTS.override.md" \
+            "$home/.config/opencode/AGENTS.md" \
+            "$home/.config/crush/CRUSH.md" \
+            "$home/.gemini/GEMINI.md" \
+            "$home/.config/tmuxai/kb/icsds.md")
         [[ -L "$home/.config/icsds" ]] && rm -f "$home/.config/icsds"
     done < <(icsds_homes)
     if [[ "${1:-}" == "--purge" ]]; then
@@ -368,12 +499,26 @@ icsds_main() {
         return 0
     fi
     if [[ "${ICSDS_SOURCE}" == "repo" || -n "${ICSDS_REPO:-}" ]]; then
-        icsds_install_repo || true
+        if ! icsds_install_repo; then
+            install -d -m 755 /var/lib/vps
+            printf 'private template %s@%s failed\n' "${ICSDS_REPO:-}" "${ICSDS_REF:-master}" \
+                > /var/lib/vps/icsds-fetch.warn
+            chmod 644 /var/lib/vps/icsds-fetch.warn
+            echo "WARN: private ICSDS template was not installed. The overall install continues." >&2
+        else
+            rm -f /var/lib/vps/icsds-fetch.warn
+        fi
     else
         icsds_install_vendored
+        rm -f /var/lib/vps/icsds-fetch.warn
     fi
-    icsds_generate
+    if [[ -s "$ICSDS_ROOT/AGENTS.md" ]]; then
+        icsds_generate
+    else
+        echo "WARN: ICSDS tree is not available; adapters were not generated." >&2
+    fi
     echo "ICSDS context: $ICSDS_ROOT"
+    return 0
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then

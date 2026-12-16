@@ -153,6 +153,33 @@ vps_state_upsert() {
     rm -f "$tmp"
 }
 
+# Create or repair a directory the admin user must be able to read.
+# umask 077 would otherwise leave root-owned mode 700 directories.
+vps_prepare_user_dir() {
+    local dir="$1" user="${VPS_USER:-}" group home p
+    [[ -n "$dir" ]] || return 0
+    if [[ -n "$user" ]] && id "$user" >/dev/null 2>&1; then
+        group="$(id -gn "$user")"
+        home="$(getent passwd "$user" | cut -d: -f6)"
+        if ! install -d -m 755 -o "$user" -g "$group" "$dir" 2>/dev/null; then
+            mkdir -p "$dir"
+            chmod 755 "$dir" 2>/dev/null || true
+            return 0
+        fi
+        p="$dir"
+        if [[ -n "$home" ]]; then
+            while [[ "$p" == "$home/"* ]]; do
+                chown "$user:$group" "$p" 2>/dev/null || true
+                chmod 755 "$p" 2>/dev/null || true
+                p="$(dirname "$p")"
+            done
+        fi
+    else
+        mkdir -p "$dir"
+        chmod 755 "$dir" 2>/dev/null || true
+    fi
+}
+
 # Copy one skill. Returns 0 on install or no-op, 2 when skipped (user skill).
 vps_install_owned_skill() {
     local pack="$1" src="$2" dest_root="$3" ref="$4"
@@ -176,10 +203,14 @@ vps_install_owned_skill() {
             return 2
         fi
     fi
-    mkdir -p "$dest_root"
+    vps_prepare_user_dir "$dest_root"
     rm -rf "$dest"
     mkdir -p "$dest"
     cp -a "$src"/. "$dest"/
+    if [[ -n "${VPS_USER:-}" ]] && id "$VPS_USER" >/dev/null 2>&1; then
+        chown -R "$VPS_USER:$(id -gn "$VPS_USER")" "$dest_root" "$dest"
+        chmod 755 "$dest_root" "$dest"
+    fi
     vps_state_upsert "$pack" "$name" "$dest" "$sha" "$ref"
     return 0
 }

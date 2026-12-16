@@ -151,6 +151,7 @@ vps_resolve_inherit() {
         INSTALL_CLAUDE_CODE INSTALL_CLAUDE_STATUSLINE INSTALL_TMUXAI INSTALL_OLLAMA \
         INSTALL_GEMINI_CLI; do
         if [[ "${!name}" == "1" ]]; then
+            # shellcheck disable=SC2034
             INSTALL_TOOLS_EFFECTIVE=1
         fi
     done
@@ -170,6 +171,7 @@ vps_apply_brew_dependencies() {
         need_brew=1
     fi
     if [[ "${SKILLPACK_ECC:-0}" == "1" ]]; then
+        # shellcheck disable=SC2034
         VPS_ENSURE_NODE=1
     fi
     if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" && "${CRUSH_CONFIG_ONLY:-0}" != "1" ]]; then
@@ -279,26 +281,74 @@ vps_plain_checklist() {
     vps_plain_apply_input "$line" "${ids[@]}"
 }
 
+vps_tar_member_name_unsafe() {
+    local name="$1" part
+    local -a parts=()
+    name="${name#./}"
+    while [[ "$name" == */ ]]; do name="${name%/}"; done
+    [[ -z "$name" ]] && return 1
+    [[ "$name" == /* || "$name" == "~"* ]] && return 0
+    IFS='/' read -ra parts <<< "$name"
+    for part in "${parts[@]}"; do
+        [[ "$part" == ".." ]] && return 0
+    done
+    return 1
+}
+
+vps_tar_link_escapes() {
+    local member="$1" target="$2" base combined part
+    local -a parts=() stack=()
+    [[ "$target" == /* || "$target" == "~"* ]] && return 0
+    base="${member%/*}"
+    [[ "$member" != */* ]] && base=""
+    if [[ -n "$base" ]]; then combined="$base/$target"; else combined="$target"; fi
+    IFS='/' read -ra parts <<< "$combined"
+    for part in "${parts[@]}"; do
+        [[ -z "$part" || "$part" == "." ]] && continue
+        if [[ "$part" == ".." ]]; then
+            if [[ ${#stack[@]} -eq 0 ]]; then
+                return 0
+            fi
+            unset 'stack[-1]'
+        else
+            stack+=("$part")
+        fi
+    done
+    return 1
+}
+
 vps_tar_is_safe() {
-    local tarfile="$1" line name target
-    [[ -f "$tarfile" ]] || return 1
+    local tarfile="$1" line type rest member target name
+    [[ -s "$tarfile" ]] || return 1
     while IFS= read -r name; do
-        name="${name#./}"
-        name="${name%/}"
-        [[ -z "$name" ]] && continue
-        if [[ "$name" == /* || "$name" == ".." || "$name" == ../* || "$name" == */.. || "$name" == */../* ]]; then
+        if vps_tar_member_name_unsafe "$name"; then
             echo "ERROR: unsafe path in archive: $name" >&2
             return 1
         fi
-    done < <(tar -tzf "$tarfile")
+    done < <(LC_ALL=C tar -tzf "$tarfile")
     while IFS= read -r line; do
-        [[ "$line" == l* ]] || continue
-        target="${line##* -> }"
-        if [[ "$target" == /* || "$target" == ../* || "$target" == */../* || "$target" == ".." ]]; then
-            echo "ERROR: unsafe symlink in archive: $target" >&2
+        [[ -z "$line" ]] && continue
+        if [[ ! "$line" =~ ^([a-zA-Z-])[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+[0-9,]+[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]+[0-9:]+[[:space:]]+(.*)$ ]]; then
+            echo "ERROR: unreadable archive listing: $line" >&2
             return 1
         fi
-    done < <(tar -tvzf "$tarfile")
+        type="${BASH_REMATCH[1]}"
+        rest="${BASH_REMATCH[2]}"
+        case "$type" in
+            h|b|c)
+                echo "ERROR: unsafe archive member ($type): $rest" >&2
+                return 1
+                ;;
+            l)
+                member="${rest%% -> *}"
+                target="${rest#* -> }"
+                if [[ "$target" == "$rest" ]] || vps_tar_link_escapes "$member" "$target"; then
+                    echo "ERROR: unsafe archive symlink: $member -> $target" >&2
+                    return 1
+                fi
+                ;;
+        esac
+    done < <(LC_ALL=C tar -tvzf "$tarfile")
     return 0
 }
 
@@ -363,7 +413,7 @@ vps_menu_managed_names() {
         BREW_PACKAGES ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF \
         ICSDS_TOKEN_FILE ICSDS_PROJECT_SCAFFOLD_DIR \
         CRUSH_MCP_PROFILE CRUSH_LSP_PROFILE CRUSH_INSTALL_ROOT \
-        VPS_MENU VPS_MENU_UI SKILLPACKS_EXTRA_MANIFEST \
+        VPS_MENU_UI SKILLPACKS_EXTRA_MANIFEST \
         SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC \
         ECC_PROFILE ECC_REF ECC_CLAUDE_HOOKS
 }
@@ -400,10 +450,14 @@ vps_ensure_node_18() {
         major="$(vps_node_major_of "$bin" || echo 0)"
     fi
     if (( major >= 18 )); then
-        echo "Node $($bin -v) is new enough."
-        return 0
-    fi
-    if [[ -n "$bin" ]]; then
+        local npm_beside
+        npm_beside="$(dirname "$bin")/npm"
+        if [[ -x "$npm_beside" ]] || command -v npm >/dev/null 2>&1; then
+            echo "Node $($bin -v) is new enough."
+            return 0
+        fi
+        echo "Node $($bin -v) has no npm beside it."
+    elif [[ -n "$bin" ]]; then
         echo "Node $($bin -v) is older than 18."
     else
         echo "Node is not installed."
@@ -420,11 +474,18 @@ EOF
     local dest="/opt/vps/node" tmp
     echo "Homebrew is off. Installing Node.js 20.19.2 under $dest. /usr/bin/node is not replaced."
     tmp="$(mktemp -d)"
-    curl -fLsS "https://nodejs.org/dist/v20.19.2/node-v20.19.2-linux-x64.tar.xz" \
-        -o "$tmp/node.tar.xz" </dev/null
+    # shellcheck disable=SC2034
+    VPS_NODE_TMP="$tmp"
+    if ! curl -fLsS "https://nodejs.org/dist/v20.19.2/node-v20.19.2-linux-x64.tar.xz" \
+        -o "$tmp/node.tar.xz" </dev/null; then
+        rm -rf "$tmp"
+        unset VPS_NODE_TMP
+        return 1
+    fi
     mkdir -p "$dest"
     tar -xJf "$tmp/node.tar.xz" -C "$dest" --strip-components=1
     rm -rf "$tmp"
+    unset VPS_NODE_TMP
     cat > /etc/profile.d/vps-node.sh <<'EOF'
 if [ -x /opt/vps/node/bin/node ]; then
   case ":$PATH:" in
@@ -582,11 +643,76 @@ vps_menu_state_for() {
     printf '%s' "${state% }"
 }
 
+vps_ui_whiptail() {
+    [[ "${VPS_MENU_ACTIVE_ENGINE:-plain}" == "whiptail" ]] && command -v whiptail >/dev/null 2>&1
+}
+
+vps_ui_input() {
+    local prompt="$1" default="${2:-}" choice rc=0
+    if vps_ui_whiptail; then
+        set +e
+        choice="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --inputbox "$prompt" 10 70 "$default" 3>&1 1>&2 2>&3 </dev/tty)"
+        rc=$?
+        set -e
+        if (( rc == 255 )); then
+            VPS_MENU_ACTIVE_ENGINE=plain
+            return 2
+        fi
+        if (( rc != 0 )); then
+            printf '%s' "$default"
+            return 0
+        fi
+        printf '%s' "$choice"
+        return 0
+    fi
+    return 2
+}
+
+vps_ui_yesno() {
+    local prompt="$1" rc=0
+    if vps_ui_whiptail; then
+        set +e
+        whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --yesno "$prompt" 12 70 </dev/tty
+        rc=$?
+        set -e
+        if (( rc == 255 )); then
+            VPS_MENU_ACTIVE_ENGINE=plain
+            return 2
+        fi
+        return "$rc"
+    fi
+    return 2
+}
+
 # Returns the next screen, "install", or "cancel".
 vps_menu_plain_screen() {
     local screen="$1" line result
     case "$screen" in
         0)
+            if [[ "${VPS_MENU_ACTIVE_ENGINE:-plain}" == "whiptail" ]] && command -v whiptail >/dev/null 2>&1; then
+                local choice rc=0
+                set +e
+                choice="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --menu "Preset" 18 70 6 \
+                    saved "Saved choices" minimal "Minimal" dev "Dev" full-ai "Full AI" custom "Custom" \
+                    3>&1 1>&2 2>&3 </dev/tty)"
+                rc=$?
+                set -e
+                if (( rc == 255 )); then
+                    VPS_MENU_ACTIVE_ENGINE=plain
+                elif (( rc != 0 )); then
+                    VPS_MENU_NEXT=cancel
+                    return 0
+                else
+                    case "$choice" in
+                        minimal) vps_apply_preset minimal ;;
+                        dev) vps_apply_preset dev ;;
+                        full-ai) vps_apply_preset full-ai ;;
+                        custom|saved) ;;
+                    esac
+                    if [[ "${new_config:-0}" == "1" ]]; then VPS_MENU_NEXT=1; else VPS_MENU_NEXT=2; fi
+                    return 0
+                fi
+            fi
             vps_menu_say "VPSsetup ${VPS_SETUP_REF:-main}: preset" \
                 "1 Saved choices" "2 Minimal" "3 Dev" "4 Full AI" "5 Custom" \
                 "Enter a number. A first install defaults to Minimal. A re-run defaults to Saved choices."
@@ -604,9 +730,24 @@ vps_menu_plain_screen() {
                     fi
                     ;;
             esac
-            if [[ "${new_config:-0}" == "1" ]]; then printf '1\n'; else printf '2\n'; fi
+            if [[ "${new_config:-0}" == "1" ]]; then VPS_MENU_NEXT=1; else VPS_MENU_NEXT=2; fi
             ;;
         1)
+            if vps_ui_whiptail; then
+                local answer
+                answer="$(vps_ui_input "Admin username" "${VPS_USER:-maha}")" || true
+                [[ -n "$answer" ]] && VPS_USER="$answer"
+                answer="$(vps_ui_input "Hostname (blank keeps auto)" "${VPS_HOSTNAME:-}")" || true
+                [[ -n "$answer" ]] && VPS_HOSTNAME="$answer"
+                answer="$(vps_ui_input "SSHID" "${SSH_ID:-mahakoala}")" || true
+                [[ -n "$answer" ]] && SSH_ID="$answer"
+                answer="$(vps_ui_input "GitHub key username" "${SSH_GH_USER:-}")" || true
+                [[ -n "$answer" ]] && SSH_GH_USER="$answer"
+                if vps_ui_whiptail; then
+                    VPS_MENU_NEXT=2
+                    return 0
+                fi
+            fi
             vps_menu_say "Admin username [${VPS_USER:-maha}]:"
             line="$(vps_menu_read)"; [[ -n "$line" ]] && VPS_USER="$line"
             vps_menu_say "Hostname [${VPS_HOSTNAME:-auto}]:"
@@ -615,33 +756,39 @@ vps_menu_plain_screen() {
             line="$(vps_menu_read)"; [[ -n "$line" ]] && SSH_ID="$line"
             vps_menu_say "GitHub key username [${SSH_GH_USER:-}]:"
             line="$(vps_menu_read)"; [[ -n "$line" ]] && SSH_GH_USER="$line"
-            printf '2\n'
+            VPS_MENU_NEXT=2
             ;;
         2)
             vps_menu_say "Core hardening is always installed: swap, admin user, SSH keys, SSH hardening, UFW, fail2ban, unattended upgrades, delayed root lockdown."
             VPS_PLAIN_STATE="$(vps_menu_state_for core)"
             result="$(vps_plain_checklist "Core: Tailscale is the only toggle" "tailscale|Install Tailscale")"
             if [[ "$result" == __BACK__ ]]; then
-                if [[ "${new_config:-0}" == "1" ]]; then printf '1\n'; else printf '0\n'; fi
+                if [[ "${new_config:-0}" == "1" ]]; then VPS_MENU_NEXT=1; else VPS_MENU_NEXT=0; fi
                 return 0
             fi
             INSTALL_TAILSCALE=0
             [[ " $result " == *" tailscale "* ]] && INSTALL_TAILSCALE=1
             if [[ "$INSTALL_TAILSCALE" == "1" ]]; then
-                vps_menu_say "Optional Tailscale auth key (blank to authenticate later). It is saved only in bootstrap.env, mode 0600."
-                line="$(vps_menu_read)"
+                if vps_ui_whiptail; then
+                    line="$(vps_ui_input "Optional Tailscale auth key. It is used for this run only and is never written to bootstrap.env." "")" || true
+                else
+                    vps_menu_say "Optional Tailscale auth key (blank to authenticate later). It is used for this run only and is never written to bootstrap.env."
+                    line="$(vps_menu_read)"
+                fi
+                # Used by vps-harden for this run. persist refuses the name.
+                # shellcheck disable=SC2034
                 [[ -n "$line" ]] && TAILSCALE_AUTHKEY="$line"
             fi
-            printf '3\n'
+            VPS_MENU_NEXT=3
             ;;
         3)
             VPS_PLAIN_STATE="$(vps_menu_state_for brew)"
             local -a items=() id
             while IFS= read -r id; do items+=("$id|$id"); done < <(vps_brew_catalog)
             result="$(vps_plain_checklist "Homebrew packages" "${items[@]}")"
-            if [[ "$result" == __BACK__ ]]; then printf '2\n'; return 0; fi
+            if [[ "$result" == __BACK__ ]]; then VPS_MENU_NEXT=2; return 0; fi
             vps_menu_sync_from_selection brew "$result"
-            printf '4\n'
+            VPS_MENU_NEXT=4
             ;;
         4)
             VPS_PLAIN_STATE="$(vps_menu_state_for harness)"
@@ -655,11 +802,40 @@ vps_menu_plain_screen() {
                 "tmuxai|tmuxai" \
                 "gemini|Gemini CLI (off by default)" \
                 "ollama|Ollama")"
-            if [[ "$result" == __BACK__ ]]; then printf '3\n'; return 0; fi
+            if [[ "$result" == __BACK__ ]]; then VPS_MENU_NEXT=3; return 0; fi
             vps_menu_sync_from_selection harness "$result"
-            printf '5\n'
+            VPS_MENU_NEXT=5
             ;;
         5)
+            if vps_ui_whiptail; then
+                local yn=1 answer
+                set +e
+                vps_ui_yesno "Install ICSDS shared context for the chosen harnesses?"
+                yn=$?
+                set -e
+                if vps_ui_whiptail; then
+                    if (( yn == 0 )); then INSTALL_ICSDS=1; else INSTALL_ICSDS=0; fi
+                    if [[ "$INSTALL_ICSDS" == "1" ]]; then
+                        set +e
+                        vps_ui_yesno "Use your private template repo instead of the built-in generic ICSDS?"
+                        yn=$?
+                        set -e
+                        if (( yn == 0 )); then
+                            ICSDS_SOURCE=repo
+                            answer="$(vps_ui_input "Repository" "${ICSDS_REPO:-MahaKoala/icsds-template}")" || true
+                            [[ -n "$answer" ]] && ICSDS_REPO="$answer"
+                            answer="$(vps_ui_input "Ref" "${ICSDS_REF:-master}")" || true
+                            [[ -n "$answer" ]] && ICSDS_REF="$answer"
+                            whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --msgbox \
+                                "Put a read-only token in /etc/vps/icsds.token (chmod 600) or export ICSDS_TOKEN. It is never saved in bootstrap.env." 12 70 </dev/tty || true
+                        else
+                            ICSDS_SOURCE=vendored
+                        fi
+                    fi
+                    VPS_MENU_NEXT=6
+                    return 0
+                fi
+            fi
             vps_menu_say "Install ICSDS shared context? [y/N] (current ${INSTALL_ICSDS:-0})"
             line="$(vps_menu_read)"
             if [[ "$line" =~ ^[Yy] ]]; then INSTALL_ICSDS=1; else INSTALL_ICSDS=0; fi
@@ -677,7 +853,7 @@ vps_menu_plain_screen() {
                     ICSDS_SOURCE=vendored
                 fi
             fi
-            printf '6\n'
+            VPS_MENU_NEXT=6
             ;;
         6)
             VPS_PLAIN_STATE="$(vps_menu_state_for packs)"
@@ -686,9 +862,28 @@ vps_menu_plain_screen() {
                 "vps-ops|VPS ops" \
                 "mattpocock|Matt Pocock skills MIT v1.3.2" \
                 "ecc|Everything Claude Code MIT v2.2.3")"
-            if [[ "$result" == __BACK__ ]]; then printf '5\n'; return 0; fi
+            if [[ "$result" == __BACK__ ]]; then VPS_MENU_NEXT=5; return 0; fi
             vps_menu_sync_from_selection packs "$result"
             if [[ "${SKILLPACK_ECC:-0}" == "1" ]]; then
+                if vps_ui_whiptail; then
+                    local profile="" hooks_rc=1
+                    set +e
+                    profile="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --menu \
+                        "ECC profile. full is about 1000 skills." 18 70 7 \
+                        minimal "minimal" opencode "opencode" core "core (default)" \
+                        developer "developer" security "security" research "research" full "full" \
+                        3>&1 1>&2 2>&3 </dev/tty)"
+                    set -e
+                    [[ -n "$profile" ]] && ECC_PROFILE="$profile"
+                    [[ "$ECC_PROFILE" == "full" ]] && whiptail --title "VPSsetup" --msgbox "ECC profile full is large." 8 60 </dev/tty || true
+                    set +e
+                    vps_ui_yesno "Enable ECC hooks? They run commands automatically."
+                    hooks_rc=$?
+                    set -e
+                    if (( hooks_rc == 0 )); then ECC_CLAUDE_HOOKS=on; else ECC_CLAUDE_HOOKS=off; fi
+                    VPS_MENU_NEXT=7
+                    return 0
+                fi
                 vps_menu_say "ECC profile [${ECC_PROFILE:-core}] (minimal opencode core developer security research full). full is about 1000 skills."
                 line="$(vps_menu_read)"
                 [[ -n "$line" ]] && ECC_PROFILE="$line"
@@ -697,7 +892,7 @@ vps_menu_plain_screen() {
                 line="$(vps_menu_read)"
                 if [[ "$line" =~ ^[Yy] ]]; then ECC_CLAUDE_HOOKS=on; else ECC_CLAUDE_HOOKS=off; fi
             fi
-            printf '7\n'
+            VPS_MENU_NEXT=7
             ;;
         7)
             VPS_PLAIN_STATE="$(vps_menu_state_for extras)"
@@ -705,51 +900,85 @@ vps_menu_plain_screen() {
                 "docker|Docker" \
                 "node-lts|Node LTS via nvm" \
                 "deepseek|Stage DeepSeek Super-Agent source")"
-            if [[ "$result" == __BACK__ ]]; then printf '6\n'; return 0; fi
+            if [[ "$result" == __BACK__ ]]; then VPS_MENU_NEXT=6; return 0; fi
             vps_menu_sync_from_selection extras "$result"
-            printf '8\n'
+            VPS_MENU_NEXT=8
             ;;
         8)
+            if vps_ui_whiptail; then
+                local action="" rc=0
+                whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --msgbox "$(vps_menu_summary)" 24 78 </dev/tty || true
+                set +e
+                action="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --menu "Confirm" 14 60 3 \
+                    install "Install" back "Back" cancel "Cancel" 3>&1 1>&2 2>&3 </dev/tty)"
+                rc=$?
+                set -e
+                if (( rc != 0 )) || [[ "$action" == "cancel" ]]; then
+                    VPS_MENU_NEXT=cancel
+                elif [[ "$action" == "back" ]]; then
+                    VPS_MENU_NEXT=0
+                else
+                    VPS_MENU_NEXT=install
+                fi
+                return 0
+            fi
             vps_menu_summary >/dev/tty
             vps_menu_say "Install, Back, or Cancel? [I/b/c]"
             line="$(vps_menu_read)"
             case "${line,,}" in
-                b|back) printf '0\n' ;;
-                c|cancel) printf 'cancel\n' ;;
-                *) printf 'install\n' ;;
+                b|back) VPS_MENU_NEXT=0 ;;
+                c|cancel) VPS_MENU_NEXT=cancel ;;
+                *) VPS_MENU_NEXT=install ;;
             esac
             ;;
     esac
 }
 
 vps_menu_run() {
-    local engine="${1:-plain}" screen=0 next
+    local engine="${1:-plain}" screen=0
     VPS_MENU_ACTIVE_ENGINE="$engine"
     if [[ "$engine" == "whiptail" ]] && ! command -v whiptail >/dev/null 2>&1; then
         echo "WARN: whiptail is not available; using plain prompts." >&2
         engine=plain
     fi
-    if [[ "$engine" == "whiptail" ]]; then
-        echo "WARN: using plain prompts if whiptail cannot draw this terminal." >&2
-    fi
     while true; do
-        next="$(vps_menu_plain_screen "$screen")" || return 1
-        case "$next" in
+        # Call the screen in this shell. A command substitution would discard
+        # every choice before the summary and before bootstrap.env is written.
+        VPS_MENU_NEXT=""
+        vps_menu_plain_screen "$screen" || return 1
+        case "$VPS_MENU_NEXT" in
             cancel) return 1 ;;
             install) vps_resolve_inherit; vps_apply_brew_dependencies; return 0 ;;
-            *) screen="$next" ;;
+            "") return 1 ;;
+            *) screen="$VPS_MENU_NEXT" ;;
         esac
     done
 }
 
 vps_menu_persist() {
-    local file="$1" name upper
+    local file="$1" name upper tmp line key
     [[ -f "$file" ]] || return 0
+    tmp="$(mktemp)"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)= ]]; then
+            key="${BASH_REMATCH[1]}"
+            upper="${key^^}"
+            if [[ "$upper" == "VPS_MENU" ]]; then
+                continue
+            fi
+            case "$upper" in
+                *KEY*|*TOKEN*|*SECRET*|*PASSWORD*) continue ;;
+            esac
+        fi
+        printf '%s\n' "$line" >> "$tmp"
+    done < "$file"
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
     while IFS= read -r name; do
         [[ -n "$name" ]] || continue
         upper="${name^^}"
         case "$upper" in
-            *TOKEN*|*SECRET*) continue ;;
+            *KEY*|*TOKEN*|*SECRET*|*PASSWORD*|VPS_MENU) continue ;;
         esac
         if [[ -n "${!name+x}" ]]; then
             persist_env_assignment "$file" "$name" "${!name}"

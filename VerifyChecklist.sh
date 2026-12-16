@@ -462,6 +462,9 @@ if [[ "${INSTALL_ICSDS:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" ]]; then
         warn "icsds symlink is missing for ${VPS_USER:-the admin user}"
     fi
 fi
+if [[ -s /var/lib/vps/icsds-fetch.warn ]]; then
+    warn "ICSDS private template fetch failed: $(head -n 1 /var/lib/vps/icsds-fetch.warn)"
+fi
 if grep -qE '^[[:space:]]*ICSDS_TOKEN=' /etc/vps/bootstrap.env 2>/dev/null; then
     fail "ICSDS_TOKEN is present in bootstrap.env"
 fi

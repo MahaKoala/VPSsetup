@@ -25,14 +25,16 @@ The installer downloads the tag tarball, checks the commit, and copies each `SKI
 - Flags: `SKILLPACK_ECC=1`, `ECC_PROFILE` (default `core`), `ECC_REF`, `ECC_CLAUDE_HOOKS` (default `off`)
 - Checkout: `/opt/vps/skillpacks/ecc@v2.2.3`
 
-ECC's own `install.sh` is run as the admin user, not root. It installs npm dependencies with `--ignore-scripts`. Profiles are `minimal`, `opencode`, `core`, `developer`, `security`, `research`, and `full`. `full` is about 1000 skills and the menu warns before you choose it.
+ECC's own `install.sh` is run as the admin user, not root. The checkout gets `npm install --ignore-scripts` before the OpenCode plugin is built. Every target that accepts hooks is passed `--no-hooks` unless `ECC_CLAUDE_HOOKS=on` (or `1`), which passes `--enable-hooks`. Profiles are `minimal`, `opencode`, `core`, `developer`, `security`, `research`, and `full`. `full` is about 1000 skills and the menu warns before you choose it.
 
 | Selected harness | ECC target |
 |---|---|
-| Claude Code | `claude` (`--no-hooks` unless `ECC_CLAUDE_HOOKS=on`) |
+| Claude Code | `claude` |
 | Codex | `codex` |
 | Gemini CLI | `gemini` |
 | opencode | `opencode` |
 | Crush, tmuxai | no ECC target. Skills listed by `install-plan.js --profile <profile> --json` are copied. tmuxai is skipped while its skills are disabled. |
 
-Choosing ECC turns Homebrew on and installs the `node` formula when `node` is not already available. That install is not written back into `BREW_PACKAGES`.
+Choosing ECC turns Homebrew on and installs Node.js 18 or newer. Homebrew `node` is preferred. If Homebrew is off, Node.js 20.19.2 is unpacked to `/opt/vps/node` and the distro `nodejs` package is left in place. Installers are run with that binary on `PATH`, because `sudo` would otherwise hide it. The Node install is not written back into `BREW_PACKAGES`.
+
+`icsds-core` and `vps-ops` are copied into each selected harness skills directory with the same no-clobber manifest as the third-party packs. Gemini CLI itself is `npm i -g @google/gemini-cli` when `INSTALL_GEMINI_CLI=1`, using that same Node.
