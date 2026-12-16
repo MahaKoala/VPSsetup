@@ -120,7 +120,7 @@ if [[ "${INSTALL_TOOLS:-0}" == "1" && "${INSTALL_BREW:-0}" != "1" ]]; then
 fi
 
 echo "Downloading shared standalone worker scripts from $BASE"
-for script in vps-swap.sh vps-bootstrap.sh vps-harden.sh vps-finalize-lockdown.sh vps-fail2ban-allowlist-expire.sh vps-tools.sh VerifyChecklist.sh; do
+for script in vps-swap.sh vps-bootstrap.sh vps-harden.sh vps-finalize-lockdown.sh vps-fail2ban-allowlist-expire.sh vps-fail2ban-ignore-jump.sh vps-tools.sh VerifyChecklist.sh; do
     download "$script" "/usr/local/sbin/$script"
     chmod 700 "/usr/local/sbin/$script"
     bash -n "/usr/local/sbin/$script"

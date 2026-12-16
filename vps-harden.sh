@@ -34,6 +34,7 @@ source "$ENV_FILE"
 : "${FAIL2BAN_IGNOREIP:=108.227.210.79}"
 : "${FAIL2BAN_IGNOREIP_UNTIL:=2027-03-15}"
 : "${FAIL2BAN_IGNORE_TAILNET:=1}"
+: "${FAIL2BAN_IGNORE_HOSTS:=jump.mahakoala.net}"
 : "${ENABLE_UNATTENDED:=1}"
 : "${UNATTENDED_AUTOREBOOT:=true}"
 : "${UNATTENDED_AUTOREBOOT_TIME:=03:30}"
@@ -512,7 +513,9 @@ sync_fail2ban_owner_allowlist() {
     if [[ "${1:-}" == "--off" ]]; then
         echo "fail2ban allow-lists removed (fail2ban disabled)."
         remove_fail2ban_allowlist_job
-        rm -f "$tailnet_file"
+        rm -f "$tailnet_file" \
+            "${FAIL2BAN_JUMP_FILE:-/etc/fail2ban/jail.d/02-jump-ignorecommand.conf}" \
+            "${FAIL2BAN_IGNORE_HOSTS_FILE:-/etc/vps/fail2ban-ignore-hosts.env}"
         return 0
     fi
 
@@ -568,6 +571,49 @@ sync_fail2ban_owner_allowlist() {
     else
         rm -f "$tailnet_file"
         echo "fail2ban tailnet allow-list removed."
+    fi
+
+    # Dynamic jump-host allow. ignorecommand is not an ignoreip value, so a
+    # later jail.d file can set it without replacing the union above.
+    # Empty FAIL2BAN_IGNORE_HOSTS disables it. The owner expiry job does not
+    # delete this file.
+    local jump_file hosts_env jump_src jump_dst hosts_value
+    jump_file="${FAIL2BAN_JUMP_FILE:-/etc/fail2ban/jail.d/02-jump-ignorecommand.conf}"
+    hosts_env="${FAIL2BAN_IGNORE_HOSTS_FILE:-/etc/vps/fail2ban-ignore-hosts.env}"
+    jump_dst="${FAIL2BAN_IGNORE_JUMP_BIN:-/usr/local/sbin/vps-fail2ban-ignore-jump}"
+    if [[ -v FAIL2BAN_IGNORE_HOSTS ]]; then
+        hosts_value="$FAIL2BAN_IGNORE_HOSTS"
+    else
+        hosts_value="jump.mahakoala.net"
+    fi
+    if [[ "${1:-}" != "--off" && -n "$hosts_value" ]]; then
+        jump_src="${FAIL2BAN_IGNORE_JUMP_SRC:-}"
+        if [[ -z "$jump_src" ]]; then
+            jump_src="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)/vps-fail2ban-ignore-jump.sh"
+        fi
+        if [[ -f "$jump_src" ]]; then
+            install -d -m 755 "$(dirname "$jump_dst")" "$(dirname "$hosts_env")" "$(dirname "$jump_file")"
+            if [[ "$jump_src" != "$jump_dst" ]]; then
+                install -m 755 "$jump_src" "$jump_dst"
+            fi
+            printf 'FAIL2BAN_IGNORE_HOSTS=%q\n' "$hosts_value" > "$hosts_env"
+            chmod 600 "$hosts_env"
+            cat > "$jump_file" <<'EOF'
+[DEFAULT]
+ignorecommand = /usr/local/sbin/vps-fail2ban-ignore-jump <ip>
+EOF
+            # If the binary is not in the default location (tests), point at it.
+            if [[ "$jump_dst" != /usr/local/sbin/vps-fail2ban-ignore-jump ]]; then
+                printf '[DEFAULT]\nignorecommand = %s <ip>\n' "$jump_dst" > "$jump_file"
+            fi
+            chmod 644 "$jump_file"
+            echo "fail2ban jump-host ignorecommand enabled for: ${hosts_value}"
+        else
+            echo "ERROR: ${jump_src} is missing; jump-host ignorecommand not installed." >&2
+        fi
+    else
+        rm -f "$jump_file" "$hosts_env"
+        echo "fail2ban jump-host ignorecommand disabled."
     fi
 
     if (( ! owner_active )); then

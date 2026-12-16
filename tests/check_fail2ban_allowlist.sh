@@ -19,6 +19,10 @@ run_sync() {
     FAIL2BAN_CRON_FILE="$tmp/cron" \
     FAIL2BAN_UNIT_DIR="$tmp/units" \
     FAIL2BAN_EXPIRE_SCRIPT="$tmp/expire-installed.sh" \
+    FAIL2BAN_JUMP_FILE="$tmp/02-jump-ignorecommand.conf" \
+    FAIL2BAN_IGNORE_HOSTS_FILE="$tmp/ignore-hosts.env" \
+    FAIL2BAN_IGNORE_JUMP_BIN="$tmp/vps-fail2ban-ignore-jump" \
+    FAIL2BAN_IGNORE_JUMP_SRC="$ROOT/vps-fail2ban-ignore-jump.sh" \
     FAIL2BAN_TAILNET_FILE="$tmp/01-tailnet-allowlist.conf" \
     FAIL2BAN_IGNOREIP="108.227.210.79" \
     FAIL2BAN_IGNOREIP_UNTIL="2027-03-15" \
@@ -36,6 +40,11 @@ run_sync 2026-12-15
 grep -q '^\[DEFAULT\]$' "$tmp/00-owner-allowlist.conf"
 grep -qx "ignoreip = ${union}" "$tmp/00-owner-allowlist.conf"
 grep -qx "ignoreip = ${union}" "$tmp/01-tailnet-allowlist.conf"
+grep -q '^ignorecommand = ' "$tmp/02-jump-ignorecommand.conf"
+if grep -q '^ignoreip ' "$tmp/02-jump-ignorecommand.conf"; then
+    echo "FAIL: jump ignorecommand file also sets ignoreip" >&2
+    exit 1
+fi
 echo "PASS: owner+tailnet union written before 2027-03-15 (both jail.d files)"
 
 run_sync 2027-03-14
@@ -100,6 +109,25 @@ bash "$tmp/expire.sh"
 [[ ! -e "$tmp/cron" ]]
 [[ ! -e "$tmp/units/vps-fail2ban-allowlist.timer" ]]
 [[ ! -e "$tmp/expire.sh" ]]
+printf '%s\n' '[DEFAULT]' 'ignorecommand = /usr/local/sbin/vps-fail2ban-ignore-jump <ip>' > "$tmp/02-jump-ignorecommand.conf"
+printf 'FAIL2BAN_IGNORE_HOSTS=%q\n' 'jump.mahakoala.net' > "$tmp/ignore-hosts.env"
+# The expiry job above already ran; re-check that a sibling jump file is not
+# in its delete list by running a fresh copy against the same directory.
+cp "$ROOT/vps-fail2ban-allowlist-expire.sh" "$tmp/expire-keep.sh"
+chmod 700 "$tmp/expire-keep.sh"
+printf '%s\n' '[DEFAULT]' "ignoreip = ${union}" > "$tmp/00-owner-allowlist.conf"
+FAIL2BAN_ALLOWLIST_FILE="$tmp/00-owner-allowlist.conf" \
+FAIL2BAN_TAILNET_FILE="$tmp/01-tailnet-allowlist.conf" \
+FAIL2BAN_ALLOWLIST_STATE="$tmp/state.env" \
+FAIL2BAN_CRON_FILE="$tmp/cron" \
+FAIL2BAN_UNIT_DIR="$tmp/units" \
+FAIL2BAN_IGNOREIP_UNTIL="2027-03-15" \
+FAIL2BAN_IGNORE_TAILNET=1 \
+FAIL2BAN_NOW="2027-03-15" \
+FAIL2BAN_SKIP_SYSTEMCTL=1 \
+bash "$tmp/expire-keep.sh"
+[[ -f "$tmp/02-jump-ignorecommand.conf" ]]
+[[ -f "$tmp/ignore-hosts.env" ]]
 grep -qx "ignoreip = ${tailnet_only}" "$tmp/01-tailnet-allowlist.conf"
 if grep -q '108.227.210.79' "$tmp/01-tailnet-allowlist.conf"; then
     echo "FAIL: expiry job left the owner IP in the tailnet file" >&2
