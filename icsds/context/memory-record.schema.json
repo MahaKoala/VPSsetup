@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://icsds.local/schemas/memory-record.schema.json",
+  "title": "ICSDS memory record",
+  "description": "Durable memory record per ICSDS v0.1.0. Canonical source stays in Git/DB; indexes are derived and rebuildable.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_id", "kind", "tenant_id", "subject", "source",
+    "confidence", "status", "revision", "acl", "created_at", "retention_days"
+  ],
+  "properties": {
+    "record_id":      { "type": "string", "minLength": 1 },
+    "kind":           { "type": "string", "enum": ["semantic", "episodic", "procedural", "checkpoint"] },
+    "tenant_id":      { "type": "string" },
+    "subject":        { "type": "string" },
+    "content":        { "type": "string" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uri"],
+      "properties": {
+        "uri":      { "type": "string" },
+        "revision": { "type": "string" }
+      }
+    },
+    "confidence":     { "type": "number", "minimum": 0, "maximum": 1 },
+    "status":         { "type": "string", "enum": ["active", "superseded", "tombstoned"] },
+    "revision":       { "type": "integer", "minimum": 1 },
+    "acl":            { "type": "array", "items": { "type": "string" } },
+    "created_at":     { "type": "string", "format": "date-time" },
+    "retention_days": { "type": "integer", "minimum": 0 },
+    "expires_at":     { "type": "string", "format": "date-time" },
+    "supersedes":     { "type": ["string", "null"] },
+    "evidence":       { "type": "array", "items": { "type": "string" } }
+  },
+  "patternProperties": { "^x-": {} }
+}

@@ -830,7 +830,7 @@ if bool "$INSTALL_TAILSCALE"; then
 
             if (( ts_rc == 0 )); then
                 # Scrub the auth key from disk so VPS snapshots/images don't leak it.
-                sed -i -E 's|^TAILSCALE_AUTHKEY=.*|TAILSCALE_AUTHKEY=""|' "$ENV_FILE"
+                sed -i -E '/^[[:space:]]*TAILSCALE_AUTHKEY=/d' "$ENV_FILE"
                 printf '[STATUS] ok|tailscale up|joined as %s\n' "$TS_HOST"
 
                 # Show the operator their tailnet IPs so they can ssh-via-tailnet
@@ -856,8 +856,8 @@ if bool "$INSTALL_TAILSCALE"; then
                 echo "  - existing tailscale state conflicts; try: sudo tailscale logout && re-run"
                 echo
                 echo "  Generate a fresh key at: https://login.tailscale.com/admin/settings/keys"
-                echo "  Edit /etc/vps/bootstrap.env to set TAILSCALE_AUTHKEY=<new-key>, then:"
-                echo "    sudo /usr/local/sbin/vps-harden.sh"
+                echo "  Pass a fresh key in the environment for one run. It is not saved in bootstrap.env:"
+                echo "    sudo env TAILSCALE_AUTHKEY=<new-key> /usr/local/sbin/vps-harden.sh"
             fi
         else
             if [[ -n "$(tailscale ip -4 2>/dev/null)" ]]; then

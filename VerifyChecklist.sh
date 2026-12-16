@@ -444,6 +444,73 @@ if [[ "$INSTALL_VIBECODE_CRUSH" == "1" ]]; then
     fi
 fi
 
+if [[ "${INSTALL_ICSDS:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" ]]; then
+    section "Agent context (ICSDS)"
+    if [[ -s /etc/vps/icsds/AGENTS.md ]]; then
+        ok "ICSDS AGENTS.md is present"
+    else
+        warn "ICSDS AGENTS.md is missing"
+    fi
+    if [[ -f /etc/vps/icsds/ICSDS_SOURCE ]]; then
+        ok "ICSDS source recorded"
+    else
+        warn "ICSDS source file is missing"
+    fi
+    if [[ -L "${user_home:-}/.config/icsds" ]]; then
+        ok "icsds symlink is present"
+    else
+        warn "icsds symlink is missing for ${VPS_USER:-the admin user}"
+    fi
+fi
+if [[ -s /var/lib/vps/icsds-fetch.warn ]]; then
+    warn "ICSDS private template fetch failed: $(head -n 1 /var/lib/vps/icsds-fetch.warn)"
+fi
+if grep -qE '^[[:space:]]*ICSDS_TOKEN=' /etc/vps/bootstrap.env 2>/dev/null; then
+    fail "ICSDS_TOKEN is present in bootstrap.env"
+fi
+if grep -q 'ICSDS_TOKEN=' /var/log/vps-bootstrap.log 2>/dev/null; then
+    fail "ICSDS_TOKEN is present in the install log"
+fi
+
+if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" ]]; then
+    section "Third-party skillpacks"
+    state_file="${VPS_SKILLPACK_STATE:-/var/lib/vps/skillpacks/installed.tsv}"
+    if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" ]]; then
+        if [[ -f "$state_file" ]] && grep -q $'^mattpocock\t' "$state_file"; then
+            ok "mattpocock/skills recorded at ${MATTPOCOCK_SKILLS_REF:-v1.3.2}"
+        else
+            warn "mattpocock/skills selected but not recorded in $state_file"
+        fi
+        if [[ "${MATTPOCOCK_SKILLS_REF:-v1.3.2}" != "v1.3.2" ]]; then
+            warn "MATTPOCOCK_SKILLS_REF is ${MATTPOCOCK_SKILLS_REF}, pin is v1.3.2"
+        fi
+    fi
+    if [[ "${SKILLPACK_ECC:-0}" == "1" ]]; then
+        ecc_dir="/opt/vps/skillpacks/ecc@${ECC_REF:-v2.2.3}"
+        if [[ -d "$ecc_dir/.git" ]]; then
+            ecc_head="$(git -C "$ecc_dir" rev-parse HEAD 2>/dev/null || true)"
+            if [[ "${ECC_REF:-v2.2.3}" == "v2.2.3" && "$ecc_head" == "c05b2d6614f62f6db0047669aa4eefb223d478f9" ]]; then
+                ok "ECC checkout matches v2.2.3"
+            else
+                warn "ECC checkout ${ecc_head:-missing} does not match the v2.2.3 pin"
+            fi
+        else
+            warn "ECC selected but $ecc_dir is not a git checkout"
+        fi
+        if [[ "${ECC_CLAUDE_HOOKS:-off}" != "off" && "${ECC_CLAUDE_HOOKS}" != "0" ]]; then
+            warn "ECC Claude hooks are enabled; they run commands automatically"
+        else
+            ok "ECC Claude hooks are off"
+        fi
+    fi
+fi
+if [[ -s /var/lib/vps/skillpack.warn ]]; then
+    section "Skillpack warnings"
+    while IFS= read -r line; do
+        [[ -n "$line" ]] && warn "$line"
+    done < /var/lib/vps/skillpack.warn
+fi
+
 # ============================================================
 # Listening ports (info only)
 # ============================================================

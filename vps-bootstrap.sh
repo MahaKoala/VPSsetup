@@ -81,7 +81,14 @@ preserve_option_flags() {
         INSTALL_BREW INSTALL_BREW_PACKAGES INSTALL_TOOLS INSTALL_VIBECODE_CRUSH
         STAGE_DEEPSEEK_SUPERAGENT INSTALL_TAILSCALE INSTALL_NODE_LTS INSTALL_DOCKER
         CRUSH_MCP_PROFILE CRUSH_LSP_PROFILE CRUSH_INSTALL_ROOT CRUSH_CONFIG_ONLY
-        CRUSH_OVERWRITE_COMMANDS CRUSH_INSTALL_BIN CRUSH_SETUP_REF
+        CRUSH_OVERWRITE_COMMANDS CRUSH_INSTALL_BIN CRUSH_SETUP_REF \
+        SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC ECC_PROFILE \
+        ECC_REF ECC_CLAUDE_HOOKS VPS_MENU VPS_MENU_UI INSTALL_GEMINI_CLI \
+        INSTALL_CLI_TOOLS INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_CODEX \
+        INSTALL_CLAUDE_CODE INSTALL_CLAUDE_STATUSLINE INSTALL_TMUXAI INSTALL_OLLAMA \
+        ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF ICSDS_TOKEN_FILE \
+        ICSDS_PROJECT_SCAFFOLD_DIR \
+        INSTALL_ICSDS INSTALL_SKILLPACKS
     )
     if [[ "$phase" == capture ]]; then
         _VPS_OPT_NAMES=()
@@ -107,7 +114,17 @@ preserve_option_flags() {
 }
 
 persist_env_assignment() {
-    local file="$1" name="$2" value="$3" tmp line
+    local file="$1" name="$2" value="$3" tmp line upper
+    upper="${name^^}"
+    case "$upper" in
+        VPS_MENU)
+            return 0
+            ;;
+        *KEY*|*TOKEN*|*SECRET*|*PASSWORD*)
+            echo "ERROR: refusing to persist ${name}" >&2
+            return 0
+            ;;
+    esac
     [[ -f "$file" ]] || return 0
     tmp="$(mktemp)"
     while IFS= read -r line || [[ -n "$line" ]]; do
@@ -474,6 +491,14 @@ for pkg in $BREW_PACKAGES; do
   fi
 done
 EOF
+    fi
+fi
+
+if [[ "${SKILLPACK_ECC:-0}" == "1" || "${VPS_ENSURE_NODE:-0}" == "1" || "${INSTALL_CODEX:-0}" == "1" || "${INSTALL_GEMINI_CLI:-0}" == "1" ]]; then
+    if [[ -f /usr/local/lib/vpssetup/vps-menu.sh ]]; then
+        # shellcheck disable=SC1091
+        source /usr/local/lib/vpssetup/vps-menu.sh
+        vps_ensure_node_18
     fi
 fi
 

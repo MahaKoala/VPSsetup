@@ -34,6 +34,31 @@ OPTION_FLAG_NAMES=(
     CRUSH_OVERWRITE_COMMANDS
     CRUSH_INSTALL_BIN
     CRUSH_SETUP_REF
+    INSTALL_CLI_TOOLS
+    INSTALL_OPENCODE
+    INSTALL_CRUSH_CLI
+    INSTALL_CODEX
+    INSTALL_CLAUDE_CODE
+    INSTALL_CLAUDE_STATUSLINE
+    INSTALL_TMUXAI
+    INSTALL_OLLAMA
+    SKILLPACK_MATTPOCOCK
+    MATTPOCOCK_SKILLS_REF
+    SKILLPACK_ECC
+    ECC_PROFILE
+    ECC_REF
+    ECC_CLAUDE_HOOKS
+    VPS_MENU
+    VPS_MENU_UI
+    INSTALL_GEMINI_CLI
+    INSTALL_ICSDS
+    ICSDS_SCOPE
+    ICSDS_SOURCE
+    ICSDS_REPO
+    ICSDS_REF
+    ICSDS_TOKEN_FILE
+    ICSDS_PROJECT_SCAFFOLD_DIR
+    INSTALL_SKILLPACKS
 )
 OPTION_FLAG_EXPLICIT=()
 OPTION_FLAG_VALUES=()
@@ -65,6 +90,15 @@ cleanup_init() {
     fi
     if [[ -n "$template" ]]; then
         rm -f "$template" || true
+    fi
+    if [[ -n "${_top:-}" ]]; then
+        rm -rf "$_top" || true
+    fi
+    if [[ -n "${_archive:-}" ]]; then
+        rm -f "$_archive" || true
+    fi
+    if [[ -n "${VPS_NODE_TMP:-}" ]]; then
+        rm -rf "$VPS_NODE_TMP" || true
     fi
     # Unset means this process is not the installer (unit tests call the trap
     # directly). The installer sets the marker to 0 until the body finishes.
@@ -132,9 +166,53 @@ apply_explicit_options() {
     fi
 }
 
+# Names that must never be stored in bootstrap.env. VPS_MENU is a per-run switch.
+# The match is the variable name, so TAILSCALE_AUTHKEY and any KEY, TOKEN,
+# SECRET, or PASSWORD name is dropped and stripped again on the next run.
+vps_env_name_forbidden() {
+    local upper="${1^^}"
+    [[ "$upper" == "VPS_MENU" ]] && return 0
+    case "$upper" in
+        *KEY*|*TOKEN*|*SECRET*|*PASSWORD*) return 0 ;;
+    esac
+    return 1
+}
+
+vps_strip_forbidden_env() {
+    local file="$1" tmp line key upper
+    [[ -f "$file" ]] || return 0
+    tmp="$(mktemp)"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)= ]]; then
+            key="${BASH_REMATCH[1]}"
+            upper="${key^^}"
+            if [[ "$upper" == "VPS_MENU" ]]; then
+                continue
+            fi
+            case "$upper" in
+                *KEY*|*TOKEN*|*SECRET*|*PASSWORD*) continue ;;
+            esac
+        fi
+        printf '%s\n' "$line" >> "$tmp"
+    done < "$file"
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
+    chmod 600 "$file"
+}
+
 # Replace every assignment of one name and append a single shell-quoted value.
 persist_env_assignment() {
-    local file="$1" name="$2" value="$3" tmp line
+    local file="$1" name="$2" value="$3" tmp line upper
+    upper="${name^^}"
+    case "$upper" in
+        VPS_MENU)
+            return 0
+            ;;
+        *KEY*|*TOKEN*|*SECRET*|*PASSWORD*)
+            echo "ERROR: refusing to persist ${name}" >&2
+            return 0
+            ;;
+    esac
     [[ -f "$file" ]] || return 0
     tmp="$(mktemp)"
     while IFS= read -r line || [[ -n "$line" ]]; do
@@ -161,6 +239,79 @@ persist_option_flags() {
     if [[ "${INSTALL_TOOLS:-0}" == "1" ]]; then
         persist_env_assignment "$file" INSTALL_BREW_PACKAGES "$INSTALL_BREW_PACKAGES"
     fi
+}
+
+# Reject absolute paths, any ".." path component, hard links, device files,
+# and symlinks whose target resolves outside the archive tree.
+vps_archive_member_name_unsafe() {
+    local name="$1" part
+    local -a parts=()
+    name="${name#./}"
+    while [[ "$name" == */ ]]; do name="${name%/}"; done
+    [[ -z "$name" ]] && return 1
+    [[ "$name" == /* || "$name" == "~"* ]] && return 0
+    IFS='/' read -ra parts <<< "$name"
+    for part in "${parts[@]}"; do
+        [[ "$part" == ".." ]] && return 0
+    done
+    return 1
+}
+
+vps_archive_link_escapes() {
+    local member="$1" target="$2" base combined part
+    local -a parts=() stack=()
+    [[ "$target" == /* || "$target" == "~"* ]] && return 0
+    base="${member%/*}"
+    [[ "$member" != */* ]] && base=""
+    if [[ -n "$base" ]]; then combined="$base/$target"; else combined="$target"; fi
+    IFS='/' read -ra parts <<< "$combined"
+    for part in "${parts[@]}"; do
+        [[ -z "$part" || "$part" == "." ]] && continue
+        if [[ "$part" == ".." ]]; then
+            if [[ ${#stack[@]} -eq 0 ]]; then
+                return 0
+            fi
+            unset 'stack[-1]'
+        else
+            stack+=("$part")
+        fi
+    done
+    return 1
+}
+
+vps_archive_is_safe() {
+    local tarfile="$1" name line type rest member target
+    [[ -s "$tarfile" ]] || return 1
+    while IFS= read -r name; do
+        if vps_archive_member_name_unsafe "$name"; then
+            echo "ERROR: unsafe archive path: $name" >&2
+            return 1
+        fi
+    done < <(LC_ALL=C tar -tzf "$tarfile")
+    while IFS= read -r line; do
+        [[ -z "$line" ]] && continue
+        if [[ ! "$line" =~ ^([a-zA-Z-])[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+[0-9,]+[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]+[0-9:]+[[:space:]]+(.*)$ ]]; then
+            echo "ERROR: unreadable archive listing: $line" >&2
+            return 1
+        fi
+        type="${BASH_REMATCH[1]}"
+        rest="${BASH_REMATCH[2]}"
+        case "$type" in
+            h|b|c)
+                echo "ERROR: unsafe archive member ($type): $rest" >&2
+                return 1
+                ;;
+            l)
+                member="${rest%% -> *}"
+                target="${rest#* -> }"
+                if [[ "$target" == "$rest" ]] || vps_archive_link_escapes "$member" "$target"; then
+                    echo "ERROR: unsafe archive symlink: $member -> $target" >&2
+                    return 1
+                fi
+                ;;
+        esac
+    done < <(LC_ALL=C tar -tvzf "$tarfile")
+    return 0
 }
 
 download() {
@@ -278,11 +429,14 @@ if [[ "$NONINTERACTIVE" != "1" && "$new_config" == "1" && -r /dev/tty && -w /dev
     interactive=1
 fi
 
-if (( interactive )); then
+# The menu asks these questions itself. The older plain prompts stay only
+# when the menu is turned off, so a whiptail run is not mixed with read -p.
+if (( interactive )) && [[ "${VPS_MENU:-auto}" == "0" ]]; then
     echo "Press Enter to keep defaults. All actions are confirmed before execution."
     read -r -p "Linux admin username [$VPS_USER]: " answer </dev/tty
     VPS_USER="${answer:-$VPS_USER}"
     read -r -p "Hostname [auto-detect]: " answer </dev/tty
+    # shellcheck disable=SC2034
     [[ -n "$answer" ]] && VPS_HOSTNAME="$answer"
     read -r -p "SSHID identifier [$SSH_ID]: " answer </dev/tty
     SSH_ID="${answer:-$SSH_ID}"
@@ -336,6 +490,62 @@ if [[ "${INSTALL_TOOLS:-0}" == "1" && "${INSTALL_BREW:-0}" != "1" ]]; then
     exit 1
 fi
 
+_vps_lib_dir="${VPS_LIB_DIR:-/usr/local/lib/vpssetup}"
+mkdir -p "$_vps_lib_dir"
+_script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
+if [[ -f "$_script_dir/lib/vps-menu.sh" ]]; then
+    cp -f "$_script_dir/lib/vps-menu.sh" "$_script_dir/lib/vps-thirdparty-skills.sh" "$_vps_lib_dir/" 2>/dev/null || true
+    if [[ -d "$_script_dir/icsds" ]]; then
+        mkdir -p /usr/local/share/vpssetup
+        rm -rf /usr/local/share/vpssetup/icsds /usr/local/share/vpssetup/skillpacks
+        cp -a "$_script_dir/icsds" "$_script_dir/skillpacks" /usr/local/share/vpssetup/
+    fi
+else
+    # The context files ride in the GitHub archive of this same ref. A separate
+    # committed tarball would be a second copy that can drift from these files.
+    # The archive is still checked for absolute paths, "..", hard links,
+    # device files, and symlinks that resolve outside the tree.
+    _archive="$(mktemp)"
+    if curl -fLsS "https://github.com/MahaKoala/VPSsetup/archive/refs/heads/${VPS_SETUP_REF}.tar.gz" \
+        -o "$_archive" </dev/null || \
+       curl -fLsS "https://github.com/MahaKoala/VPSsetup/archive/refs/tags/${VPS_SETUP_REF}.tar.gz" \
+        -o "$_archive" </dev/null; then
+        if vps_archive_is_safe "$_archive"; then
+            _top="$(mktemp -d)"
+            tar -xzf "$_archive" -C "$_top"
+            _root="$(find "$_top" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+            mkdir -p "$_vps_lib_dir" /usr/local/share/vpssetup
+            cp -f "$_root/lib/"*.sh "$_vps_lib_dir/" 2>/dev/null || true
+            rm -rf /usr/local/share/vpssetup/icsds /usr/local/share/vpssetup/skillpacks
+            cp -a "$_root/icsds" "$_root/skillpacks" /usr/local/share/vpssetup/ 2>/dev/null || true
+            rm -rf "$_top"
+        else
+            echo "WARN: context archive for ${VPS_SETUP_REF} failed the path check." >&2
+        fi
+    else
+        echo "WARN: context archive for ${VPS_SETUP_REF} was not downloaded. Menu and ICSDS stay on built-in prompts." >&2
+    fi
+    rm -f "$_archive"
+    for _lib in lib/vps-menu.sh lib/vps-thirdparty-skills.sh; do
+        curl -fLsS --retry 3 --connect-timeout 10 --max-time 120 \
+            "$BASE/$_lib" -o "$_vps_lib_dir/${_lib##*/}" </dev/null \
+            || echo "WARN: $_lib is not at ${VPS_SETUP_REF}; continuing without it." >&2
+    done
+fi
+if [[ -f "$_vps_lib_dir/vps-menu.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$_vps_lib_dir/vps-menu.sh"
+    vps_apply_preset "${VPS_PRESET:-}"
+    apply_explicit_options
+    _menu_engine="$(vps_menu_engine)"
+    if [[ "$_menu_engine" != none ]]; then
+        vps_menu_run "$_menu_engine" || exit 1
+        VPS_MENU_INSTALLED=1
+    fi
+    vps_resolve_inherit
+    vps_apply_brew_dependencies
+fi
+
 worker_scripts=(
     vps-swap.sh
     vps-bootstrap.sh
@@ -344,6 +554,8 @@ worker_scripts=(
     vps-fail2ban-allowlist-expire.sh
     vps-fail2ban-ignore-jump.sh
     vps-tools.sh
+    vps-skillpacks.sh
+    vps-icsds.sh
     VerifyChecklist.sh
 )
 if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" ]]; then
@@ -364,6 +576,9 @@ if [[ "$new_config" == "1" ]]; then
     while IFS= read -r name; do
         [[ -n "$name" ]] || continue
         [[ "$name" == "VPS_SETUP_REF" ]] && continue
+        if vps_env_name_forbidden "$name"; then
+            continue
+        fi
         printf '%s=%q\n' "$name" "${!name}" >> "$ENV_FILE"
     done < <(awk -F= '/^[A-Z][A-Z0-9_]*=/{print $1}' "$template")
     printf 'VPS_SETUP_REF=%q\n' "$VPS_SETUP_REF" >> "$ENV_FILE"
@@ -373,6 +588,23 @@ if (( VPS_SETUP_REF_EXPLICIT )); then
     persist_setup_ref "$ENV_FILE" "$VPS_SETUP_REF"
 fi
 persist_option_flags "$ENV_FILE"
+for _persist_name in SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC \
+    ECC_PROFILE ECC_REF ECC_CLAUDE_HOOKS INSTALL_BREW INSTALL_GEMINI_CLI \
+    INSTALL_ICSDS ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF ICSDS_TOKEN_FILE \
+    INSTALL_SKILLPACKS VPS_MENU_UI; do
+    upper="${_persist_name^^}"
+    case "$upper" in
+        *KEY*|*TOKEN*|*SECRET*|*PASSWORD*|VPS_MENU) continue ;;
+    esac
+    if [[ -n "${!_persist_name+x}" ]]; then
+        persist_env_assignment "$ENV_FILE" "$_persist_name" "${!_persist_name}"
+    fi
+done
+unset _persist_name upper
+if declare -F vps_menu_persist >/dev/null 2>&1; then
+    vps_menu_persist "$ENV_FILE"
+fi
+vps_strip_forbidden_env "$ENV_FILE"
 
 echo "=== Stage 1: dynamic swap ==="
 "$SBIN_DIR/vps-swap.sh" || echo "WARN: swap setup failed (unsupported filesystem or container?); continuing without swap" >&2
@@ -382,7 +614,12 @@ if [[ "$RUN_HARDEN" == "1" ]]; then
     echo "=== Stage 3: SSH, UFW, Tailscale, security ==="
     "$SBIN_DIR/vps-harden.sh"
 fi
-if [[ "${INSTALL_TOOLS:-0}" == "1" ]]; then
+if [[ "${INSTALL_TOOLS:-0}" == "1" || "${INSTALL_TOOLS_EFFECTIVE:-0}" == "1" \
+    || "${INSTALL_OPENCODE:-0}" == "1" || "${INSTALL_CRUSH_CLI:-0}" == "1" \
+    || "${INSTALL_CODEX:-0}" == "1" || "${INSTALL_CLAUDE_CODE:-0}" == "1" \
+    || "${INSTALL_CLAUDE_STATUSLINE:-0}" == "1" || "${INSTALL_TMUXAI:-0}" == "1" \
+    || "${INSTALL_OLLAMA:-0}" == "1" || "${INSTALL_GEMINI_CLI:-0}" == "1" \
+    || "${INSTALL_CLI_TOOLS:-0}" == "1" ]]; then
     echo "=== Stage 4: optional development tools ==="
     "$SBIN_DIR/vps-tools.sh"
 fi
@@ -394,7 +631,27 @@ if [[ "${STAGE_DEEPSEEK_SUPERAGENT:-0}" == "1" ]]; then
     echo "=== Optional stage: DeepSeek Super-Agent source only ==="
     "$SBIN_DIR/vps-deepseek-superagent.sh"
 fi
-if [[ "$RUN_VERIFY" == "1" || "$interactive" == "1" ]]; then
+if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" ]]; then
+    echo "=== Skillpacks ==="
+    # A skillpack or one ECC target must not skip ICSDS, the checklist, or
+    # the rest of the install. Failures are warnings in VerifyChecklist.
+    if ! "$SBIN_DIR/vps-skillpacks.sh"; then
+        echo "WARN: skillpacks exited non-zero. Later stages still run." >&2
+        install -d -m 755 /var/lib/vps
+        printf '%s\n' "skillpacks exited non-zero" >> /var/lib/vps/skillpack.warn
+    fi
+fi
+if [[ "${INSTALL_ICSDS:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" || "${INSTALL_GEMINI_CLI:-0}" == "1" ]]; then
+    echo "=== ICSDS agent context ==="
+    if ! "$SBIN_DIR/vps-icsds.sh"; then
+        echo "WARN: ICSDS exited non-zero. The checklist still runs." >&2
+        install -d -m 755 /var/lib/vps
+        printf '%s\n' "ICSDS exited non-zero" >> /var/lib/vps/icsds-fetch.warn
+    fi
+fi
+# First interactive installs, menu installs, and every re-run that installs
+# get the checklist. NONINTERACTIVE first installs still wait for RUN_VERIFY=1.
+if [[ "$RUN_VERIFY" == "1" || "$interactive" == "1" || "${VPS_MENU_INSTALLED:-0}" == "1" || "$new_config" != "1" ]]; then
     echo "=== Stage 5: verification ==="
     "$SBIN_DIR/VerifyChecklist.sh"
 fi
