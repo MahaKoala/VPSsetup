@@ -84,6 +84,8 @@ assert "ECDSA-SK" in (ROOT / "vps-bootstrap.sh").read_text()
 subprocess.run(["bash", str(ROOT / "tests" / "check_finalize_no_login.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_fail2ban_allowlist.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_fail2ban_ignore_jump.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_vps_init_ref.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_ssh_port_listening.sh")], check=True)
 
 script = ROOT / "tests" / "_firstboot_extracted.sh"
 try:

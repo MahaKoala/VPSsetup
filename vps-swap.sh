@@ -27,7 +27,8 @@ done
    { echo "Invalid swap sizing bounds" >&2; exit 1; }
 
 # Do not overwrite an existing swap setup (including provider-managed swap).
-if swapon --noheadings --show=NAME | grep -q '[^[:space:]]'; then
+swap_names="$(swapon --noheadings --show=NAME 2>/dev/null || true)"
+if [[ "$swap_names" =~ [^[:space:]] ]]; then
     echo "[swap] existing active swap retained"
     swapon --show
     exit 0

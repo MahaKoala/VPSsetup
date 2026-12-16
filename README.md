@@ -107,7 +107,14 @@ sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 VPS_SETUP_
   bash -c "curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh | bash"
 ```
 
-`VPS_SETUP_REF` selects the worker scripts the installer downloads. Keep it on the same tag. See [the portable installer guide](README_SingleFileVPSinit.md). Any worker can also run independently from `/usr/local/sbin` once downloaded.
+`VPS_SETUP_REF` selects the worker scripts the installer downloads. Keep it on the same tag. An explicit `VPS_SETUP_REF` replaces the copy saved in `/etc/vps/bootstrap.env` and is written back, so an upgrade does not keep downloading the previous ref. To move an existing VPS onto a newer release:
+
+```bash
+TAG=v1.0.0
+sudo env VPS_SETUP_REF="$TAG" bash -c "curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh | bash"
+```
+
+If a worker is missing from that ref, the installer names the ref and exits instead of a bare curl 404. See [the portable installer guide](README_SingleFileVPSinit.md). Any worker can also run independently from `/usr/local/sbin` once downloaded.
 
 ### Path B — Manual / split files
 

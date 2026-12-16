@@ -14,12 +14,14 @@ TAILNET_RANGES="100.64.0.0/10 fd7a:115c:a1e0::/48"
 
 env_until="${FAIL2BAN_IGNOREIP_UNTIL-}"
 env_tailnet="${FAIL2BAN_IGNORE_TAILNET-}"
+env_ip="${FAIL2BAN_IGNOREIP-}"
 if [[ -r "$STATE" ]]; then
     # shellcheck disable=SC1090
     source "$STATE"
 fi
 [[ -n "$env_until" ]] && FAIL2BAN_IGNOREIP_UNTIL="$env_until"
 [[ -n "$env_tailnet" ]] && FAIL2BAN_IGNORE_TAILNET="$env_tailnet"
+[[ -n "$env_ip" ]] && FAIL2BAN_IGNOREIP="$env_ip"
 UNTIL="${FAIL2BAN_IGNOREIP_UNTIL:-2027-03-15}"
 TODAY="${FAIL2BAN_NOW:-$(date +%Y-%m-%d)}"
 KEEP_TAILNET=0
@@ -40,6 +42,13 @@ if [[ "$TODAY" < "$UNTIL" ]]; then
 fi
 
 echo "fail2ban owner allow-list expired on ${UNTIL} (today ${TODAY}). Removing it."
+marker="${FAIL2BAN_OWNER_EXPIRED_MARKER:-/var/lib/vps/fail2ban-owner-allowlist-expired}"
+mkdir -p "$(dirname "$marker")"
+{
+    printf 'FAIL2BAN_IGNOREIP=%q\n' "${FAIL2BAN_IGNOREIP:-}"
+    printf 'FAIL2BAN_IGNOREIP_UNTIL=%q\n' "$UNTIL"
+} > "$marker"
+chmod 644 "$marker"
 rm -f "$ALLOWLIST"
 if (( KEEP_TAILNET )); then
     mkdir -p "$(dirname "$TAILNET_FILE")"

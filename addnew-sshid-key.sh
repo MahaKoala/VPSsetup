@@ -106,7 +106,11 @@ ensure_user() {
         valid_username "$user" || die "invalid username: '$user'"
         log "creating user '$user' (shell: $USER_SHELL)"
 
-        if command -v adduser >/dev/null 2>&1 && adduser --help 2>&1 | grep -q -- --disabled-password; then
+        adduser_help=""
+        if command -v adduser >/dev/null 2>&1; then
+            adduser_help="$(adduser --help 2>&1 || true)"
+        fi
+        if [[ "$adduser_help" == *"--disabled-password"* ]]; then
             # Debian/Ubuntu adduser
             adduser --disabled-password --gecos "" --shell "$USER_SHELL" "$user"
         else
@@ -125,7 +129,8 @@ ensure_user() {
         fi
 
         if [[ -n "$admin_group" ]]; then
-            if id -nG "$user" | tr ' ' '\n' | grep -qx "$admin_group"; then
+            user_groups="$(id -nG "$user" 2>/dev/null || true)"
+            if [[ " $user_groups " == *" $admin_group "* ]]; then
                 log "user '$user' already in '$admin_group' group"
             else
                 usermod -aG "$admin_group" "$user"

@@ -4,11 +4,18 @@
 # Noninteractive: VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 bash vps-init.sh
 # Every worker is a standalone, re-runnable script; no cloud-init required.
 set -Eeuo pipefail
+
+# An explicit VPS_SETUP_REF must survive sourcing a saved bootstrap.env.
+# Capture it before this script defaults the variable or reads the file.
+VPS_SETUP_REF_EXPLICIT=0
+if [[ -n "${VPS_SETUP_REF+x}" ]]; then
+    VPS_SETUP_REF_EXPLICIT=1
+    VPS_SETUP_REF_REQUESTED="$VPS_SETUP_REF"
+fi
+
 [[ $EUID -eq 0 ]] || { echo "Run as root (e.g. curl ... | sudo bash)" >&2; exit 1; }
 
 ENV_FILE="${ENV_FILE:-/etc/vps/bootstrap.env}"
-VPS_SETUP_REF="${VPS_SETUP_REF:-main}"
-BASE="https://raw.githubusercontent.com/MahaKoala/VPSsetup/$VPS_SETUP_REF"
 NONINTERACTIVE="${NONINTERACTIVE:-0}"
 RUN_VERIFY="${RUN_VERIFY:-0}"
 RUN_HARDEN="${RUN_HARDEN:-1}"
@@ -17,13 +24,56 @@ export DEBIAN_FRONTEND=noninteractive
 
 mkdir -p /etc/vps /usr/local/sbin
 umask 077
-echo "=== VPSsetup: $VPS_SETUP_REF ==="
+
+persist_setup_ref() {
+    local file="$1" ref="$2" tmp line replaced=0
+    [[ -f "$file" ]] || return 0
+    tmp="$(mktemp)"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" == VPS_SETUP_REF=* && "$replaced" == 0 ]]; then
+            printf 'VPS_SETUP_REF=%q\n' "$ref" >> "$tmp"
+            replaced=1
+        else
+            printf '%s\n' "$line" >> "$tmp"
+        fi
+    done < "$file"
+    if [[ "$replaced" == 0 ]]; then
+        printf 'VPS_SETUP_REF=%q\n' "$ref" >> "$tmp"
+    fi
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
+    chmod 600 "$file"
+}
+
+# Saved VPS_SETUP_REF loses to a value passed in the environment, and that
+# explicit value is written back so the next run stays on it.
+apply_explicit_setup_ref() {
+    if (( VPS_SETUP_REF_EXPLICIT )); then
+        VPS_SETUP_REF="$VPS_SETUP_REF_REQUESTED"
+        persist_setup_ref "$ENV_FILE" "$VPS_SETUP_REF"
+    fi
+    : "${VPS_SETUP_REF:=main}"
+    BASE="https://raw.githubusercontent.com/MahaKoala/VPSsetup/${VPS_SETUP_REF}"
+}
 
 download() {
-    local remote="$1" local_file="$2"
+    local remote="$1" local_file="$2" rc=0
     curl -fLsS --retry 3 --connect-timeout 10 --max-time 120 \
-        "$BASE/$remote" -o "$local_file"
-    [[ -s "$local_file" ]] || { echo "Empty download: $remote" >&2; exit 1; }
+        "$BASE/$remote" -o "$local_file" || rc=$?
+    if [[ "$rc" -ne 0 || ! -s "$local_file" ]]; then
+        rm -f "$local_file"
+        echo "ERROR: could not download ${remote} from VPS_SETUP_REF='${VPS_SETUP_REF}'." >&2
+        echo "       URL: ${BASE}/${remote}" >&2
+        if [[ "$rc" -eq 22 || "$rc" -eq 0 ]]; then
+            echo "       That ref does not contain this file (curl exit ${rc:-22})." >&2
+        else
+            echo "       curl failed with exit ${rc}." >&2
+        fi
+        echo "       Choose a ref that has the worker and pass it explicitly, for example:" >&2
+        echo "         sudo env VPS_SETUP_REF=v1.0.0 bash vps-init.sh" >&2
+        echo "       An explicit VPS_SETUP_REF replaces the value saved in ${ENV_FILE}." >&2
+        exit 1
+    fi
 }
 
 new_config=0
@@ -31,7 +81,14 @@ if [[ -f "$ENV_FILE" && "$OVERWRITE_CONFIG" != "1" ]]; then
     echo "Using existing $ENV_FILE; edit this file to change settings."
     # shellcheck source=/dev/null
     source "$ENV_FILE"
+    apply_explicit_setup_ref
 else
+    if (( VPS_SETUP_REF_EXPLICIT )); then
+        VPS_SETUP_REF="$VPS_SETUP_REF_REQUESTED"
+    else
+        VPS_SETUP_REF="main"
+    fi
+    BASE="https://raw.githubusercontent.com/MahaKoala/VPSsetup/${VPS_SETUP_REF}"
     template="$(mktemp)"
     trap 'rm -f "$template"' EXIT
     download bootstrap.env "$template"
@@ -108,8 +165,8 @@ fi
 # Reuse the persisted settings for subsequent worker invocations.
 # shellcheck source=/dev/null
 source "$ENV_FILE"
-VPS_SETUP_REF="${VPS_SETUP_REF:-main}"
-BASE="https://raw.githubusercontent.com/MahaKoala/VPSsetup/$VPS_SETUP_REF"
+apply_explicit_setup_ref
+echo "=== VPSsetup: $VPS_SETUP_REF ==="
 if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" && "${INSTALL_BREW:-0}" != "1" && "${CRUSH_CONFIG_ONLY:-0}" != "1" ]]; then
     echo "ERROR: Crush needs Homebrew. Set INSTALL_BREW=1 or CRUSH_CONFIG_ONLY=1." >&2
     exit 1
