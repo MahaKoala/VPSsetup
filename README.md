@@ -10,6 +10,8 @@
 
 <img src="https://img.shields.io/github/last-commit/MahaKoala/VPSsetup?style=flat&logo=git&logoColor=white&color=0080ff" alt="last-commit">
 <img src="https://img.shields.io/badge/Ubuntu-24.04-E95420?style=flat&logo=ubuntu&logoColor=white" alt="Ubuntu 24.04">
+<img src="https://img.shields.io/badge/Ubuntu-26.04%20LTS-E95420?style=flat&logo=ubuntu&logoColor=white" alt="Ubuntu 26.04 LTS">
+<img src="https://img.shields.io/badge/Ubuntu-26.10-E95420?style=flat&logo=ubuntu&logoColor=white" alt="Ubuntu 26.10">
 <img src="https://img.shields.io/badge/Shell-Bash-4EAA25?style=flat&logo=gnu-bash&logoColor=white" alt="Bash">
 <img src="https://img.shields.io/badge/Tailscale-meshed-blueviolet?style=flat&logo=tailscale&logoColor=white" alt="Tailscale">
 <img src="https://img.shields.io/badge/Idempotent-yes-success?style=flat" alt="Idempotent">
@@ -68,7 +70,7 @@ The three worker scripts run sequentially and idempotently. Each step is indepen
 
 Operator guide for a brand-new Ubuntu 24.04 VPS where you can SSH in as `root` (the default state on Hetzner, DigitalOcean, Vultr, Linode, Contabo, OVH, RackNerd, Scaleway, etc.).
 
-Supported operating systems: **Ubuntu and Debian only.** A host is accepted when `ID` or `ID_LIKE` in `/etc/os-release` contains `ubuntu` or `debian`. Tested versions: Ubuntu 20.04, 22.04, and 24.04; Debian 12 and 13. Debian 11 is end of life (its package repositories return 404) and is not supported. Every other distribution is refused by the bootstrap OS check.
+Supported operating systems: **Ubuntu and Debian only.** A host is accepted when `ID` or `ID_LIKE` in `/etc/os-release` contains `ubuntu` or `debian`. Tested versions: Ubuntu 20.04, 22.04, 24.04, 26.04 LTS, and 26.10; Debian 12 and 13. Debian 11 is end of life (its package repositories return 404) and is not supported. RHEL, Rocky Linux, SLES, and Fedora are not installed by this repository. Every other distribution is refused by the bootstrap OS check.
 
 > 💡 **First-time installer?** Read [README_SampleExperience.md](README_SampleExperience.md) alongside this — it walks through every wizard prompt with the actual output you should see, so you know what's normal vs. what indicates a problem. Failure paths are catalogued in [README_Troubleshooting.md](README_Troubleshooting.md).
 
@@ -92,7 +94,7 @@ You will want these in hand:
 
 The one-line installer downloads the **shared** worker scripts, then runs swap, bootstrap, hardening, and optional tools. Unlike the old design, `vps-init.sh` does **not** embed separate worker copies.
 
-Releases are semver tags. Pin installs to a tag instead of `main`. `v1.3.0` is the current stable release. It includes the installer menu, ICSDS agent context, the Matt Pocock and ECC skillpacks, and optional skillpacks that stay off until you select them: The Agency (`msitarzewski/agency-agents`, MIT), the wshobson/agents plugin marketplace (MIT, starter plugins by default), and a design-skills pack whose individual skills start unchecked. See [skillpacks](README_Skillpacks.md).
+Releases are semver tags. Pin installs to a tag instead of `main`. `v1.3.0` is the current stable release. It includes the installer menu, ICSDS agent context, the Matt Pocock and ECC skillpacks, and optional skillpacks that stay off until you select them: The Agency (`msitarzewski/agency-agents`, MIT), the wshobson/agents plugin marketplace (MIT, starter plugins by default), and a design-skills pack whose individual skills start unchecked. Later commits add an optional post-quantum checklist (`SKILLPACK_PQC=1`). It stays off in every preset, including `dev` and `full-ai`, until you select it. The audit is read-only. See [skillpacks](README_Skillpacks.md) and [the PQC roadmap](docs/PQC-ROADMAP.md).
 
 ```bash
 TAG=v1.3.0
@@ -488,6 +490,8 @@ These are deliberately *not* automated in the scripts above because they require
 | [README_FirstLoginPassword.md](README_FirstLoginPassword.md) | SSH-key-only default and optional password prompt |
 | [README_VibecodeCrush.md](README_VibecodeCrush.md) | ✨ Optional Crush worker, provider matrix, MCP and LSP profiles |
 | [CustomConfigs/README.md](CustomConfigs/README.md) | Claude Code statusline bundle — install script, customization, deps |
+| [README_Skillpacks.md](README_Skillpacks.md) | Optional skillpacks, including the read-only post-quantum checklist |
+| [docs/PQC-ROADMAP.md](docs/PQC-ROADMAP.md) | How the sanitized PQC setup is productionized later |
 
 ---
 

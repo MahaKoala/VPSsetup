@@ -71,11 +71,11 @@ mapfile -t targets < <(vps_ecc_targets)
 echo "PASS: ECC targets follow the selected harnesses and hooks default off"
 
 VPS_PRESET=dev vps_apply_preset dev
-[[ "$SKILLPACK_MATTPOCOCK" == 1 && "$SKILLPACK_ECC" == 0 && "$SKILLPACK_AGENCY" == 1 && "$SKILLPACK_WSHOBSON" == 1 && "$WSHOBSON_PLUGINS" == starter && "${SKILLPACK_DESIGN:-0}" == 0 ]]
+[[ "$SKILLPACK_MATTPOCOCK" == 1 && "$SKILLPACK_ECC" == 0 && "$SKILLPACK_AGENCY" == 1 && "$SKILLPACK_WSHOBSON" == 1 && "$WSHOBSON_PLUGINS" == starter && "${SKILLPACK_DESIGN:-0}" == 0 && "${SKILLPACK_PQC:-0}" == 0 ]]
 VPS_PRESET=minimal vps_apply_preset minimal
-[[ "${SKILLPACK_AGENCY:-0}" == 0 && "${SKILLPACK_WSHOBSON:-0}" == 0 ]]
+[[ "${SKILLPACK_AGENCY:-0}" == 0 && "${SKILLPACK_WSHOBSON:-0}" == 0 && "${SKILLPACK_PQC:-0}" == 0 ]]
 VPS_PRESET=full-ai vps_apply_preset full-ai
-[[ "$SKILLPACK_MATTPOCOCK" == 1 && "$SKILLPACK_ECC" == 1 && "$SKILLPACK_AGENCY" == 1 && "$SKILLPACK_WSHOBSON" == 1 && "$WSHOBSON_PLUGINS" == starter && "${SKILLPACK_DESIGN:-0}" == 0 && "${VPS_DESIGN_SKILLS:-none}" == none && "$ECC_PROFILE" == core && "$ECC_CLAUDE_HOOKS" == off ]]
+[[ "$SKILLPACK_MATTPOCOCK" == 1 && "$SKILLPACK_ECC" == 1 && "$SKILLPACK_AGENCY" == 1 && "$SKILLPACK_WSHOBSON" == 1 && "$WSHOBSON_PLUGINS" == starter && "${SKILLPACK_DESIGN:-0}" == 0 && "${SKILLPACK_PQC:-0}" == 0 && "${VPS_DESIGN_SKILLS:-none}" == none && "$ECC_PROFILE" == core && "$ECC_CLAUDE_HOOKS" == off ]]
 echo "PASS: dev and full-ai enable agency and wshobson starter; minimal leaves them off"
 
 SKILLPACK_AGENCY=0

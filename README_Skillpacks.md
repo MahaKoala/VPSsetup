@@ -1,6 +1,6 @@
 # Third-party skillpacks
 
-Matt Pocock, ECC, The Agency, and wshobson/agents are off unless you turn them on in the installer menu, export the flag, or use a preset. `dev` enables Matt Pocock, The Agency, and wshobson with `WSHOBSON_PLUGINS=starter`. `full-ai` enables those plus ECC. Minimal, and a run with no preset, leave The Agency and wshobson off. `v1.3.0` is the current stable release and includes these packs.
+Matt Pocock, ECC, The Agency, and wshobson/agents are off unless you turn them on in the installer menu, export the flag, or use a preset. `dev` enables Matt Pocock, The Agency, and wshobson with `WSHOBSON_PLUGINS=starter`. `full-ai` enables those plus ECC. Minimal, and a run with no preset, leave The Agency and wshobson off. The post-quantum checklist is off in every preset, including `dev` and `full-ai`, until you check it or export `SKILLPACK_PQC=1`. An explicit environment flag wins over the preset. `v1.3.0` is the current stable release and includes the packs above. The post-quantum checklist is on later commits.
 
 ```bash
 TAG=v1.3.0
@@ -117,3 +117,27 @@ Each included repo is pinned to a tag or a commit. The installer downloads that 
 |---|---|
 | Claude Code, Codex, Gemini, opencode, Crush | `design-<id>/` in that harness's skills directory. Codex and Gemini share `~/.agents/skills`. opencode uses its own skills directory only when those two are not selected. |
 | tmuxai | The same skill directory when tmuxai skills are enabled. Otherwise `SKILL.md` is knowledge-base context at `~/.config/tmuxai/kb/design-skills/<id>.md`. |
+
+## Post-quantum checklist
+
+One optional pack, off in every preset, including `dev` and `full-ai`. The menu item is `pqc`. `SKILLPACK_PQC=1`, or `pqc` in `INSTALL_SKILLPACKS`, selects it. An exported `SKILLPACK_PQC` wins over a preset and over a saved `bootstrap.env`. The flag and `PQ_MIGRATE_REF` are written back to `bootstrap.env`. Names containing TOKEN, SECRET, KEY, or PASSWORD are not.
+
+- Upstream: [disler/post-quantum-cryptography-migrator](https://github.com/disler/post-quantum-cryptography-migrator)
+- License: MIT
+- Pin: commit `9236dc11456f13b3392793523f11b7da3cb77d6c`. The repository has no release and no tag.
+- Ref override: `PQ_MIGRATE_REF` (the directory name inside the archive must match that ref)
+- Checklist: `skillpacks/pqc/pqc-checklist/PQR-CHECKLIST.md`, a public sanitized 20-item guide for Linux, macOS, and Windows
+
+The installer downloads the GitHub archive of that commit, checks every member name, and copies files. It does not run an upstream install script. The copy is `SKILL.md`, `signals.tsv`, `scripts/detect.sh`, `cookbook/`, `explainer/` when those files pass the same size and remote-shell checks as the design pack, and the upstream `LICENSE`. `pq-migrate` keeps that skill name so an agent can call it. `pqc-checklist` is the read-only workflow, and Claude Code also gets `/pqc-checklist` in `~/.claude/commands/`. A directory you already had, or edited after install, is left in place. Turning the pack off removes the recorded files when they still match the install record. A failed destination is a line in `/var/lib/vps/skillpack.warn`.
+
+The agent workflow audits and writes a fix plan. It does not change OS packages, SSH, TLS, certificates, the firewall, or keys. Algorithm defaults follow `pq-migrate`: `X25519MLKEM768` first for TLS, `mlkem768x25519-sha256` first for SSH with `curve25519-sha256` kept, and Ed25519 login and host keys kept until `ssh-mldsa44-ed25519` is listed by `ssh -Q key` on both ends. TLS hybrid probes need OpenSSL 3.5+, decided from `openssl version` and `ssh -V`. Ubuntu 26.04 LTS ships OpenSSL 3.5 and OpenSSH 10.2. Ubuntu 26.10 ships OpenSSL 4.0 and OpenSSH 10.5. Debian 13 ships OpenSSL 3.5 and OpenSSH 10.0. Those three can run the probe. Debian 12 and stock Ubuntu 22.04 and 24.04 ship OpenSSL 3.0, so those probes are marked unknown and skipped until a 3.5 package is present. Ubuntu 24.04 supports `sntrup761` in OpenSSH, and OpenSSL 3.5 backports are in progress. `ssh-mldsa44-ed25519` needs OpenSSH 10.6, which on Debian 13 is in `trixie-backports` and is not in Ubuntu 26.04 or 26.10. Do not install a source-built OpenSSL. The installer itself stays on Ubuntu and Debian. RHEL, Rocky Linux, SLES, and Fedora are described in [docs/PQC-ROADMAP.md](docs/PQC-ROADMAP.md) and are not installed by this repository.
+
+What is installed later, and not by this pack, is written up in [docs/PQC-ROADMAP.md](docs/PQC-ROADMAP.md).
+
+| Selected harness | What is installed |
+|---|---|
+| Claude Code | `~/.claude/skills/pq-migrate/`, `~/.claude/skills/pqc-checklist/`, and `~/.claude/commands/pqc-checklist.md` |
+| Codex, Gemini CLI | Both skills in the shared `~/.agents/skills/` directory |
+| opencode | Both skills in `~/.config/opencode/skills/` when Codex and Gemini are not selected; otherwise the shared agents directory |
+| Crush | Both skills in `~/.config/crush/skills/` |
+| tmuxai | Both skill directories when tmuxai skills are enabled. Otherwise the checklist, the PQR guide, and the pq-migrate skill text at `~/.config/tmuxai/kb/pqc/` |

@@ -12,6 +12,7 @@ skill_flag_names=(
     ECC_REF ECC_CLAUDE_HOOKS SKILLPACK_AGENCY AGENCY_AGENTS_REF
     SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS
     SKILLPACK_DESIGN VPS_DESIGN_SKILLS
+    SKILLPACK_PQC PQ_MIGRATE_REF
     INSTALL_CLAUDE_CODE INSTALL_CODEX INSTALL_GEMINI_CLI
     INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_VIBECODE_CRUSH INSTALL_TMUXAI
     TMUXAI_SKILLS_ENABLED
@@ -51,6 +52,16 @@ elif [[ -f "$(dirname "$0")/../lib/vps-design-skills.sh" ]]; then
     # shellcheck disable=SC1091
     source "$(dirname "$0")/../lib/vps-design-skills.sh"
 fi
+if [[ -f "$LIB_DIR/vps-pqc-skills.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$LIB_DIR/vps-pqc-skills.sh"
+elif [[ -f "$(dirname "$0")/lib/vps-pqc-skills.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$(dirname "$0")/lib/vps-pqc-skills.sh"
+elif [[ -f "$(dirname "$0")/../lib/vps-pqc-skills.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$(dirname "$0")/../lib/vps-pqc-skills.sh"
+fi
 
 : "${VPS_USER:=maha}"
 : "${SKILLPACK_MATTPOCOCK:=0}"
@@ -62,6 +73,8 @@ fi
 : "${WSHOBSON_PLUGINS:=starter}"
 : "${SKILLPACK_DESIGN:=0}"
 : "${VPS_DESIGN_SKILLS:=none}"
+: "${SKILLPACK_PQC:=0}"
+: "${PQ_MIGRATE_REF:=9236dc11456f13b3392793523f11b7da3cb77d6c}"
 : "${MATTPOCOCK_SKILLS_REF:=v1.3.2}"
 : "${ECC_REF:=v2.2.3}"
 : "${ECC_PROFILE:=core}"
@@ -363,6 +376,12 @@ if [[ "${SKILLPACK_ECC}" == "1" ]]; then
     fi
 fi
 
+# Removal is independent of which pack is still selected. A recorded file is
+# deleted only when its checksum still matches. An edited file stays.
+if declare -F vps_prune_deselected >/dev/null 2>&1; then
+    vps_prune_deselected
+fi
+
 if vps_agency_enabled; then
     echo "=== msitarzewski/agency-agents ${AGENCY_AGENTS_REF} (MIT) ==="
     if src="$(fetch_agency)"; then
@@ -387,6 +406,13 @@ if declare -F vps_design_enabled >/dev/null 2>&1 && vps_design_enabled; then
     vps_install_design_skills "$home" || true
 fi
 
+if declare -F vps_pqc_enabled >/dev/null 2>&1 && vps_pqc_enabled; then
+    echo "=== post-quantum readiness (${PQ_MIGRATE_REF}) ==="
+    # The GitHub archive is checked, then files are copied. Upstream install
+    # scripts are not run. Copies run as the admin user with cwd set to home.
+    vps_install_pqc "$home" || true
+fi
+
 install_vendored_skillpacks() {
     local share pack skill dir
     local -a dirs=()
@@ -409,7 +435,7 @@ install_vendored_skillpacks() {
     done
     for pack in ${INSTALL_SKILLPACKS:-}; do
         # agency-agents is fetched from GitHub, not the vendored share.
-        [[ "$pack" == "agency-agents" || "$pack" == "wshobson" || "$pack" == "design-skills" ]] && continue
+        [[ "$pack" == "agency-agents" || "$pack" == "wshobson" || "$pack" == "design-skills" || "$pack" == "pqc" ]] && continue
         [[ -d "$share/$pack" ]] || {
             echo "WARN: skillpack $pack is not in $share" >&2
             continue

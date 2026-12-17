@@ -5,12 +5,14 @@ set -Eeuo pipefail
 
 # Ubuntu and Debian only. A derivative is accepted when ID or any ID_LIKE
 # token is ubuntu or debian. Debian 11 is end of life (repos 404).
-# OS_RELEASE_FILE overrides /etc/os-release for tests.
+# Tested Ubuntu releases: 20.04, 22.04, 24.04, 26.04 LTS, and 26.10.
+# Tested Debian releases: 12 and 13. RHEL, Rocky, SLES, and Fedora are
+# outside this installer. OS_RELEASE_FILE overrides /etc/os-release for tests.
 supported_os() {
     local release="${OS_RELEASE_FILE:-/etc/os-release}"
     local line key val token
     local os_id="" os_like="" os_version="" os_codename="" family=0
-    local tested="Tested: Ubuntu 20.04, 22.04, and 24.04; Debian 12 and 13."
+    local tested="Tested: Ubuntu 20.04, 22.04, 24.04, 26.04 LTS, and 26.10; Debian 12 and 13."
     if [[ ! -r "$release" ]]; then
         echo "ERROR: cannot read ${release}." >&2
         echo "       Supported: Ubuntu and Debian only. ${tested}" >&2
@@ -86,6 +88,7 @@ preserve_option_flags() {
         ECC_REF ECC_CLAUDE_HOOKS SKILLPACK_AGENCY AGENCY_AGENTS_REF \
         SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS \
         SKILLPACK_DESIGN VPS_DESIGN_SKILLS \
+        SKILLPACK_PQC PQ_MIGRATE_REF \
         VPS_MENU VPS_MENU_UI INSTALL_GEMINI_CLI \
         INSTALL_CLI_TOOLS INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_CODEX \
         INSTALL_CLAUDE_CODE INSTALL_CLAUDE_STATUSLINE INSTALL_TMUXAI INSTALL_OLLAMA \

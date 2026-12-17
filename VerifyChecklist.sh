@@ -493,7 +493,7 @@ vps_pack_files_present() {
     return 0
 }
 
-if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agency-agents "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" wshobson "* ]] || [[ -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ]]; then
+if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" || "${SKILLPACK_PQC:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agency-agents "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" wshobson "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" pqc "* ]] || [[ -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ]]; then
     section "Third-party skillpacks"
     state_file="${VPS_SKILLPACK_STATE:-/var/lib/vps/skillpacks/installed.tsv}"
     if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" ]]; then
@@ -553,6 +553,19 @@ if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${
             0) ok "design skills files are present (${VPS_DESIGN_SKILLS:-none})" ;;
             2) warn "design skills selected (${VPS_DESIGN_SKILLS:-none}) but not recorded in $state_file" ;;
         esac
+    fi
+    if [[ "${SKILLPACK_PQC:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" pqc "* ]]; then
+        vps_pack_files_present pqc
+        case "$?" in
+            0) ok "post-quantum checklist files are present (${PQ_MIGRATE_REF:-9236dc11456f13b3392793523f11b7da3cb77d6c})" ;;
+            2) warn "post-quantum checklist selected but not recorded in $state_file" ;;
+        esac
+        if [[ "${PQ_MIGRATE_REF:-9236dc11456f13b3392793523f11b7da3cb77d6c}" != "9236dc11456f13b3392793523f11b7da3cb77d6c" ]]; then
+            warn "PQ_MIGRATE_REF is ${PQ_MIGRATE_REF}, pin is 9236dc11456f13b3392793523f11b7da3cb77d6c"
+        fi
+        if [[ ! -f "$state_file" ]] || ! grep -q $'^pqc\tpq-migrate\t' "$state_file"; then
+            warn "pq-migrate skill is not recorded in $state_file"
+        fi
     fi
 fi
 if [[ -s /var/lib/vps/skillpack.warn ]]; then
