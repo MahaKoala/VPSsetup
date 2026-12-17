@@ -10,6 +10,8 @@
 
 <img src="https://img.shields.io/github/last-commit/MahaKoala/VPSsetup?style=flat&logo=git&logoColor=white&color=0080ff" alt="last-commit">
 <img src="https://img.shields.io/badge/Ubuntu-24.04-E95420?style=flat&logo=ubuntu&logoColor=white" alt="Ubuntu 24.04">
+<img src="https://img.shields.io/badge/Ubuntu-26.04%20LTS-E95420?style=flat&logo=ubuntu&logoColor=white" alt="Ubuntu 26.04 LTS">
+<img src="https://img.shields.io/badge/Ubuntu-26.10-E95420?style=flat&logo=ubuntu&logoColor=white" alt="Ubuntu 26.10">
 <img src="https://img.shields.io/badge/Shell-Bash-4EAA25?style=flat&logo=gnu-bash&logoColor=white" alt="Bash">
 <img src="https://img.shields.io/badge/Tailscale-meshed-blueviolet?style=flat&logo=tailscale&logoColor=white" alt="Tailscale">
 <img src="https://img.shields.io/badge/Idempotent-yes-success?style=flat" alt="Idempotent">
@@ -68,7 +70,7 @@ The three worker scripts run sequentially and idempotently. Each step is indepen
 
 Operator guide for a brand-new Ubuntu 24.04 VPS where you can SSH in as `root` (the default state on Hetzner, DigitalOcean, Vultr, Linode, Contabo, OVH, RackNerd, Scaleway, etc.).
 
-Supported operating systems: **Ubuntu and Debian only.** A host is accepted when `ID` or `ID_LIKE` in `/etc/os-release` contains `ubuntu` or `debian`. Tested versions: Ubuntu 20.04, 22.04, and 24.04; Debian 12 and 13. Debian 11 is end of life (its package repositories return 404) and is not supported. Every other distribution is refused by the bootstrap OS check.
+Supported operating systems: **Ubuntu and Debian only.** A host is accepted when `ID` or `ID_LIKE` in `/etc/os-release` contains `ubuntu` or `debian`. Tested versions: Ubuntu 20.04, 22.04, 24.04, 26.04 LTS, and 26.10; Debian 12 and 13. Debian 11 is end of life (its package repositories return 404) and is not supported. RHEL, Rocky Linux, SLES, and Fedora are not installed by this repository. Every other distribution is refused by the bootstrap OS check.
 
 > 💡 **First-time installer?** Read [README_SampleExperience.md](README_SampleExperience.md) alongside this — it walks through every wizard prompt with the actual output you should see, so you know what's normal vs. what indicates a problem. Failure paths are catalogued in [README_Troubleshooting.md](README_Troubleshooting.md).
 

@@ -164,7 +164,7 @@ Each guide has: why it matters, read-only **audit** commands, a **fix plan** for
 | 10.1 | Client warns on non-PQ connections (`WarnWeakCrypto`) |
 | 10.6 | Enables `ssh-mldsa44-ed25519` host and user keys |
 
-Typical distro versions (check, don't assume): Ubuntu 22.04 ships 8.9, 24.04 ships 9.6, Debian 12 ships 9.2, Debian 13 ships 10.0. macOS ships Apple's build. Windows uses Win32-OpenSSH.
+Typical distro versions (check with `ssh -V`, don't assume): Ubuntu 22.04 ships 8.9, Ubuntu 24.04 ships 9.6 (`sntrup761` in OpenSSH), Ubuntu 26.04 LTS ships 10.2, Ubuntu 26.10 ships 10.5, Debian 12 ships 9.2, Debian 13 ships 10.0. `ssh-mldsa44-ed25519` needs OpenSSH 10.6. On Debian 13 that package is in `trixie-backports`. Ubuntu 26.04 LTS and 26.10 do not ship it. macOS ships Apple's build. Windows uses Win32-OpenSSH.
 
 ### Audit (read-only)
 
@@ -208,7 +208,7 @@ ssh -Q key
 
 | Platform | Command |
 | --- | --- |
-| Ubuntu / Debian | `sudo apt update && sudo apt install --only-upgrade openssh-server openssh-client`. If the release's package is older than 9.9 (Ubuntu 22.04/24.04, Debian 12), plan a release upgrade (for example to Debian 13) with a snapshot first. |
+| Ubuntu / Debian | `sudo apt update && sudo apt install --only-upgrade openssh-server openssh-client`. If the release's package is older than 9.9 (Ubuntu 22.04 and 24.04, Debian 12), plan a release upgrade with a snapshot first. Ubuntu 26.04 LTS ships OpenSSH 10.2 and Ubuntu 26.10 ships OpenSSH 10.5, both with hybrid key exchange by default. Debian 13 ships OpenSSH 10.0. `ssh-mldsa44-ed25519` needs OpenSSH 10.6, which on Debian 13 is in `trixie-backports` and is not in Ubuntu 26.04 or 26.10. |
 | RHEL / Fedora / Rocky / Alma | `sudo dnf upgrade openssh-server openssh-clients` |
 | Arch | `sudo pacman -Syu openssh` |
 | macOS | Update macOS. For 10.6 features on the client side, `brew install openssh` puts a newer `ssh` in `/opt/homebrew/bin` next to Apple's `/usr/bin/ssh`; see the pq-migrate openssh cookbook for PATH and Keychain caveats. |
@@ -460,7 +460,7 @@ openssl s_client -connect <host>:443 -servername <host> -tls1_3 -groups X25519ML
 
 | Situation | Fix |
 | --- | --- |
-| System OpenSSL older than 3.5 (Ubuntu 24.04, Debian 12) | Upgrade the distro; `openssl` 3.5 ships with Debian 13. Plan a release upgrade with a snapshot. Package upgrade only: `sudo apt install --only-upgrade openssl libssl3t64` where a 3.5 package exists. RHEL family: `sudo dnf upgrade openssl openssl-libs`. |
+| System OpenSSL older than 3.5 (stock Ubuntu 22.04 and 24.04, Debian 12) | Check `openssl version` before probing. Ubuntu 26.04 LTS ships OpenSSL 3.5, Ubuntu 26.10 ships OpenSSL 4.0, and Debian 13 ships OpenSSL 3.5. Ubuntu 24.04 OpenSSL 3.5 backports are in progress, so a 24.04 host is probeable only after `openssl version` reports 3.5 or newer. Plan a release upgrade with a snapshot when the release package is still 3.0. Package upgrade only: `sudo apt install --only-upgrade openssl libssl3t64` on Ubuntu 26.04 and Debian 13, or the `libssl4` package on Ubuntu 26.10, where that package exists. RHEL family: `sudo dnf upgrade openssl openssl-libs`. |
 | nginx with OpenSSL 3.5+ but a pinned classical group list | In `http` or `server`: `ssl_protocols TLSv1.2 TLSv1.3;` and, if groups are pinned, `ssl_ecdh_curve X25519MLKEM768:X25519:secp256r1:secp384r1;`. Then `sudo nginx -t && sudo systemctl reload nginx`. |
 | Apache httpd 2.4.64+ with OpenSSL 3.5+ | Usually default; if pinned, `SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:secp256r1:secp384r1`. |
 | Caddy / Traefik | Current builds prefer the hybrid by default; check the version and its curve settings. |

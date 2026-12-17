@@ -6,6 +6,6 @@ Follow the `pqc-checklist` skill. Read its `SKILL.md` and the `PQR-CHECKLIST.md`
 
 This command is read-only. Do not change OS packages, SSH, TLS, certificates, the firewall, or keys. Score each item and write a fix plan the engineer can run.
 
-TLS hybrid probes (`X25519MLKEM768`) need OpenSSL 3.5+. Debian 13 has it. On Debian 12 and Ubuntu 24.04, mark those probes ⚪ unknown and skip them. Do not install a source-built OpenSSL.
+TLS hybrid probes (`X25519MLKEM768`) need OpenSSL 3.5+. Decide from `openssl version` and `ssh -V`. Ubuntu 26.04 LTS (OpenSSL 3.5, OpenSSH 10.2), Ubuntu 26.10 (OpenSSL 4.0, OpenSSH 10.5), and Debian 13 (OpenSSL 3.5, OpenSSH 10.0) can run the probe. Debian 12 and stock Ubuntu 22.04 and 24.04 cannot until `openssl version` is 3.5 or newer. Ubuntu 24.04 supports `sntrup761` in OpenSSH, and OpenSSL 3.5 backports are in progress. `ssh-mldsa44-ed25519` needs OpenSSH 10.6, which on Debian 13 is in `trixie-backports` and is not in Ubuntu 26.04 or 26.10. Do not install a source-built OpenSSL.
 
 Keep `pq-migrate` defaults: `X25519MLKEM768` first for TLS, `mlkem768x25519-sha256` first for SSH with `curve25519-sha256` kept, and Ed25519 login and host keys until `ssh-mldsa44-ed25519` works on both ends.

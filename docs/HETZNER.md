@@ -1,6 +1,6 @@
 # Hetzner Cloud deployment and recovery
 
-This guide covers Ubuntu 24.04 on Hetzner, but VPSsetup uses the **same independent workers** on providers without cloud-init. Neither individual workers nor the one-line installer require cloud-init.
+This guide covers Ubuntu 24.04 on Hetzner, but VPSsetup uses the **same independent workers** on providers without cloud-init. Neither individual workers nor the one-line installer require cloud-init. The same workers also accept Ubuntu 26.04 LTS and Ubuntu 26.10, and Debian 12 and 13.
 
 ## Cloud-init installation
 

@@ -14,20 +14,37 @@ The checklist in `skillpacks/pqc/pqc-checklist/PQR-CHECKLIST.md` is the public s
 - Installs are recorded in `/var/lib/vps/skillpacks/installed.tsv`. A file that is not in that record is not touched. Turning the pack off removes a recorded file only when its checksum still matches. A failed destination is a line in `/var/lib/vps/skillpack.warn`.
 - Copies run as the admin user with the current directory set to that user's home.
 - Algorithm defaults match `pq-migrate`: `X25519MLKEM768` first for TLS, `mlkem768x25519-sha256` first for SSH with `curve25519-sha256` kept, and Ed25519 login and host keys kept until `ssh-mldsa44-ed25519` works on both ends.
-- TLS hybrid probes need OpenSSL 3.5+. Debian 13 has it. On Debian 12 and Ubuntu 24.04 the probe is marked unknown and skipped. A source-built OpenSSL is not installed into the system loader.
+- TLS hybrid probes need OpenSSL 3.5+, decided from `openssl version` and `ssh -V`. Ubuntu 26.04 LTS (OpenSSL 3.5, OpenSSH 10.2), Ubuntu 26.10 (OpenSSL 4.0, OpenSSH 10.5), and Debian 13 (OpenSSL 3.5, OpenSSH 10.0) can run them. Debian 12 and stock Ubuntu 22.04 and 24.04 cannot until OpenSSL is 3.5 or newer. A source-built OpenSSL is not installed into the system loader.
+- `vps-init.sh` installs Ubuntu (tested through 26.04 LTS and 26.10) and Debian 12 and 13. It does not install RHEL, Rocky Linux, SLES, or Fedora.
+
+## Linux PQC distribution matrix
+
+This table is the current picture of Linux post-quantum stacks. VPSsetup's installer stays on Ubuntu, including 26.04 LTS and 26.10, and on Debian 12 and 13. Installer and tooling work for RHEL, Rocky Linux, SLES, and Fedora is planned for a separate follow-up branch. This branch does not add those package managers, crypto-policy commands, or install paths.
+
+| Distribution | Version(s) | PQC Status | Key Cryptographic Stack & Details |
+| --- | --- | --- | --- |
+| Red Hat Enterprise Linux (RHEL) | 10.1+ (Default), 9.7 (Opt-in) | Production Ready | Ships OpenSSL 3.5 with native ML-KEM, ML-DSA, and SLH-DSA. Managed via `crypto-policies` (`DEFAULT` enables hybrid PQC in 10.1+; `FUTURE` enforces hybrid ML-KEM in 10.2+). |
+| Rocky Linux (CIQ RLC Pro) | RLC Pro LTS 9.6 & 10.3 | FIPS 140-3 Validated | CIQ RLC Pro LTS 9.6 holds NIST FIPS 140-3 certificate #5601 for its NSS module (covering ML-KEM and ML-DSA). Standard Rocky 10.3 includes PQC for IKEv2, SSH, and Sequoia PGP. |
+| [Ubuntu](https://ubuntu.com/) | 26.04 LTS & 26.10 (Default), 24.04 LTS (Partial/Backport) | Production Ready | [Ubuntu 26.04 LTS](https://ubuntu.com/blog/ubuntu-post-quantum-cryptography) enables hybrid PQC key exchange by default using OpenSSL 3.5 and OpenSSH 10.2. Ubuntu 26.10 upgrades to OpenSSL 4.0 and OpenSSH 10.5. Ubuntu 24.04 supports `sntrup761` in OpenSSH, with OpenSSL 3.5 backports in progress. |
+| Debian | 13 (Trixie) | Hybrid KEX Ready | Includes OpenSSL 3.5 and OpenSSH 10.0. Negotiates hybrid key exchange (`mlkem768x25519-sha256` and `X25519MLKEM768`) by default, while post-quantum SSH authentication keys (`ssh-mldsa44-ed25519`) require OpenSSH 10.6 from `trixie-backports`. |
+| SUSE Linux Enterprise (SLES) | 16.1 (Default), 16.0 & 15 SP7 (Opt-in) | Production Ready | [SLES 16.1](https://www.suse.com/news/suse-statement-on-international-guidance-on-post-quantum-cryptography/) enables hybrid ML-KEM and pure ML-DSA by default across system crypto policies. Older SP6/SP7 releases rely on `liboqs` providers. |
+| Fedora | 41+ (Default) | Early Adopter | Introduced experimental `liboqs` in Fedora 39/40 and moved to standardized NIST algorithms (ML-KEM/ML-DSA) starting in Fedora 41. |
+
+`ssh-mldsa44-ed25519` landed in OpenSSH 10.6. Ubuntu 26.04 LTS (OpenSSH 10.2) and Ubuntu 26.10 (OpenSSH 10.5) do not ship it. Keep Ed25519 login and host keys until `ssh -Q key` lists that type on both ends.
 
 ## Phase 1 — Cross-OS tooling readiness
 
-Check the installed versions. Do not assume a distro string.
+Check the installed versions. Do not assume a distro string. The rows below are what this installer is tested against. The matrix above is the wider picture, and it is not an install target.
 
 | System | What to expect | Gap this phase closes |
 |---|---|---|
 | Ubuntu 22.04 | OpenSSH 8.9, OpenSSL 3.0 | No `mlkem768x25519-sha256`, no TLS hybrid. Plan a release upgrade with a snapshot. |
-| Ubuntu 24.04 | OpenSSH 9.6, OpenSSL 3.0 | `sntrup761x25519-sha512` may be present. ML-KEM needs OpenSSH 9.9+. TLS probes need OpenSSL 3.5+ and are skipped. |
-| Debian 12 | OpenSSH 9.2, OpenSSL 3.0 | Same stopgap as Ubuntu 24.04. Debian 13 is the release that ships OpenSSH 10.0 and OpenSSL 3.5. |
-| Debian 13 | OpenSSH 10.0, OpenSSL 3.5 | Hybrid SSH key exchange and `X25519MLKEM768` are available. `ssh-mldsa44-ed25519` still needs OpenSSH 10.6+ on both ends. |
-| RHEL, Fedora, Rocky, Alma | Whatever `dnf` installed | Read `ssh -V`, `ssh -Q kex`, and `openssl version`. A crypto policy that hides the hybrid is a finding, not a silent change. |
-| Arch | Rolling `openssh` and `openssl` | Re-check after `pacman -Syu`. Do not pin a partial upgrade. |
+| Ubuntu 24.04 LTS | OpenSSH 9.6 with `sntrup761`, stock OpenSSL 3.0 | ML-KEM SSH needs OpenSSH 9.9+. TLS probes run only after `openssl version` reports 3.5 or newer. OpenSSL 3.5 backports are in progress. |
+| Ubuntu 26.04 LTS | OpenSSH 10.2, OpenSSL 3.5 | Hybrid key exchange is the default. TLS probes can run. `ssh-mldsa44-ed25519` is not in this OpenSSH. |
+| Ubuntu 26.10 | OpenSSH 10.5, OpenSSL 4.0 | Hybrid key exchange is the default. TLS probes can run. `ssh-mldsa44-ed25519` still needs OpenSSH 10.6. |
+| Debian 12 | OpenSSH 9.2, OpenSSL 3.0 | Same stopgap as stock Ubuntu 24.04. Skip TLS probes until OpenSSL is 3.5 or newer. |
+| Debian 13 | OpenSSH 10.0, OpenSSL 3.5 | Hybrid SSH key exchange and `X25519MLKEM768` are the default. `ssh-mldsa44-ed25519` needs OpenSSH 10.6 from `trixie-backports`. |
+| Arch | Rolling `openssh` and `openssl` | Re-check after `pacman -Syu`. Do not pin a partial upgrade. The checklist can describe Arch. This installer does not target it. |
 | macOS | Apple's OpenSSH and LibreSSL at `/usr/bin/openssl` | Homebrew `openssh` and `openssl@3` can be newer. They stay off the system loader. The checklist names the PATH and Keychain caveats. |
 | Windows | Win32-OpenSSH | The sanitized checklist records that the standard hybrid key type was not in the newest build at the time of writing (10.4 Preview). Watch [Win32-OpenSSH releases](https://github.com/PowerShell/Win32-OpenSSH/releases). Schannel hybrid TLS is a separate Microsoft note. |
 
@@ -72,7 +89,7 @@ Each playbook has:
 
 SSH key exchange keeps `curve25519-sha256` until every client is known to speak the hybrid. Login and host keys stay Ed25519 until both ends list `ssh-mldsa44-ed25519`. The experimental `@openssh.com` name is not written.
 
-TLS playbooks do nothing on Debian 12 or Ubuntu 24.04 beyond telling the engineer that OpenSSL is older than 3.5. They do not compile OpenSSL or add it to `ld.so.conf.d`.
+TLS playbooks do nothing on Debian 12 or stock Ubuntu 22.04 and 24.04 beyond telling the engineer that OpenSSL is older than 3.5, unless `openssl version` already reports 3.5 or newer. Ubuntu 26.04 LTS, Ubuntu 26.10, and Debian 13 already meet that bar. They do not compile OpenSSL or add it to `ld.so.conf.d`.
 
 ## Phase 5 — Multi-host inventory and scorecard aggregation
 
@@ -81,7 +98,7 @@ One host's scorecard is not a fleet view. A later collector:
 - Reads the scorecard files produced in phase 2. It does not SSH out and run fixes.
 - Groups rows by host, item number, status, and owner (`you` or `vendor`).
 - Publishes a table: how many hosts are 🟢, 🔴, 🟡, ⚪, or ➖ for each of the 20 items.
-- Treats ⚪ on Debian 12 and Ubuntu 24.04 TLS probes as "tooling gap", not as a failed hybrid.
+- Treats ⚪ on Debian 12 and stock Ubuntu 22.04 and 24.04 TLS probes as "tooling gap", not as a failed hybrid. Ubuntu 26.04 LTS, Ubuntu 26.10, and Debian 13 are scored from the probe result.
 - Stores the aggregate where the operator already keeps ops notes. It does not commit hostnames or paths into this public repo.
 
 The collector is read-only. A host that did not report is ⚪, with the missing timer named.

@@ -7,7 +7,7 @@ description: Read-only Post-Quantum Readiness checklist for Linux, macOS, and Wi
 
 This skill is **read-only**. Audit, fill in the scorecard, and write a fix plan. Do not apply OS, SSH, TLS, certificate, firewall, or key changes. Do not reload sshd, nginx, or a firewall. Do not generate, install, or delete keys. Fix commands are for the engineer to review and run.
 
-The checklist beside this file is `PQR-CHECKLIST.md`. It is the public sanitized Post-Quantum Readiness guide and applies to Linux (Ubuntu, Debian, RHEL, Fedora, Arch), macOS, and Windows. Personal and business details do not belong in it.
+The checklist beside this file is `PQR-CHECKLIST.md`. It is the public sanitized Post-Quantum Readiness guide and applies to Linux (Ubuntu, including 26.04 LTS and 26.10, Debian, RHEL, Fedora, Arch), macOS, and Windows. Personal and business details do not belong in it. VPSsetup itself installs only Ubuntu and Debian.
 
 ## Algorithm defaults
 
@@ -19,7 +19,17 @@ Where a guide could conflict with `pq-migrate`, follow `pq-migrate`:
 
 ## TLS probes need OpenSSL 3.5+
 
-`openssl s_client -groups X25519MLKEM768` needs OpenSSL 3.5 or newer. Debian 13 ships it. Debian 12 and Ubuntu 24.04 do not. On those releases, mark the TLS wire probes ⚪ unknown, record `openssl version`, and say the probe was skipped. Do not install a source-built OpenSSL into the system loader path.
+`openssl s_client -groups X25519MLKEM768` needs OpenSSL 3.5 or newer. Decide from `openssl version` and `ssh -V`, not from the distro name alone. If OpenSSL is older than 3.5, mark the TLS wire probes ⚪ unknown, record `openssl version`, and skip them. Do not install a source-built OpenSSL into the system loader path.
+
+Typical packages, which you still check on the host:
+
+- Ubuntu 26.04 LTS ships OpenSSL 3.5 and OpenSSH 10.2. Hybrid key exchange is on by default. The probe can run.
+- Ubuntu 26.10 ships OpenSSL 4.0 and OpenSSH 10.5. Hybrid key exchange is on by default. The probe can run.
+- Ubuntu 24.04 LTS supports `sntrup761` in OpenSSH. Stock OpenSSL is 3.0, and OpenSSL 3.5 backports are in progress, so probe only when `openssl version` is 3.5 or newer.
+- Ubuntu 22.04 and Debian 12 ship OpenSSL 3.0. Skip the TLS wire probes.
+- Debian 13 ships OpenSSL 3.5 and OpenSSH 10.0 and negotiates `mlkem768x25519-sha256` and `X25519MLKEM768` by default. The probe can run. `ssh-mldsa44-ed25519` needs OpenSSH 10.6 from `trixie-backports`.
+
+`ssh-mldsa44-ed25519` is not in Ubuntu 26.04 LTS (OpenSSH 10.2) or Ubuntu 26.10 (OpenSSH 10.5). Keep Ed25519 until `ssh -Q key` lists `ssh-mldsa44-ed25519` on both ends.
 
 On macOS, `/usr/bin/openssl` is LibreSSL. A Homebrew OpenSSL 3.5+ may be used for the read-only probe. On Windows, use an OpenSSL 3.5+ the engineer already installed, or mark the probe ⚪ unknown.
 

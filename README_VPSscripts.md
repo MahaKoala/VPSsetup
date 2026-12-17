@@ -1,6 +1,6 @@
 # VPSsetup scripts and architecture
 
-**One pipeline, three entry points** for Ubuntu and Debian only. Tested: Ubuntu 20.04, 22.04, and 24.04; Debian 12 and 13. Debian 11 is end of life (its package repositories return 404) and is not supported. Other distributions are refused.
+**One pipeline, three entry points** for Ubuntu and Debian only. Tested: Ubuntu 20.04, 22.04, 24.04, 26.04 LTS, and 26.10; Debian 12 and 13. Debian 11 is end of life (its package repositories return 404) and is not supported. RHEL, Rocky Linux, SLES, and Fedora are not installed here. Other distributions are refused.
 
 | Entry point | Purpose |
 |---|---|

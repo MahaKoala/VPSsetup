@@ -6,6 +6,10 @@
 #   sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 # Noninteractive: VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 bash vps-init.sh
 # Every worker is a standalone, re-runnable script; no cloud-init required.
+# Official OS support is Ubuntu and Debian only. Tested Ubuntu releases are
+# 20.04, 22.04, 24.04, 26.04 LTS, and 26.10. Tested Debian releases are 12
+# and 13. Debian 11 is refused. RHEL, Rocky, SLES, and Fedora are not
+# installed by this script. The check itself is supported_os in vps-bootstrap.sh.
 set -Eeuo pipefail
 
 # An explicit VPS_SETUP_REF must survive sourcing a saved bootstrap.env.
@@ -628,6 +632,7 @@ vps_strip_forbidden_env "$ENV_FILE"
 echo "=== Stage 1: dynamic swap ==="
 "$SBIN_DIR/vps-swap.sh" || echo "WARN: swap setup failed (unsupported filesystem or container?); continuing without swap" >&2
 echo "=== Stage 2: OS packages, user, SSH keys ==="
+# vps-bootstrap.sh accepts Ubuntu (including 26.04 LTS and 26.10) and Debian 12/13.
 "$SBIN_DIR/vps-bootstrap.sh"
 if [[ "$RUN_HARDEN" == "1" ]]; then
     echo "=== Stage 3: SSH, UFW, Tailscale, security ==="
