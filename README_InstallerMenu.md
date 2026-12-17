@@ -1,16 +1,16 @@
 # Installer menu
 
-`v1.2.0` is the current stable release.
+`v1.3.0` is the current stable release.
 
 ```bash
-TAG=v1.2.0
+TAG=v1.3.0
 sudo env VPS_SETUP_REF="$TAG" VPS_MENU=1 bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/vpssetup/$TAG/vps-init.sh)"
 ```
 
 Without the menu:
 
 ```bash
-TAG=v1.2.0
+TAG=v1.3.0
 sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/vpssetup/$TAG/vps-init.sh)"
 ```
 

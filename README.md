@@ -92,17 +92,17 @@ You will want these in hand:
 
 The one-line installer downloads the **shared** worker scripts, then runs swap, bootstrap, hardening, and optional tools. Unlike the old design, `vps-init.sh` does **not** embed separate worker copies.
 
-Releases are semver tags. Pin installs to a tag instead of `main`. `v1.2.0` is the current stable release. It includes the installer menu, ICSDS agent context, and the Matt Pocock and ECC skillpacks. Later commits add optional skillpacks that stay off until you select them: The Agency (`msitarzewski/agency-agents`, MIT), the wshobson/agents plugin marketplace (MIT, starter plugins by default), and a design-skills pack whose individual skills start unchecked. See [skillpacks](README_Skillpacks.md).
+Releases are semver tags. Pin installs to a tag instead of `main`. `v1.3.0` is the current stable release. It includes the installer menu, ICSDS agent context, the Matt Pocock and ECC skillpacks, and optional skillpacks that stay off until you select them: The Agency (`msitarzewski/agency-agents`, MIT), the wshobson/agents plugin marketplace (MIT, starter plugins by default), and a design-skills pack whose individual skills start unchecked. See [skillpacks](README_Skillpacks.md).
 
 ```bash
-TAG=v1.2.0
+TAG=v1.3.0
 sudo env VPS_SETUP_REF="$TAG" VPS_MENU=1 bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/vpssetup/$TAG/vps-init.sh)"
 ```
 
 The same installer without the menu:
 
 ```bash
-TAG=v1.2.0
+TAG=v1.3.0
 sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/vpssetup/$TAG/vps-init.sh)"
 ```
 
@@ -111,7 +111,7 @@ Do not pipe `vps-init.sh` into bash. A child installer can read the rest of that
 For unattended provisioning, supply a public-key source:
 
 ```bash
-TAG="${TAG:-v1.2.0}"
+TAG="${TAG:-v1.3.0}"
 sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 VPS_SETUP_REF="$TAG" \
   bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 ```
@@ -119,7 +119,7 @@ sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 VPS_SETUP_
 `VPS_SETUP_REF` selects the worker scripts the installer downloads. Keep it on the same tag. An explicit `VPS_SETUP_REF` overrides every copy saved in `/etc/vps/bootstrap.env` (older files have two assignments; bash uses the last). Workers are downloaded into a temporary directory and installed into `/usr/local/sbin` only after every file is non-empty and passes `bash -n`. The saved ref is rewritten only after that install, so a ref that 404s leaves both `/usr/local/sbin` and the previous setting in place. To move an existing VPS onto a newer release:
 
 ```bash
-TAG=v1.2.0
+TAG=v1.3.0
 sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 ```
 
@@ -132,7 +132,7 @@ If you'd rather see and edit each file before running, or if `bash <(curl …)` 
 ```bash
 # 1. Pull the files (run as root on the VPS)
 mkdir -p /etc/vps /usr/local/sbin
-TAG="${TAG:-v1.2.0}"
+TAG="${TAG:-v1.3.0}"
 BASE="https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}"
 curl -fsSL $BASE/bootstrap.env    -o /etc/vps/bootstrap.env
 curl -fsSL $BASE/vps-bootstrap.sh -o /usr/local/sbin/vps-bootstrap.sh
@@ -155,7 +155,7 @@ nano /etc/vps/bootstrap.env
 If you skipped `vps-tools.sh` and want to add AI tooling later (or refresh it), it's a stand-alone re-runnable step — pull the latest and run as root:
 
 ```bash
-TAG="${TAG:-v1.2.0}"
+TAG="${TAG:-v1.3.0}"
 sudo bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-tools.sh)"
 ```
 
@@ -186,7 +186,7 @@ sudo tail -n 100 /var/log/vps-bootstrap.log
 ## ✅ Verify the result
 
 ```bash
-TAG="${TAG:-v1.2.0}"
+TAG="${TAG:-v1.3.0}"
 sudo bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/VerifyChecklist.sh)"
 ```
 
@@ -268,7 +268,7 @@ New accounts receive **no preset password**. The default is `FIRST_LOGIN_PASSWOR
 **Non-cloud-init one-liner:**
 
 ```bash
-TAG="${TAG:-v1.2.0}"
+TAG="${TAG:-v1.3.0}"
 sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 \
   INSTALL_BREW=1 INSTALL_VIBECODE_CRUSH=1 VPS_SETUP_REF="$TAG" \
   bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
@@ -466,7 +466,7 @@ These are deliberately *not* automated in the scripts above because they require
 
 - **Secret injection.** Anything you put in cloud-init `user-data` lands on disk (`/var/lib/cloud/instances/*/user-data.txt`). For real secrets (Anthropic/OpenAI/OpenRouter API keys, long-lived Tailscale keys, registry credentials), use **SOPS + age**, **HashiCorp Vault**, **Doppler**, or **Infisical**. A common pattern: cloud-init installs only a short-lived bootstrap token, then the VPS pulls the rest from your secret store via Tailscale ACLs.
 - **AI tool API keys.** `vps-tools.sh` deliberately doesn't write `~/.config/tmuxai/config.yaml`, `~/.config/opencode/config.json`, etc. Drop secrets into `/etc/vps/secrets.env`, mode 0600, and source it from the user's `.profile` so each tool reads `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, etc. from environment.
-- **Re-running on long-lived VPSs.** The scripts are idempotent, but for fleets, prefer pinning to a script version (`?ref=v1.2.0` on the GitHub raw URL) and tracking which version is installed (`/etc/vps/version`). For drift detection consider a tiny periodic systemd timer that re-runs the bootstrap and reports a diff.
+- **Re-running on long-lived VPSs.** The scripts are idempotent, but for fleets, prefer pinning to a script version (`?ref=v1.3.0` on the GitHub raw URL) and tracking which version is installed (`/etc/vps/version`). For drift detection consider a tiny periodic systemd timer that re-runs the bootstrap and reports a diff.
 - **First-boot systemd unit.** If you don't want cloud-init, a `/etc/systemd/system/vps-firstboot.service` with `ConditionPathExists=!/var/lib/vps/bootstrapped` running `vps-bootstrap.sh && vps-harden.sh && touch /var/lib/vps/bootstrapped` is the equivalent.
 - **IPv6.** SSH and UFW handle IPv6 by default. If you don't need it, set `DISABLE_IPV6=1` and `DISABLE_IPV6_SSH=1`. Otherwise verify `ufw status` shows v6 rules, and that your tailnet has IPv6 enabled if you want dual-stack across the mesh.
 - **Backups / snapshots.** Hetzner's automated snapshots are cheap; enable them per-server via the API. For application data, set up `restic` or `borg` to a Backblaze B2 / S3 bucket. Not included by default because retention/policy varies wildly.
