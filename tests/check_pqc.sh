@@ -47,6 +47,12 @@ grep -q 'trixie-backports' "$ROOT/skillpacks/pqc/pqc-checklist/PQR-CHECKLIST.md"
 grep -q 'Red Hat Enterprise Linux (RHEL)' "$ROOT/docs/PQC-ROADMAP.md"
 grep -q 'separate follow-up branch' "$ROOT/docs/PQC-ROADMAP.md"
 grep -q 'read-only' "$ROOT/skillpacks/pqc/claude-command/pqc-checklist.md"
+grep -q 'detect.sh --machine' "$ROOT/skillpacks/pqc/pqc-checklist/SKILL.md"
+grep -q 'never run it from `$HOME`' "$ROOT/skillpacks/pqc/pqc-checklist/SKILL.md"
+grep -q -- '--repo <project-dir>' "$ROOT/skillpacks/pqc/pqc-checklist/SKILL.md"
+grep -q 'detect.sh --machine' "$ROOT/skillpacks/pqc/claude-command/pqc-checklist.md"
+grep -q 'no flags' "$ROOT/skillpacks/pqc/claude-command/pqc-checklist.md"
+grep -q 'detect.sh --machine' "$ROOT/skillpacks/pqc/pqc-checklist/PQR-CHECKLIST.md"
 echo "PASS: manifest, pin, and vendored checklist are public and read-only"
 
 bash -c 'set -euo pipefail; unset SKILLPACK_PQC; source "$1"; [[ "$SKILLPACK_PQC" == 0 ]]' _ "$ROOT/bootstrap.env"
@@ -183,6 +189,8 @@ fi
 [[ "$(cat "$home/.claude/skills/pq-migrate/SKILL.md")" == "user pq-migrate" ]]
 [[ -f "$home/.agents/skills/pq-migrate/SKILL.md" ]]
 [[ -f "$home/.agents/skills/pq-migrate/scripts/detect.sh" ]]
+[[ "$(stat -c %a "$home/.agents/skills/pq-migrate/scripts/detect.sh")" == "755" ]]
+[[ "$(stat -c %a "$home/.config/crush/skills/pq-migrate/scripts/detect.sh")" == "755" ]]
 [[ -f "$home/.agents/skills/pq-migrate/cookbook/openssl.md" ]]
 [[ -f "$home/.agents/skills/pq-migrate/explainer/index.html" ]]
 [[ -f "$home/.agents/skills/pq-migrate/LICENSE" ]]
@@ -199,6 +207,64 @@ if [[ -s "$canary" ]]; then
     exit 1
 fi
 echo "PASS: pqc installs into every selected harness and does not run upstream scripts"
+
+if sudo -n true 2>/dev/null; then
+    locked="$(sudo mktemp -d)"
+    sudo chmod 700 "$locked"
+    sudo mkdir -p "$locked/pqc-checklist" "$locked/claude-command"
+    sudo cp "$ROOT/skillpacks/pqc/pqc-checklist/SKILL.md" "$locked/pqc-checklist/SKILL.md"
+    sudo cp "$ROOT/skillpacks/pqc/pqc-checklist/PQR-CHECKLIST.md" "$locked/pqc-checklist/PQR-CHECKLIST.md"
+    sudo cp "$ROOT/skillpacks/pqc/claude-command/pqc-checklist.md" "$locked/claude-command/pqc-checklist.md"
+    sudo chmod 700 "$locked" "$locked/pqc-checklist" "$locked/claude-command"
+    sudo chmod 600 "$locked/pqc-checklist/SKILL.md" "$locked/pqc-checklist/PQR-CHECKLIST.md" "$locked/claude-command/pqc-checklist.md"
+    if cp "$locked/claude-command/pqc-checklist.md" "$tmp/should-fail-command" 2>/dev/null; then
+        echo "FAIL: mode 700 share was readable by the admin user" >&2
+        sudo rm -rf "$locked"
+        exit 1
+    fi
+    lhome="$tmp/locked-home"
+    mkdir -p "$lhome"
+    cat > "$tmp/locked-install.sh" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+# shellcheck disable=SC1090
+source "$1"
+# shellcheck disable=SC1090
+source "$2"
+VPS_SKILLPACK_STATE="$3"
+VPS_PQC_SHARE="$4"
+PQ_MIGRATE_SRC="$5"
+VPS_USER="$6"
+warnfile="$7"
+home="$8"
+INSTALL_CLAUDE_CODE=1
+SKILLPACK_PQC=1
+: > "$warnfile"
+vps_skillpack_warn() { printf '%s\n' "$*" | tee -a "$warnfile" >&2; }
+vps_install_pqc "$home"
+EOF
+    sudo bash "$tmp/locked-install.sh" \
+        "$ROOT/lib/vps-thirdparty-skills.sh" \
+        "$ROOT/lib/vps-pqc-skills.sh" \
+        "$tmp/locked-state.tsv" \
+        "$locked" \
+        "$src" \
+        "$(id -un)" \
+        "$tmp/locked.warn" \
+        "$lhome"
+    [[ -f "$lhome/.claude/commands/pqc-checklist.md" ]]
+    [[ -f "$lhome/.claude/skills/pqc-checklist/SKILL.md" ]]
+    [[ "$(stat -c %a "$lhome/.claude/skills/pq-migrate/scripts/detect.sh")" == "755" ]]
+    if grep -q 'did not install' "$tmp/locked.warn"; then
+        echo "FAIL: root-only share still failed to install: $(cat "$tmp/locked.warn")" >&2
+        sudo rm -rf "$locked"
+        exit 1
+    fi
+    sudo rm -rf "$locked"
+    echo "PASS: a root-only share still installs the Claude command"
+else
+    echo "NOTE: sudo is unavailable; skipped the root-only share install"
+fi
 
 stamp="$(stat -c %Y "$home/.agents/skills/pq-migrate/SKILL.md")"
 sleep 1

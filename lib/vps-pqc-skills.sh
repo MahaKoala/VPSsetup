@@ -269,7 +269,7 @@ vps_pqc_queue() {
 }
 
 vps_install_pqc() {
-    local home="$1" share root="" migrate_stage checklist_stage command_src
+    local home="$1" share root="" migrate_stage checklist_stage command_stage=""
     local manifest copy_sh copy_log dest src mode name sha ref fails=0 downloaded=0
     local dir kb_only=0
     local -a dirs=()
@@ -320,12 +320,17 @@ vps_install_pqc() {
         vps_agency_warn "vendored PQR checklist is missing from $share"
         fails=1
     fi
-    command_src="$share/claude-command/pqc-checklist.md"
-    if [[ "${INSTALL_CLAUDE_CODE:-0}" == "1" && -f "$command_src" ]]; then
-        sha="$(vps_sha256_file "$command_src")"
+    # The share tree is root:root mode 700. Stage the command beside the other
+    # vendored files so the admin user can read it. The copy still runs as
+    # that user, and the manifest still tracks the installed path.
+    if [[ "${INSTALL_CLAUDE_CODE:-0}" == "1" && -f "$share/claude-command/pqc-checklist.md" ]]; then
+        command_stage="$(mktemp -d)"
+        cp "$share/claude-command/pqc-checklist.md" "$command_stage/pqc-checklist.md"
+        chmod a+rX "$command_stage" "$command_stage/pqc-checklist.md"
+        sha="$(vps_sha256_file "$command_stage/pqc-checklist.md")"
         vps_pqc_queue "$manifest" pqc-checklist-command \
             "$home/.claude/commands/pqc-checklist.md" \
-            "$command_src" f "$sha" vendored
+            "$command_stage/pqc-checklist.md" f "$sha" vendored
     elif [[ "${INSTALL_CLAUDE_CODE:-0}" == "1" ]]; then
         vps_agency_warn "pqc-checklist Claude command is missing from $share"
         fails=1
@@ -362,12 +367,14 @@ vps_install_pqc() {
     if [[ ! -s "$manifest" ]]; then
         rm -f "$manifest"
         [[ -n "$checklist_stage" ]] && rm -rf "$checklist_stage"
+        [[ -n "$command_stage" ]] && rm -rf "$command_stage"
         [[ -n "$migrate_stage" ]] && rm -rf "$migrate_stage"
         [[ "$fails" == "0" ]]
         return
     fi
     if declare -F vps_open_temp_for_user >/dev/null 2>&1; then
         [[ -n "$checklist_stage" ]] && vps_open_temp_for_user "$checklist_stage"
+        [[ -n "$command_stage" ]] && vps_open_temp_for_user "$command_stage"
         [[ -n "$migrate_stage" ]] && vps_open_temp_for_user "$migrate_stage"
     fi
     copy_log="$(mktemp)"
@@ -383,7 +390,8 @@ while IFS=$'\t' read -r dest src mode _name _sha _ref; do
     if [[ "$mode" == "d" ]]; then
         if rm -rf "$dest" && mkdir -p "$dest" && cp -a "$src"/. "$dest"/ \
             && find "$dest" -type d -exec chmod 755 {} + \
-            && find "$dest" -type f -exec chmod 644 {} +; then
+            && find "$dest" -type f -exec chmod 644 {} + \
+            && { [[ ! -f "$dest/scripts/detect.sh" ]] || chmod 755 "$dest/scripts/detect.sh"; }; then
             printf 'OK\t%s\n' "$dest"
         else
             printf 'FAIL\t%s\n' "$dest"
@@ -421,6 +429,7 @@ EOF
     done < "$manifest"
     rm -f "$manifest" "$copy_log" "$copy_sh"
     [[ -n "$checklist_stage" ]] && rm -rf "$checklist_stage"
+    [[ -n "$command_stage" ]] && rm -rf "$command_stage"
     [[ -n "$migrate_stage" ]] && rm -rf "$migrate_stage"
     [[ "$fails" == "0" ]]
 }

@@ -36,7 +36,10 @@ On macOS, `/usr/bin/openssl` is LibreSSL. A Homebrew OpenSSL 3.5+ may be used fo
 ## How to run
 
 1. Read `PQR-CHECKLIST.md`. Ask which scope to cover (this machine, this repo, hosts the user names). Run nothing before the user answers.
-2. If the `pq-migrate` skill is installed, say what its detector reads, then run `bash <pq-migrate>/scripts/detect.sh` with `--device` and, when the scope includes them, `--machine` and `--repo <dir>`. The script is read-only and prints no file contents or key material. Use its scorecard for sweep findings. Do not run any other script from that tree.
+2. If the `pq-migrate` skill is installed, say what its detector reads, then run `scripts/detect.sh`. It is installed mode `0755`. Invoke it directly or with `bash`. The script is read-only and prints no file contents or key material. Use its scorecard for sweep findings. Do not run any other script from that tree.
+   - A VPS host audit is `detect.sh --machine` only. Do not add `--repo`.
+   - Pass `--repo <project-dir>` only when auditing that repository. `<project-dir>` is the project directory, not `$HOME`.
+   - Never run `detect.sh` with no flags, and never run it from `$HOME`. With no flags it acts as `--machine --repo "$PWD"`. From `$HOME` that walks `~/.cache` and can take a long time. `--machine` by itself is the host check.
 3. Walk all 20 checklist items. Checklist status: 🟢 done/verified, 🔴 needs attention (you control the fix), 🟡 vendor-controlled, ⚪ unknown (the check could not finish), ➖ not applicable or user-side.
 4. Sweep findings from `pq-migrate` use its labels: 🟢 `pq` verified on the wire, 🔴 `classical` with owner `you`, 🟡 `classical` with owner `vendor`, ⚪ `unknown`.
 5. Items tagged **[User-side / Manual]** are listed for the user. Do not perform them.

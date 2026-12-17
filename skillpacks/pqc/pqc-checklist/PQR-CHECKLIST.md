@@ -611,7 +611,7 @@ Remove the `PresharedKey` line on both sides.
 
 ### Audit (read-only) — server [VPS-auditable]
 
-Run the `pq-migrate` sweep if installed (`bash <skill-dir>/scripts/detect.sh --machine --repo <dir>`). Otherwise:
+Run the `pq-migrate` sweep if installed. A VPS host audit is `bash <skill-dir>/scripts/detect.sh --machine` only. Pass `--repo <project-dir>` only for that project directory, never for `$HOME`, and never run the script with no flags. Otherwise:
 
 ```bash
 ssh -V; openssl version
