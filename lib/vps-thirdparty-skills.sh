@@ -31,6 +31,58 @@ vps_sha256_file() {
     sha256sum "$1" | awk '{print $1}'
 }
 
+# mktemp -d is mode 700. The admin user copies out of these trees, so the
+# directory and every parent short of /tmp must be traversable.
+vps_open_temp_for_user() {
+    local path="$1" dir
+    [[ -n "$path" && -e "$path" ]] || return 0
+    chmod -R a+rX "$path" 2>/dev/null || true
+    if [[ -d "$path" ]]; then
+        dir="$path"
+    else
+        dir="$(dirname "$path")"
+    fi
+    while [[ -n "$dir" && "$dir" != "/" && "$dir" != "/tmp" && "$dir" != "/var/tmp" ]]; do
+        chmod a+rx "$dir" 2>/dev/null || true
+        dir="$(dirname "$dir")"
+    done
+}
+
+vps_state_remove() {
+    local pack="$1" dest="$2" tmp
+    [[ -f "$VPS_SKILLPACK_STATE" ]] || return 0
+    tmp="$(mktemp)"
+    awk -F '\t' -v pack="$pack" -v dest="$dest" '!($1==pack && $3==dest)' "$VPS_SKILLPACK_STATE" > "$tmp" || true
+    cat "$tmp" > "$VPS_SKILLPACK_STATE"
+    rm -f "$tmp"
+}
+
+# Delete a manifest dest only when its content still matches the recorded
+# checksum. An edited file stays, and the row is dropped either way.
+vps_remove_owned_dest() {
+    local pack="$1" dest="$2" recorded current marker="$2"
+    vps_state_has "$pack" "$dest" || return 0
+    recorded="$(vps_state_sha "$pack" "$dest")"
+    if [[ -d "$dest" && ! -L "$dest" && -f "$dest/SKILL.md" ]]; then
+        marker="$dest/SKILL.md"
+    fi
+    if [[ -f "$marker" && -n "$recorded" ]]; then
+        current="$(vps_sha256_file "$marker")"
+        if [[ "$current" == "$recorded" ]]; then
+            if [[ -d "$dest" && ! -L "$dest" ]]; then
+                rm -rf "$dest"
+            else
+                rm -f "$dest"
+            fi
+        else
+            echo "NOTE: leaving edited $dest after it was deselected" >&2
+        fi
+    elif [[ ! -e "$dest" ]]; then
+        :
+    fi
+    vps_state_remove "$pack" "$dest"
+}
+
 vps_sha256_tree() {
     local dir="$1"
     (
@@ -494,16 +546,22 @@ for path in sorted(paths):
                 rewritten.append("name: " + yaml_quote("agency-" + stem) + "\n")
                 replaced = True
                 continue
+            if fence == 1 and line.split(":", 1)[0].strip().lower() in ("emoji", "vibe"):
+                continue
             rewritten.append(line)
         claude_text = "".join(rewritten)
     with open(claude_out, "w", encoding="utf-8") as out:
+        out.write(claude_text)
+    plain = os.path.join(stage, "plain", stem + ".md")
+    os.makedirs(os.path.dirname(plain), exist_ok=True)
+    with open(plain, "w", encoding="utf-8") as out:
         out.write(claude_text)
     index.append(("claude", stem, claude_out))
     index.append(("codex", slug, codex))
     index.append(("gemini", slug, gemini))
     index.append(("opencode", slug, opencode))
-    index.append(("skill", slug, path))
-    index.append(("kb", slug, path))
+    index.append(("skill", slug, plain))
+    index.append(("kb", slug, plain))
 
 with open(os.path.join(stage, "index.tsv"), "w", encoding="utf-8") as out:
     for kind, name, src in index:
@@ -566,7 +624,8 @@ vps_install_agency_tree() {
         rm -rf "$stage"
         return 1
     fi
-    chmod -R a+rX "$root" "$stage" 2>/dev/null || true
+    vps_open_temp_for_user "$root"
+    vps_open_temp_for_user "$stage"
     manifest="$(mktemp)"
     while IFS=$'\t' read -r kind name src; do
         [[ -n "$kind" && -n "$name" && -n "$src" ]] || continue
@@ -924,7 +983,8 @@ vps_install_wshobson_tree() {
         rm -rf "$stage"
         return 1
     fi
-    chmod -R a+rX "$root" "$stage" 2>/dev/null || true
+    vps_open_temp_for_user "$root"
+    vps_open_temp_for_user "$stage"
     manifest="$(mktemp)"
     while IFS=$'\t' read -r role name src; do
         [[ -n "$role" && -n "$name" && -n "$src" ]] || continue

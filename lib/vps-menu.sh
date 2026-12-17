@@ -665,8 +665,16 @@ vps_menu_state_for() {
             [[ "${SKILLPACK_MATTPOCOCK:-0}" == 1 ]] && state+="mattpocock "
             [[ "${SKILLPACK_ECC:-0}" == 1 ]] && state+="ecc "
             [[ "${SKILLPACK_AGENCY:-0}" == 1 ]] && state+="agency-agents "
+            case " ${INSTALL_SKILLPACKS:-} " in
+                *" agency-agents "*) state+="agency-agents " ;;
+            esac
             [[ "${SKILLPACK_WSHOBSON:-0}" == 1 ]] && state+="wshobson "
-            [[ "${SKILLPACK_DESIGN:-0}" == 1 ]] && state+="design-skills "
+            case " ${INSTALL_SKILLPACKS:-} " in
+                *" wshobson "*) state+="wshobson " ;;
+            esac
+            if [[ "${SKILLPACK_DESIGN:-0}" == 1 ]] || [[ -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ]]; then
+                state+="design-skills "
+            fi
             ;;
         extras)
             [[ "${INSTALL_DOCKER:-0}" == 1 ]] && state+="docker "

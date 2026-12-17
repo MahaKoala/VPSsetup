@@ -98,6 +98,8 @@ cat > "$agency/sample-agent.md" <<'EOF'
 name: Sample Agent
 description: A "quoted" sample
 color: green
+emoji: green
+vibe: strict
 ---
 # Sample
 
@@ -124,6 +126,11 @@ grep -q "name: 'agency-sample-agent'" "$ahome/.gemini/agents/agency-sample-agent
 grep -q 'mode: subagent' "$ahome/.config/opencode/agents/agency-sample-agent.md"
 grep -q '#2ECC71' "$ahome/.config/opencode/agents/agency-sample-agent.md"
 [[ -f "$ahome/.config/crush/skills/agency-sample-agent/SKILL.md" ]]
+if grep -qE '^(emoji|vibe):' "$ahome/.config/crush/skills/agency-sample-agent/SKILL.md" \
+    || grep -qE '^(emoji|vibe):' "$ahome/.claude/agents/agency-sample-agent.md"; then
+    echo "FAIL: agency conversion kept emoji or vibe frontmatter" >&2
+    exit 1
+fi
 [[ -f "$ahome/.config/tmuxai/kb/agency-agents/sample-agent.md" ]]
 [[ ! -e "$ahome/.claude/agents/sample-agent.md" ]]
 [[ ! -e "$ahome/.config/tmuxai/kb/not-an-agent.md" ]]
@@ -267,3 +274,53 @@ vps_install_design_skills "$ohome"
 [[ -f "$ohome/.config/opencode/skills/design-emil-animate/SKILL.md" ]]
 grep -q '^name: design-emil-animate$' "$ohome/.config/opencode/skills/design-emil-animate/SKILL.md"
 echo "PASS: emil-skills installs every child under design-emil-<name>"
+
+VPS_DESIGN_SKILLS=emil-skills
+INSTALL_CLAUDE_CODE=1
+vps_install_design_skills "$ahome"
+[[ ! -e "$ahome/.claude/skills/design-hallmark/SKILL.md" ]]
+[[ -f "$ahome/.claude/skills/design-emil-animate/SKILL.md" ]]
+[[ "$(cat "$ahome/.claude/skills/sample-agent/SKILL.md")" == "mattpocock-owned" ]]
+if grep -q $'\tdesign-hallmark\t' "$VPS_SKILLPACK_STATE"; then
+    echo "FAIL: deselected design-hallmark stayed in the manifest" >&2
+    exit 1
+fi
+echo "PASS: deselecting a design skill removes its manifest files only"
+
+pickroot="$tmp/archify-extract/repo"
+mkdir -p "$pickroot/docs/skill-updates/archify" "$pickroot/archify"
+printf '%s\n' 'notes' > "$pickroot/docs/skill-updates/archify/README.md"
+printf '%s\n' '---' 'name: archify' '---' '# Archify' > "$pickroot/archify/SKILL.md"
+chosen="$(vps_design_choose_extracted "$tmp/archify-extract" archify)"
+[[ "$chosen" == "$pickroot/archify" ]]
+echo "PASS: archify extraction prefers the directory that contains SKILL.md"
+
+if sudo -n true 2>/dev/null; then
+    locked="$(sudo mktemp -d)"
+    sudo chmod 700 "$locked"
+    sudo mkdir -p "$locked/payload"
+    printf '%s\n' 'readable' | sudo tee "$locked/payload/note.txt" >/dev/null
+    sudo chmod -R a+rX "$locked/payload"
+    if sudo -u "$(id -un)" cp "$locked/payload/note.txt" "$tmp/should-fail" 2>/dev/null; then
+        echo "FAIL: mode 700 parent was readable" >&2
+        sudo rm -rf "$locked"
+        exit 1
+    fi
+    sudo bash -c 'source /workspace/lib/vps-thirdparty-skills.sh; vps_open_temp_for_user "$1"' _ "$locked"
+    sudo -u "$(id -un)" cp "$locked/payload/note.txt" "$tmp/opened.txt"
+    [[ "$(cat "$tmp/opened.txt")" == "readable" ]]
+    sudo rm -rf "$locked"
+    echo "PASS: opening a root temp dir lets the admin user copy out of it"
+fi
+grep -q 'archive/${VPS_SETUP_REF}.tar.gz' "$ROOT/vps-init.sh"
+grep -q 'codeload.github.com/MahaKoala/VPSsetup/tar.gz/${VPS_SETUP_REF}' "$ROOT/vps-init.sh"
+echo "PASS: a commit SHA can download the context archive"
+
+SKILLPACK_DESIGN=0
+VPS_DESIGN_SKILLS=hallmark
+state="$(VPS_DESIGN_SKILLS=hallmark SKILLPACK_DESIGN=0 vps_menu_state_for packs)"
+case " $state " in
+    *" design-skills "*) ;;
+    *) echo "FAIL: saved design skills were not pre-checked: $state" >&2; exit 1 ;;
+esac
+echo "PASS: a saved design-skill list pre-checks the menu row"

@@ -82,6 +82,9 @@ vps_skillpack_warn() {
 # Earlier installs left root-owned mode-700 trees inside these directories.
 # Repair them before mattpocock, ECC, or the vendored packs touch them.
 vps_repair_user_harness_dirs "$home"
+if declare -F vps_prune_deselected >/dev/null 2>&1; then
+    vps_prune_deselected
+fi
 
 _skill_tmps=()
 cleanup_skillpacks() {
@@ -147,6 +150,7 @@ fetch_agency() {
         }
     fi
     tar -xzf "$archive" -C "$dest"
+    vps_open_temp_for_user "$dest"
     top="$(find "$dest" -mindepth 1 -maxdepth 1 -type d -name 'agency-agents-*' -print -quit)"
     if [[ -z "$top" || ! -d "$top/engineering" ]]; then
         vps_skillpack_warn "agency-agents archive did not contain the agent tree"
@@ -194,6 +198,7 @@ fetch_wshobson() {
         }
     fi
     tar -xzf "$archive" -C "$dest"
+    vps_open_temp_for_user "$dest"
     top="$(find "$dest" -mindepth 1 -maxdepth 1 -type d -name 'agents-*' -print -quit)"
     if [[ -z "$top" || ! -d "$top/plugins" ]]; then
         vps_skillpack_warn "wshobson/agents archive did not contain plugins/"

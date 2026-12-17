@@ -472,7 +472,28 @@ if grep -q 'ICSDS_TOKEN=' /var/log/vps-bootstrap.log 2>/dev/null; then
     fail "ICSDS_TOKEN is present in the install log"
 fi
 
-if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agency-agents "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" wshobson "* ]]; then
+vps_pack_files_present() {
+    local pack="$1" p skill dest payload rows=0 missing=0
+    [[ -f "${state_file:-}" ]] || return 2
+    while IFS=$'\t' read -r p skill dest _sha _ref; do
+        [[ "$p" == "$pack" ]] || continue
+        rows=$((rows + 1))
+        if [[ -d "$dest" && ! -L "$dest" ]]; then
+            payload="$dest/SKILL.md"
+        else
+            payload="$dest"
+        fi
+        if [[ ! -s "$payload" ]]; then
+            warn "$pack $skill is missing or empty at $dest"
+            missing=1
+        fi
+    done < "$state_file"
+    (( rows == 0 )) && return 2
+    (( missing )) && return 1
+    return 0
+}
+
+if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agency-agents "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" wshobson "* ]] || [[ -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ]]; then
     section "Third-party skillpacks"
     state_file="${VPS_SKILLPACK_STATE:-/var/lib/vps/skillpacks/installed.tsv}"
     if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" ]]; then
@@ -504,21 +525,21 @@ if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${
         fi
     fi
     if [[ "${SKILLPACK_AGENCY:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agency-agents "* ]]; then
-        if [[ -f "$state_file" ]] && grep -q $'^agency-agents\t' "$state_file"; then
-            ok "agency-agents recorded at ${AGENCY_AGENTS_REF:-dca2ec4dfad654e7e0b355786aa79566ecdeb7d1}"
-        else
-            warn "agency-agents selected but not recorded in $state_file"
-        fi
+        vps_pack_files_present agency-agents
+        case "$?" in
+            0) ok "agency-agents files are present (${AGENCY_AGENTS_REF:-dca2ec4dfad654e7e0b355786aa79566ecdeb7d1})" ;;
+            2) warn "agency-agents selected but not recorded in $state_file" ;;
+        esac
         if [[ "${AGENCY_AGENTS_REF:-dca2ec4dfad654e7e0b355786aa79566ecdeb7d1}" != "dca2ec4dfad654e7e0b355786aa79566ecdeb7d1" ]]; then
             warn "AGENCY_AGENTS_REF is ${AGENCY_AGENTS_REF}, pin is dca2ec4dfad654e7e0b355786aa79566ecdeb7d1"
         fi
     fi
     if [[ "${SKILLPACK_WSHOBSON:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" wshobson "* ]]; then
-        if [[ -f "$state_file" ]] && grep -q $'^wshobson\t' "$state_file"; then
-            ok "wshobson/agents recorded at ${WSHOBSON_AGENTS_REF:-ec7a90c03fcb6a453bf79e14de611b23d04c1c53} (${WSHOBSON_PLUGINS:-starter})"
-        else
-            warn "wshobson/agents selected but not recorded in $state_file"
-        fi
+        vps_pack_files_present wshobson
+        case "$?" in
+            0) ok "wshobson/agents files are present (${WSHOBSON_AGENTS_REF:-ec7a90c03fcb6a453bf79e14de611b23d04c1c53}, ${WSHOBSON_PLUGINS:-starter})" ;;
+            2) warn "wshobson/agents selected but not recorded in $state_file" ;;
+        esac
         if [[ "${WSHOBSON_AGENTS_REF:-ec7a90c03fcb6a453bf79e14de611b23d04c1c53}" != "ec7a90c03fcb6a453bf79e14de611b23d04c1c53" ]]; then
             warn "WSHOBSON_AGENTS_REF is ${WSHOBSON_AGENTS_REF}, pin is ec7a90c03fcb6a453bf79e14de611b23d04c1c53"
         fi
@@ -527,11 +548,11 @@ if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${
         fi
     fi
     if [[ "${SKILLPACK_DESIGN:-0}" == "1" ]] || [[ "${VPS_DESIGN_SKILLS:-none}" != "none" && -n "${VPS_DESIGN_SKILLS:-}" ]]; then
-        if [[ -f "$state_file" ]] && grep -q $'^design-skills\t' "$state_file"; then
-            ok "design skills recorded (${VPS_DESIGN_SKILLS:-none})"
-        else
-            warn "design skills selected (${VPS_DESIGN_SKILLS:-none}) but not recorded in $state_file"
-        fi
+        vps_pack_files_present design-skills
+        case "$?" in
+            0) ok "design skills files are present (${VPS_DESIGN_SKILLS:-none})" ;;
+            2) warn "design skills selected (${VPS_DESIGN_SKILLS:-none}) but not recorded in $state_file" ;;
+        esac
     fi
 fi
 if [[ -s /var/lib/vps/skillpack.warn ]]; then

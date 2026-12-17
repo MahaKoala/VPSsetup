@@ -9,6 +9,18 @@ VPS_DESIGN_SKILLS="${VPS_DESIGN_SKILLS:-none}"
 if ! declare -F vps_agency_warn >/dev/null 2>&1; then
     vps_agency_warn() { echo "WARN: $*" >&2; }
 fi
+if ! declare -F vps_open_temp_for_user >/dev/null 2>&1; then
+    vps_open_temp_for_user() {
+        local path="$1" dir
+        [[ -n "$path" && -e "$path" ]] || return 0
+        chmod -R a+rX "$path" 2>/dev/null || true
+        if [[ -d "$path" ]]; then dir="$path"; else dir="$(dirname "$path")"; fi
+        while [[ -n "$dir" && "$dir" != "/" && "$dir" != "/tmp" && "$dir" != "/var/tmp" ]]; do
+            chmod a+rx "$dir" 2>/dev/null || true
+            dir="$(dirname "$dir")"
+        done
+    }
+fi
 
 vps_design_catalog_file() {
     if [[ -n "${VPS_DESIGN_CATALOG:-}" && -f "${VPS_DESIGN_CATALOG}" ]]; then
@@ -87,6 +99,23 @@ vps_design_archive_url() {
     esac
 }
 
+# Pick the shortest extracted directory that ends with relpath and actually
+# holds a skill. A loose */archify glob also matches docs/skill-updates/archify.
+vps_design_choose_extracted() {
+    local dest="$1" relpath="$2" candidate found="" bestlen=999999
+    while IFS= read -r candidate; do
+        [[ -n "$candidate" ]] || continue
+        if [[ ! -f "$candidate/SKILL.md" ]] && ! find "$candidate" -mindepth 2 -maxdepth 2 -type f -name SKILL.md -print -quit | grep -q .; then
+            continue
+        fi
+        if (( ${#candidate} < bestlen )); then
+            found="$candidate"
+            bestlen=${#candidate}
+        fi
+    done < <(find "$dest" -type d -path "*/${relpath}" | sort)
+    printf '%s\n' "$found"
+}
+
 # Print the extracted skill directory, or nothing on failure.
 vps_design_fetch_skill() {
     local id="$1" repo="$2" ref="$3" commit="$4" relpath="$5"
@@ -116,7 +145,8 @@ vps_design_fetch_skill() {
         vps_agency_warn "design skill ${id} archive did not contain ${relpath}"
         return 1
     fi
-    found="$(find "$dest" -type d -path "*/${relpath}" -print -quit)"
+    vps_open_temp_for_user "$dest"
+    found="$(vps_design_choose_extracted "$dest" "$relpath")"
     if [[ -z "$found" ]]; then
         vps_agency_warn "design skill ${id} archive did not contain ${relpath}"
         return 1
@@ -165,13 +195,62 @@ vps_design_stage() {
     [[ -f "$dest/SKILL.md" ]]
 }
 
+# A design-skills manifest name stays when its catalog id is still selected.
+# emil-skills covers every design-emil-* directory.
+vps_design_skill_kept() {
+    local skill="$1" choice="${VPS_DESIGN_SKILLS:-none}" id
+    [[ "$choice" == "all" ]] && return 0
+    [[ "$choice" == "none" || -z "$choice" ]] && return 1
+    choice="${choice//,/ }"
+    for id in $choice; do
+        if [[ "$id" == "emil-skills" && "$skill" == design-emil-* ]]; then
+            return 0
+        fi
+        [[ "$skill" == "design-${id}" ]] && return 0
+    done
+    return 1
+}
+
+# Drop manifest rows for packs and design skills that are no longer selected.
+# Only a dest recorded in installed.tsv is removed, and only when its bytes
+# still match the recorded checksum.
+vps_prune_deselected() {
+    local pack skill dest row
+    local -a rows=()
+    [[ -f "${VPS_SKILLPACK_STATE:-}" ]] || return 0
+    mapfile -t rows < <(awk -F '\t' 'NF >= 3 {print $1 "\t" $2 "\t" $3}' "$VPS_SKILLPACK_STATE")
+    for row in "${rows[@]}"; do
+        pack="${row%%$'\t'*}"
+        skill="${row#*$'\t'}"
+        skill="${skill%%$'\t'*}"
+        dest="${row##*$'\t'}"
+        case "$pack" in
+            agency-agents)
+                declare -F vps_agency_enabled >/dev/null 2>&1 && vps_agency_enabled && continue
+                ;;
+            wshobson)
+                declare -F vps_wshobson_enabled >/dev/null 2>&1 && vps_wshobson_enabled && continue
+                ;;
+            design-skills)
+                if declare -F vps_design_enabled >/dev/null 2>&1 && vps_design_enabled \
+                    && [[ "${VPS_DESIGN_SKILLS:-none}" != "none" ]] && vps_design_skill_kept "$skill"; then
+                    continue
+                fi
+                ;;
+            *) continue ;;
+        esac
+        vps_remove_owned_dest "$pack" "$dest"
+    done
+}
+
 vps_install_design_skills() {
     local home="$1" row id repo ref commit license relpath title src staged
     local name dest mode sha marker recorded current manifest copy_sh copy_log
     local fails=0 i dir
-    local -a pending_dest=() pending_name=() pending_sha=() pending_ref=()
+    local -a pending_dest=() pending_name=() pending_sha=() pending_ref=() design_stages=()
     local -A design_seen=()
     local -a wanted=()
+    vps_prune_deselected
     if ! vps_design_enabled; then
         return 0
     fi
@@ -235,6 +314,7 @@ vps_install_design_skills() {
         fi
         design_seen[$piece_name]=1
         staged="$(mktemp -d)"
+        design_stages+=("$staged")
         if ! vps_design_stage "$piece" "$staged"; then
             vps_agency_warn "design skill ${piece_name} could not be staged"
             rm -rf "$staged"
@@ -298,6 +378,9 @@ vps_install_design_skills() {
             fails=1
         fi
         rm -f "$manifest"
+        if [[ ${#design_stages[@]} -gt 0 ]]; then
+            rm -rf "${design_stages[@]}"
+        fi
         [[ "$fails" == "0" ]]
         return
     fi
@@ -347,5 +430,8 @@ EOF
         fi
     done
     rm -f "$manifest" "$copy_log" "$copy_sh"
+    if [[ ${#design_stages[@]} -gt 0 ]]; then
+        rm -rf "${design_stages[@]}"
+    fi
     [[ "$fails" == "0" ]]
 }

@@ -517,6 +517,10 @@ else
     if curl -fLsS "https://github.com/MahaKoala/VPSsetup/archive/refs/heads/${VPS_SETUP_REF}.tar.gz" \
         -o "$_archive" </dev/null || \
        curl -fLsS "https://github.com/MahaKoala/VPSsetup/archive/refs/tags/${VPS_SETUP_REF}.tar.gz" \
+        -o "$_archive" </dev/null || \
+       curl -fLsS "https://github.com/MahaKoala/VPSsetup/archive/${VPS_SETUP_REF}.tar.gz" \
+        -o "$_archive" </dev/null || \
+       curl -fLsS "https://codeload.github.com/MahaKoala/VPSsetup/tar.gz/${VPS_SETUP_REF}" \
         -o "$_archive" </dev/null; then
         if vps_archive_is_safe "$_archive"; then
             _top="$(mktemp -d)"
