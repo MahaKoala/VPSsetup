@@ -97,9 +97,11 @@ cat > "$agency/sample-agent.md" <<'EOF'
 ---
 name: Sample Agent
 description: A "quoted" sample
+             continued description
 color: green
 emoji: green
 vibe: strict
+      Someone has to build it first.
 ---
 # Sample
 
@@ -127,10 +129,22 @@ grep -q 'mode: subagent' "$ahome/.config/opencode/agents/agency-sample-agent.md"
 grep -q '#2ECC71' "$ahome/.config/opencode/agents/agency-sample-agent.md"
 [[ -f "$ahome/.config/crush/skills/agency-sample-agent/SKILL.md" ]]
 if grep -qE '^(emoji|vibe):' "$ahome/.config/crush/skills/agency-sample-agent/SKILL.md" \
-    || grep -qE '^(emoji|vibe):' "$ahome/.claude/agents/agency-sample-agent.md"; then
-    echo "FAIL: agency conversion kept emoji or vibe frontmatter" >&2
+    || grep -qE '^(emoji|vibe):' "$ahome/.claude/agents/agency-sample-agent.md" \
+    || grep -q 'Someone has to build it first' "$ahome/.claude/agents/agency-sample-agent.md" \
+    || grep -q 'Someone has to build it first' "$ahome/.config/crush/skills/agency-sample-agent/SKILL.md"; then
+    echo "FAIL: agency conversion kept emoji, vibe, or a folded continuation" >&2
     exit 1
 fi
+grep -q 'continued description' "$ahome/.claude/agents/agency-sample-agent.md"
+python3 - "$ahome/.claude/agents/agency-sample-agent.md" "$ahome/.config/crush/skills/agency-sample-agent/SKILL.md" <<'PY'
+import sys, yaml
+for path in sys.argv[1:]:
+    text = open(path, encoding="utf-8").read()
+    fence = text.split("---", 2)
+    if len(fence) < 3:
+        raise SystemExit(f"no frontmatter in {path}")
+    yaml.safe_load(fence[1])
+PY
 [[ -f "$ahome/.config/tmuxai/kb/agency-agents/sample-agent.md" ]]
 [[ ! -e "$ahome/.claude/agents/sample-agent.md" ]]
 [[ ! -e "$ahome/.config/tmuxai/kb/not-an-agent.md" ]]
@@ -207,6 +221,31 @@ grep -q 'wshobson-demo-sample-agent' "$ahome/.codex/agents/wshobson-demo-sample-
 [[ -f "$ahome/.config/crush/skills/wshobson-demo-sample-agent/SKILL.md" ]]
 [[ -f "$ahome/.config/tmuxai/kb/wshobson/wshobson-demo-sample-agent.md" ]]
 echo "PASS: wshobson is namespaced and does not replace agency or an existing skill"
+WSHOBSON_PLUGINS=all
+vps_install_wshobson_tree "$tmp/wshobson" "$ahome" ec7a90c03fcb6a453bf79e14de611b23d04c1c53
+[[ -f "$ahome/.claude/agents/wshobson-other-other.md" ]]
+[[ -f "$ahome/.codex/agents/wshobson-other-other.toml" ]]
+printf '%s\n' 'user kept' > "$ahome/.codex/agents/wshobson-other-other.toml"
+mkdir -p "$ahome/.claude/skills/wshobson-empty" "$ahome/.config/crush/skills/agency-empty" \
+    "$ahome/.claude/skills/wshobson-keep" "$ahome/.claude/skills/wshobson-foreign" \
+    "$ahome/.claude/skills/empty-other"
+printf '%s\n' 'keep' > "$ahome/.claude/skills/wshobson-keep/notes.txt"
+printf '%s\n' 'foreign' > "$ahome/.claude/skills/wshobson-foreign/SKILL.md"
+WSHOBSON_PLUGINS=demo
+vps_install_wshobson_tree "$tmp/wshobson" "$ahome" ec7a90c03fcb6a453bf79e14de611b23d04c1c53
+[[ ! -e "$ahome/.claude/agents/wshobson-other-other.md" ]]
+[[ "$(cat "$ahome/.codex/agents/wshobson-other-other.toml")" == "user kept" ]]
+[[ -f "$ahome/.claude/agents/wshobson-demo-sample-agent.md" ]]
+[[ "$(cat "$ahome/.claude/skills/wshobson-foreign/SKILL.md")" == "foreign" ]]
+[[ -f "$ahome/.claude/skills/wshobson-keep/notes.txt" ]]
+[[ -d "$ahome/.claude/skills/empty-other" ]]
+[[ ! -d "$ahome/.claude/skills/wshobson-empty" ]]
+[[ ! -d "$ahome/.config/crush/skills/agency-empty" ]]
+if grep -q 'wshobson-other-other' "$VPS_SKILLPACK_STATE"; then
+    echo "FAIL: narrowed wshobson plugin stayed in the manifest" >&2
+    exit 1
+fi
+echo "PASS: narrowing wshobson removes only the recorded files for dropped plugins"
 
 grep -q $'^ui-ux-pro-max\t' "$ROOT/skillpacks/design-skills.tsv"
 grep -q $'^frontend-slides\t' "$ROOT/skillpacks/design-skills.tsv"
@@ -324,3 +363,46 @@ case " $state " in
     *) echo "FAIL: saved design skills were not pre-checked: $state" >&2; exit 1 ;;
 esac
 echo "PASS: a saved design-skill list pre-checks the menu row"
+summary="$(vps_menu_summary)"
+case "$summary" in
+    *"removes the files that item installed"*) ;;
+    *) echo "FAIL: menu summary still says unchecking does not uninstall" >&2; exit 1 ;;
+esac
+echo "PASS: the menu summary describes skillpack removal"
+
+real="$tmp/agency-real"
+mkdir -p "$real"
+curl -fLsS "https://github.com/msitarzewski/agency-agents/archive/${AGENCY_AGENTS_COMMIT}.tar.gz" \
+    -o "$real/src.tar.gz"
+tar -xzf "$real/src.tar.gz" -C "$real"
+asrc="$(find "$real" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+astage="$(mktemp -d)"
+vps_agency_convert "$asrc" "$astage"
+python3 - "$astage" <<'PY'
+import pathlib, sys, yaml
+stage = pathlib.Path(sys.argv[1])
+files = sorted((stage / "claude").glob("*.md"))
+if len(files) != 268:
+    raise SystemExit(f"expected 268 converted agents, found {len(files)}")
+plain = stage / "plain"
+for path in files:
+    crush = plain / path.name
+    if not crush.is_file():
+        raise SystemExit(f"missing crush copy {crush}")
+    for target in (path, crush):
+        text = target.read_text(encoding="utf-8")
+        parts = text.split("---", 2)
+        if len(parts) < 3:
+            raise SystemExit(f"no frontmatter in {target}")
+        data = yaml.safe_load(parts[1])
+        if not isinstance(data, dict):
+            raise SystemExit(f"frontmatter is not a mapping in {target}")
+        unknown = {"emoji", "vibe"} & set(data)
+        if unknown:
+            raise SystemExit(f"{target} still has {unknown}")
+health = stage / "claude" / "healthcare-sovereign-health-systems-agent.md"
+body = health.read_text(encoding="utf-8")
+if "Someone has to build it first" in body:
+    raise SystemExit("folded vibe continuation survived conversion")
+print("PASS: all 268 converted agency frontmatters parse")
+PY

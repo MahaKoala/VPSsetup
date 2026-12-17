@@ -480,6 +480,37 @@ def color_of(raw):
 def ok_name(name):
     return re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", name) and name != "synced"
 
+# Claude Code rejects emoji and vibe. A dropped key can continue on the next
+# indented line, so that line has to go with the key or the fence no longer parses.
+def strip_dropped_keys(text):
+    if not text.startswith("---"):
+        return text
+    lines = text.splitlines(keepends=True)
+    out = []
+    fence = 0
+    skipping = False
+    for line in lines:
+        body = line[:-1] if line.endswith("\n") else line
+        if body.endswith("\r"):
+            body = body[:-1]
+        if fence < 2 and body.strip() == "---":
+            fence += 1
+            skipping = False
+            out.append(body + "\n")
+            continue
+        if fence == 1:
+            if skipping:
+                if body[:1] in (" ", "\t") or body.strip() == "":
+                    continue
+                skipping = False
+            if body[:1] not in (" ", "\t") and ":" in body:
+                key = body.split(":", 1)[0].strip().lower()
+                if key in ("emoji", "vibe"):
+                    skipping = True
+                    continue
+        out.append(body + "\n")
+    return "".join(out)
+
 index = []
 seen = set()
 with open(list_path, encoding="utf-8") as handle:
@@ -531,7 +562,7 @@ for path in sorted(paths):
             out.write("\n")
     claude_out = os.path.join(stage, "claude", stem + ".md")
     os.makedirs(os.path.dirname(claude_out), exist_ok=True)
-    claude_text = text
+    claude_text = strip_dropped_keys(text)
     if claude_text.startswith("---"):
         lines = claude_text.splitlines(keepends=True)
         rewritten = []
@@ -545,8 +576,6 @@ for path in sorted(paths):
             if fence == 1 and not replaced and line.startswith("name:"):
                 rewritten.append("name: " + yaml_quote("agency-" + stem) + "\n")
                 replaced = True
-                continue
-            if fence == 1 and line.split(":", 1)[0].strip().lower() in ("emoji", "vibe"):
                 continue
             rewritten.append(line)
         claude_text = "".join(rewritten)
@@ -965,6 +994,58 @@ vps_wshobson_dests() {
     esac
 }
 
+# Remove recorded wshobson files whose component is not in the current
+# plugin index. A name still selected is kept. Files that are not in
+# installed.tsv are not touched.
+vps_wshobson_prune_narrowed() {
+    local stage="$1" home="${2:-}" name src skill dest row
+    local -A keep=()
+    local -a rows=()
+    [[ -f "$stage/index.tsv" ]] || return 0
+    while IFS=$'\t' read -r _role name src; do
+        [[ -n "$name" ]] && keep["$name"]=1
+    done < "$stage/index.tsv"
+    if [[ -f "${VPS_SKILLPACK_STATE:-}" ]]; then
+        mapfile -t rows < <(awk -F '\t' '$1=="wshobson" && NF>=3 {print $2 "\t" $3}' "$VPS_SKILLPACK_STATE")
+        for row in "${rows[@]}"; do
+            [[ -n "$row" ]] || continue
+            skill="${row%%$'\t'*}"
+            dest="${row#*$'\t'}"
+            [[ -n "${keep[$skill]:-}" ]] && continue
+            vps_remove_owned_dest wshobson "$dest"
+        done
+    fi
+    vps_prune_empty_pack_dirs "$home"
+}
+
+# Older copies created the directory and then failed. Remove only an empty
+# directory whose name starts with agency- or wshobson-.
+vps_prune_empty_pack_dirs() {
+    local home="$1" root base
+    local -A seen=()
+    local -a roots=()
+    [[ -n "$home" && -d "$home" ]] || return 0
+    while IFS= read -r root; do
+        [[ -n "$root" ]] && roots+=("$root")
+    done < <(vps_harness_skill_dirs "$home")
+    roots+=(
+        "$home/.claude/agents" "$home/.claude/commands" "$home/.claude/skills"
+        "$home/.codex/agents" "$home/.gemini/agents"
+        "$home/.config/opencode/agents" "$home/.config/opencode/skills"
+        "$home/.config/crush/skills" "$home/.agents/skills"
+        "$home/.config/tmuxai/skills" "$home/.config/tmuxai/kb"
+    )
+    for root in "${roots[@]}"; do
+        [[ -d "$root" && -z "${seen[$root]:-}" ]] || continue
+        seen["$root"]=1
+        while IFS= read -r base; do
+            [[ -n "$base" ]] || continue
+            rmdir "$base" 2>/dev/null || true
+        done < <(find "$root" -depth -mindepth 1 -maxdepth 3 -type d \
+            \( -name 'agency-*' -o -name 'wshobson-*' \) -empty 2>/dev/null)
+    done
+}
+
 vps_install_wshobson_tree() {
     local root="$1" home="$2" ref="${3:-$WSHOBSON_AGENTS_REF}"
     local stage role name src dest mode sha marker recorded current
@@ -985,6 +1066,7 @@ vps_install_wshobson_tree() {
     fi
     vps_open_temp_for_user "$root"
     vps_open_temp_for_user "$stage"
+    vps_wshobson_prune_narrowed "$stage" "$home"
     manifest="$(mktemp)"
     while IFS=$'\t' read -r role name src; do
         [[ -n "$role" && -n "$name" && -n "$src" ]] || continue

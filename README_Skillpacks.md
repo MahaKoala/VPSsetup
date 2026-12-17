@@ -80,7 +80,7 @@ Filenames in shared directories start with `agency-` (`~/.claude/agents/agency-â
 
 `starter` installs the four plugins in the upstream quick start: `python-development`, `javascript-typescript`, `developer-essentials`, and `security-scanning` (8 agents, 36 skills, 5 commands). `all` installs every local plugin. The menu asks which one, and `all` warns before it copies the catalog. Off in every preset.
 
-The installer downloads the GitHub archive of that commit. It does not run `make install-*`. Those targets need `uv` and Python 3.12 and write harness config through upstream adapters. Plugin hooks and MCP manifests are not copied, because hooks can run commands. Agents, skills, and commands are copied as the admin user with the current directory set to that user's home. A failed destination is a line in `/var/lib/vps/skillpack.warn`.
+The installer downloads the GitHub archive of that commit. It does not run `make install-*`. Those targets need `uv` and Python 3.12 and write harness config through upstream adapters. Plugin hooks and MCP manifests are not copied, because hooks can run commands. Agents, skills, and commands are copied as the admin user with the current directory set to that user's home. A failed destination is a line in `/var/lib/vps/skillpack.warn`. Narrowing `WSHOBSON_PLUGINS`, or turning the pack off, removes the recorded files for plugins that are no longer selected. A file outside that record, or one you edited after install, stays.
 
 Shared paths use a `wshobson-` prefix, including `wshobson-<plugin>-<agent>` and `wshobson-cmd-<plugin>-<command>`, so this pack does not replace The Agency, Matt Pocock, or ECC files.
 

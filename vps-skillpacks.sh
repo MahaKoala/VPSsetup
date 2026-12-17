@@ -428,4 +428,6 @@ if [[ -n "${INSTALL_SKILLPACKS:-}" ]]; then
     install_vendored_skillpacks
 fi
 
+vps_prune_empty_pack_dirs "$home"
+
 echo "=== third-party skillpacks finished ==="

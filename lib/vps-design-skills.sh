@@ -229,6 +229,9 @@ vps_prune_deselected() {
                 declare -F vps_agency_enabled >/dev/null 2>&1 && vps_agency_enabled && continue
                 ;;
             wshobson)
+                # Plugin narrowing needs the archive index, so a still-selected
+                # pack is pruned in vps_install_wshobson_tree. Turning the pack
+                # off removes every recorded wshobson file here.
                 declare -F vps_wshobson_enabled >/dev/null 2>&1 && vps_wshobson_enabled && continue
                 ;;
             design-skills)
