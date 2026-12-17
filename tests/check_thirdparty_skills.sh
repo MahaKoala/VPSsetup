@@ -306,7 +306,7 @@ if sudo -n true 2>/dev/null; then
         sudo rm -rf "$locked"
         exit 1
     fi
-    sudo bash -c 'source /workspace/lib/vps-thirdparty-skills.sh; vps_open_temp_for_user "$1"' _ "$locked"
+    sudo bash -c 'source "$1"; vps_open_temp_for_user "$2"' _ "$ROOT/lib/vps-thirdparty-skills.sh" "$locked"
     sudo -u "$(id -un)" cp "$locked/payload/note.txt" "$tmp/opened.txt"
     [[ "$(cat "$tmp/opened.txt")" == "readable" ]]
     sudo rm -rf "$locked"
