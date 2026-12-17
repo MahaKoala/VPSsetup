@@ -1,0 +1,10 @@
+# id	repo	ref	commit	license	skill_path	title
+ui-ux-pro-max	nextlevelbuilder/ui-ux-pro-max-skill	v2.9.0	65e23199492fa911af32d9078e627ab4de01f4c8	MIT	.claude/skills/ui-ux-pro-max	UI/UX guidance for any stack
+impeccable	pbakaus/impeccable	skill-v4.9.1	acb4cfe14470b1fdf51e855431af618d936b7db8	Apache-2.0	.claude/skills/impeccable	Briefs, builds, and reviews its own screenshots
+taste-skill	Leonxlnx/taste-skill	v2.5.1	f6b76575f949707b4e3c37cd86cb44b0b98643e8	MIT	skills/taste-skill	Non-generic web design
+archify	tt-a1i/archify	v3.3.5	9045d28304f325409b5170198633bb653fc203b9	Apache-2.0	archify	Ideas into diagrams
+hallmark	Nutlope/hallmark	04977e15f3dfd6ee4b74c887dac3eb52665d6c92	04977e15f3dfd6ee4b74c887dac3eb52665d6c92	MIT	skills/hallmark	Pages that do not look generated
+diagram-design	cathrynlavery/diagram-design	f2013f5efdaedc65706aaf4fecedce7687c1223e	f2013f5efdaedc65706aaf4fecedce7687c1223e	MIT	skills/diagram-design	Editorial diagram styles
+emil-skills	emilkowalski/skills	2f93ed7588b98677c9c7906ff60f9691dc4dd50a	2f93ed7588b98677c9c7906ff60f9691dc4dd50a	MIT	skills	Emil Kowalski skills, all of them
+clone-website	JCodesMore/ai-website-cloner-template	v0.6.2	14085f8ba2a15b5e7f509c78dfc4017dbbfced6d	MIT	.agents/skills/clone-website	Rebuild a page from a URL
+frontend-slides	zarazhangrui/frontend-slides	v2.1.0	24e420e4acef9850505142c449415ac867e43633	MIT	plugins/frontend-slides/skills/frontend-slides	HTML slide decks

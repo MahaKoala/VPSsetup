@@ -75,6 +75,11 @@ vps_apply_preset() {
             INSTALL_SKILLPACKS=""
             SKILLPACK_MATTPOCOCK=0
             SKILLPACK_ECC=0
+            SKILLPACK_AGENCY=0
+            SKILLPACK_WSHOBSON=0
+            WSHOBSON_PLUGINS=starter
+            SKILLPACK_DESIGN=0
+            VPS_DESIGN_SKILLS=none
             ECC_CLAUDE_HOOKS=off
             ;;
         dev)
@@ -96,6 +101,11 @@ vps_apply_preset() {
             INSTALL_SKILLPACKS=""
             SKILLPACK_MATTPOCOCK=1
             SKILLPACK_ECC=0
+            SKILLPACK_AGENCY=1
+            SKILLPACK_WSHOBSON=1
+            WSHOBSON_PLUGINS=starter
+            SKILLPACK_DESIGN=0
+            VPS_DESIGN_SKILLS=none
             ;;
         full-ai)
             INSTALL_BREW=1
@@ -113,6 +123,11 @@ vps_apply_preset() {
             INSTALL_SKILLPACKS="icsds-core vps-ops"
             SKILLPACK_MATTPOCOCK=1
             SKILLPACK_ECC=1
+            SKILLPACK_AGENCY=1
+            SKILLPACK_WSHOBSON=1
+            WSHOBSON_PLUGINS=starter
+            SKILLPACK_DESIGN=0
+            VPS_DESIGN_SKILLS=none
             ECC_PROFILE="${ECC_PROFILE:-core}"
             ECC_CLAUDE_HOOKS="${ECC_CLAUDE_HOOKS:-off}"
             INSTALL_GEMINI_CLI=0
@@ -358,30 +373,38 @@ vps_menu_ask_skillpacks() {
     local engine="$1" result profile hooks chosen
     VPS_PLAIN_STATE=""
     [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" ]] && VPS_PLAIN_STATE+="mattpocock "
-    [[ "${SKILLPACK_ECC:-0}" == "1" ]] && VPS_PLAIN_STATE+="ecc"
+    [[ "${SKILLPACK_ECC:-0}" == "1" ]] && VPS_PLAIN_STATE+="ecc "
+    [[ "${SKILLPACK_AGENCY:-0}" == "1" ]] && VPS_PLAIN_STATE+="agency-agents"
     if [[ "$engine" == "whiptail" ]] && command -v whiptail >/dev/null 2>&1; then
-        local matt_on=OFF ecc_on=OFF
+        local matt_on=OFF ecc_on=OFF agency_on=OFF
         [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" ]] && matt_on=ON
         [[ "${SKILLPACK_ECC:-0}" == "1" ]] && ecc_on=ON
+        [[ "${SKILLPACK_AGENCY:-0}" == "1" ]] && agency_on=ON
         if ! chosen="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-}" --checklist \
-            "Third-party skillpacks. ECC profile full is large." 18 78 6 \
+            "Third-party skillpacks. ECC profile full is large." 18 78 8 \
             mattpocock "Matt Pocock skills (MIT, v1.3.2)" "$matt_on" \
             ecc "Everything Claude Code (MIT, v2.2.3)" "$ecc_on" \
+            agency-agents "The Agency agents (MIT, pinned commit)" "$agency_on" \
             3>&1 1>&2 2>&3 </dev/tty)"; then
             return 1
         fi
         SKILLPACK_MATTPOCOCK=0
         SKILLPACK_ECC=0
+        SKILLPACK_AGENCY=0
         [[ "$chosen" == *mattpocock* ]] && SKILLPACK_MATTPOCOCK=1
         [[ "$chosen" == *ecc* ]] && SKILLPACK_ECC=1
+        [[ "$chosen" == *agency-agents* ]] && SKILLPACK_AGENCY=1
     elif [[ "$engine" == "plain" ]]; then
         result="$(vps_plain_checklist "Third-party skillpacks" \
             "mattpocock|Matt Pocock skills, MIT, tag v1.3.2" \
-            "ecc|Everything Claude Code, MIT, tag v2.2.3 (profile full is large)")"
+            "ecc|Everything Claude Code, MIT, tag v2.2.3 (profile full is large)" \
+            "agency-agents|The Agency agents, MIT, pinned commit")"
         SKILLPACK_MATTPOCOCK=0
         SKILLPACK_ECC=0
+        SKILLPACK_AGENCY=0
         [[ " $result " == *" mattpocock "* ]] && SKILLPACK_MATTPOCOCK=1
         [[ " $result " == *" ecc "* ]] && SKILLPACK_ECC=1
+        [[ " $result " == *" agency-agents "* ]] && SKILLPACK_AGENCY=1
         if [[ "${SKILLPACK_ECC}" == "1" ]]; then
             echo "ECC profile [${ECC_PROFILE:-core}] (minimal, opencode, core, developer, security, research, full):" >/dev/tty
             IFS= read -r profile </dev/tty || profile=""
@@ -415,7 +438,9 @@ vps_menu_managed_names() {
         CRUSH_MCP_PROFILE CRUSH_LSP_PROFILE CRUSH_INSTALL_ROOT \
         VPS_MENU_UI SKILLPACKS_EXTRA_MANIFEST \
         SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC \
-        ECC_PROFILE ECC_REF ECC_CLAUDE_HOOKS
+        ECC_PROFILE ECC_REF ECC_CLAUDE_HOOKS SKILLPACK_AGENCY AGENCY_AGENTS_REF \
+        SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS \
+        SKILLPACK_DESIGN VPS_DESIGN_SKILLS
 }
 
 vps_node_major_of() {
@@ -522,9 +547,9 @@ codex=${INSTALL_CODEX:-0} opencode=${INSTALL_OPENCODE:-0}
 crush_cli=${INSTALL_CRUSH_CLI:-0} crush_config=${INSTALL_VIBECODE_CRUSH:-0}
 tmuxai=${INSTALL_TMUXAI:-0} gemini=${INSTALL_GEMINI_CLI:-0} ollama=${INSTALL_OLLAMA:-0}
 icsds=${INSTALL_ICSDS:-0} source=${ICSDS_SOURCE:-vendored} repo=${ICSDS_REPO:-} ref=${ICSDS_REF:-}
-skillpacks=${INSTALL_SKILLPACKS:-} mattpocock=${SKILLPACK_MATTPOCOCK:-0} ecc=${SKILLPACK_ECC:-0} profile=${ECC_PROFILE:-core} hooks=${ECC_CLAUDE_HOOKS:-off}
+skillpacks=${INSTALL_SKILLPACKS:-} mattpocock=${SKILLPACK_MATTPOCOCK:-0} ecc=${SKILLPACK_ECC:-0} agency=${SKILLPACK_AGENCY:-0} wshobson=${SKILLPACK_WSHOBSON:-0} wshobson_plugins=${WSHOBSON_PLUGINS:-starter} design=${SKILLPACK_DESIGN:-0} design_skills=${VPS_DESIGN_SKILLS:-none} profile=${ECC_PROFILE:-core} hooks=${ECC_CLAUDE_HOOKS:-off}
 docker=${INSTALL_DOCKER:-0} node_lts=${INSTALL_NODE_LTS:-0} deepseek=${STAGE_DEEPSEEK_SUPERAGENT:-0}
-Unchecking an item does not uninstall it. A token is never written to bootstrap.env.
+Unchecking a skillpack, a design skill, or a wshobson plugin removes the files that item installed when they still match the install record. Other unchecked items stay installed. An edited file is left in place. A token is never written to bootstrap.env.
 EOF
 }
 
@@ -576,14 +601,23 @@ vps_menu_sync_from_selection() {
             INSTALL_SKILLPACKS=""
             SKILLPACK_MATTPOCOCK=0
             SKILLPACK_ECC=0
+            SKILLPACK_AGENCY=0
+            SKILLPACK_WSHOBSON=0
+            SKILLPACK_DESIGN=0
             for id in $selected; do
                 case "$id" in
                     icsds-core|vps-ops) INSTALL_SKILLPACKS+="$id " ;;
                     mattpocock) SKILLPACK_MATTPOCOCK=1 ;;
                     ecc) SKILLPACK_ECC=1 ;;
+                    agency-agents) SKILLPACK_AGENCY=1 ;;
+                    wshobson) SKILLPACK_WSHOBSON=1 ;;
+                    design-skills) SKILLPACK_DESIGN=1 ;;
                 esac
             done
             INSTALL_SKILLPACKS="${INSTALL_SKILLPACKS% }"
+            if [[ "${SKILLPACK_DESIGN:-0}" != "1" ]]; then
+                VPS_DESIGN_SKILLS=none
+            fi
             ;;
         extras)
             INSTALL_DOCKER=0
@@ -630,6 +664,17 @@ vps_menu_state_for() {
             esac
             [[ "${SKILLPACK_MATTPOCOCK:-0}" == 1 ]] && state+="mattpocock "
             [[ "${SKILLPACK_ECC:-0}" == 1 ]] && state+="ecc "
+            [[ "${SKILLPACK_AGENCY:-0}" == 1 ]] && state+="agency-agents "
+            case " ${INSTALL_SKILLPACKS:-} " in
+                *" agency-agents "*) state+="agency-agents " ;;
+            esac
+            [[ "${SKILLPACK_WSHOBSON:-0}" == 1 ]] && state+="wshobson "
+            case " ${INSTALL_SKILLPACKS:-} " in
+                *" wshobson "*) state+="wshobson " ;;
+            esac
+            if [[ "${SKILLPACK_DESIGN:-0}" == 1 ]] || [[ -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ]]; then
+                state+="design-skills "
+            fi
             ;;
         extras)
             [[ "${INSTALL_DOCKER:-0}" == 1 ]] && state+="docker "
@@ -883,7 +928,10 @@ vps_menu_plain_screen() {
                 "icsds-core|ICSDS core" \
                 "vps-ops|VPS ops" \
                 "mattpocock|Matt Pocock skills MIT v1.3.2" \
-                "ecc|Everything Claude Code MIT v2.2.3")"
+                "ecc|Everything Claude Code MIT v2.2.3" \
+                "agency-agents|The Agency agents MIT pinned commit" \
+                "wshobson|wshobson/agents MIT starter plugins" \
+                "design-skills|Design skills, pick which, off by default")"
             if [[ "$result" == __BACK__ ]]; then VPS_MENU_NEXT=5; return 0; fi
             vps_menu_sync_from_selection packs "$result"
             if [[ "${SKILLPACK_ECC:-0}" == "1" ]]; then
@@ -906,21 +954,82 @@ vps_menu_plain_screen() {
                     hooks_rc=$?
                     set -e
                     if (( hooks_rc == 0 )); then ECC_CLAUDE_HOOKS=on; else ECC_CLAUDE_HOOKS=off; fi
-                    VPS_MENU_NEXT=7
-                    return 0
-                fi
-                vps_menu_say "ECC profile [${ECC_PROFILE:-core}] (minimal opencode core developer security research full). full is about 1000 skills."
-                line="$(vps_menu_read)"
-                [[ -n "$line" ]] && ECC_PROFILE="$line"
-                [[ "$ECC_PROFILE" == "full" ]] && vps_menu_say "WARN: ECC profile full is large."
-                vps_menu_say "Enable ECC Claude hooks? They run commands automatically. [y/N] (current ${ECC_CLAUDE_HOOKS:-off}; Enter keeps it)"
-                line="$(vps_menu_read)"
-                if [[ -z "$line" ]]; then
-                    :
-                elif [[ "$line" =~ ^[Yy] ]]; then
-                    ECC_CLAUDE_HOOKS=on
                 else
-                    ECC_CLAUDE_HOOKS=off
+                    vps_menu_say "ECC profile [${ECC_PROFILE:-core}] (minimal opencode core developer security research full). full is about 1000 skills."
+                    line="$(vps_menu_read)"
+                    [[ -n "$line" ]] && ECC_PROFILE="$line"
+                    [[ "$ECC_PROFILE" == "full" ]] && vps_menu_say "WARN: ECC profile full is large."
+                    vps_menu_say "Enable ECC Claude hooks? They run commands automatically. [y/N] (current ${ECC_CLAUDE_HOOKS:-off}; Enter keeps it)"
+                    line="$(vps_menu_read)"
+                    if [[ -z "$line" ]]; then
+                        :
+                    elif [[ "$line" =~ ^[Yy] ]]; then
+                        ECC_CLAUDE_HOOKS=on
+                    else
+                        ECC_CLAUDE_HOOKS=off
+                    fi
+                fi
+            fi
+            if [[ "${SKILLPACK_WSHOBSON:-0}" == "1" ]]; then
+                if vps_ui_whiptail; then
+                    local plugins=""
+                    set +e
+                    plugins="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" \
+                        --default-item "${WSHOBSON_PLUGINS:-starter}" --menu \
+                        "wshobson/agents. all is 199 agents, 186 skills, and 103 commands." 16 78 2 \
+                        starter "README quick start (4 plugins)" \
+                        all "every local plugin" \
+                        3>&1 1>&2 2>&3 </dev/tty)"
+                    set -e
+                    [[ -n "$plugins" ]] && WSHOBSON_PLUGINS="$plugins"
+                    [[ "$WSHOBSON_PLUGINS" == "all" ]] && whiptail --title "VPSsetup" --msgbox "wshobson/agents all installs the full local catalog." 8 70 </dev/tty || true
+                else
+                    vps_menu_say "wshobson plugins [${WSHOBSON_PLUGINS:-starter}] (starter or all). all is 199 agents, 186 skills, and 103 commands. Enter keeps the current value."
+                    line="$(vps_menu_read)"
+                    [[ -n "$line" ]] && WSHOBSON_PLUGINS="$line"
+                    [[ "$WSHOBSON_PLUGINS" == "all" ]] && vps_menu_say "WARN: wshobson/agents all installs the full local catalog."
+                fi
+            fi
+            if [[ "${SKILLPACK_DESIGN:-0}" == "1" ]]; then
+                if ! declare -F vps_design_catalog >/dev/null 2>&1; then
+                    local design_lib
+                    design_lib="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vps-design-skills.sh"
+                    if [[ -f "$design_lib" ]]; then
+                        # shellcheck disable=SC1090
+                        source "$design_lib"
+                    elif [[ -f /usr/local/lib/vpssetup/vps-design-skills.sh ]]; then
+                        # shellcheck disable=SC1091
+                        source /usr/local/lib/vpssetup/vps-design-skills.sh
+                    fi
+                fi
+                local -a design_items=()
+                local design_row design_id design_title design_result
+                VPS_PLAIN_STATE=""
+                if [[ "${VPS_DESIGN_SKILLS:-none}" == "all" ]]; then
+                    while IFS=$'\t' read -r design_id _rest; do
+                        [[ -n "$design_id" ]] && VPS_PLAIN_STATE+="$design_id "
+                    done < <(vps_design_catalog)
+                else
+                    local design_token
+                    design_token="${VPS_DESIGN_SKILLS//,/ }"
+                    VPS_PLAIN_STATE="$design_token"
+                fi
+                while IFS=$'\t' read -r design_id _repo _ref _commit _license _path design_title; do
+                    [[ -n "$design_id" ]] || continue
+                    design_items+=("${design_id}|${design_title}")
+                done < <(vps_design_catalog)
+                if [[ ${#design_items[@]} -gt 0 ]]; then
+                    design_result="$(vps_plain_checklist "Design skills. Nothing is installed until you check it." "${design_items[@]}")"
+                    if [[ "$design_result" == __BACK__ ]]; then
+                        VPS_MENU_NEXT=6
+                        return 0
+                    fi
+                    if [[ -z "$design_result" ]]; then
+                        SKILLPACK_DESIGN=0
+                        VPS_DESIGN_SKILLS=none
+                    else
+                        VPS_DESIGN_SKILLS="$design_result"
+                    fi
                 fi
             fi
             VPS_MENU_NEXT=7
