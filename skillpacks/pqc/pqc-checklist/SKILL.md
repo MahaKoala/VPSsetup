@@ -1,0 +1,36 @@
+---
+name: pqc-checklist
+description: Read-only Post-Quantum Readiness checklist for Linux, macOS, and Windows. Runs pq-migrate detection when that skill is installed, scores the 20-item PQR checklist, and writes an engineer-runnable fix plan. Never changes SSH, TLS, certificates, the firewall, or keys.
+---
+
+# Post-quantum readiness checklist
+
+This skill is **read-only**. Audit, fill in the scorecard, and write a fix plan. Do not apply OS, SSH, TLS, certificate, firewall, or key changes. Do not reload sshd, nginx, or a firewall. Do not generate, install, or delete keys. Fix commands are for the engineer to review and run.
+
+The checklist beside this file is `PQR-CHECKLIST.md`. It is the public sanitized Post-Quantum Readiness guide and applies to Linux (Ubuntu, Debian, RHEL, Fedora, Arch), macOS, and Windows. Personal and business details do not belong in it.
+
+## Algorithm defaults
+
+Where a guide could conflict with `pq-migrate`, follow `pq-migrate`:
+
+- TLS key exchange: `X25519MLKEM768` hybrid first. Keep classical groups after it unless every client is known to support the hybrid.
+- SSH key exchange: `mlkem768x25519-sha256` first, then `sntrup761x25519-sha512`, with `curve25519-sha256` kept as a fallback so older clients are not locked out.
+- SSH login and host keys: keep Ed25519 (or RSA 3072+) until `ssh -Q key` lists `ssh-mldsa44-ed25519` on **both** ends. Do not force ECDSA P-521 keys. Never use the experimental `ssh-mldsa44-ed25519@openssh.com` name.
+
+## TLS probes need OpenSSL 3.5+
+
+`openssl s_client -groups X25519MLKEM768` needs OpenSSL 3.5 or newer. Debian 13 ships it. Debian 12 and Ubuntu 24.04 do not. On those releases, mark the TLS wire probes ⚪ unknown, record `openssl version`, and say the probe was skipped. Do not install a source-built OpenSSL into the system loader path.
+
+On macOS, `/usr/bin/openssl` is LibreSSL. A Homebrew OpenSSL 3.5+ may be used for the read-only probe. On Windows, use an OpenSSL 3.5+ the engineer already installed, or mark the probe ⚪ unknown.
+
+## How to run
+
+1. Read `PQR-CHECKLIST.md`. Ask which scope to cover (this machine, this repo, hosts the user names). Run nothing before the user answers.
+2. If the `pq-migrate` skill is installed, say what its detector reads, then run `bash <pq-migrate>/scripts/detect.sh` with `--device` and, when the scope includes them, `--machine` and `--repo <dir>`. The script is read-only and prints no file contents or key material. Use its scorecard for sweep findings. Do not run any other script from that tree.
+3. Walk all 20 checklist items. Checklist status: 🟢 done/verified, 🔴 needs attention (you control the fix), 🟡 vendor-controlled, ⚪ unknown (the check could not finish), ➖ not applicable or user-side.
+4. Sweep findings from `pq-migrate` use its labels: 🟢 `pq` verified on the wire, 🔴 `classical` with owner `you`, 🟡 `classical` with owner `vendor`, ⚪ `unknown`.
+5. Items tagged **[User-side / Manual]** are listed for the user. Do not perform them.
+6. For every 🔴 item, write the exact commands, the rollback, and the verify command. Label OS, SSH, TLS, firewall, and key steps "engineer runs this".
+7. Change nothing. Save a report only if the user asks. Reports name hosts and paths, so keep them out of git.
+
+<!-- content-stamp: vendored -->

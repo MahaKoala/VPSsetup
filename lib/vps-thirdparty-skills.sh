@@ -1044,6 +1044,7 @@ vps_prune_empty_pack_dirs() {
         done < <(find "$root" -depth -mindepth 1 -maxdepth 3 -type d \
             \( -name 'agency-*' -o -name 'wshobson-*' \) -empty 2>/dev/null)
     done
+    rmdir "$home/.config/tmuxai/kb/pqc" 2>/dev/null || true
 }
 
 vps_install_wshobson_tree() {

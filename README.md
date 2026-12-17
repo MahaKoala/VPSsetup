@@ -92,7 +92,7 @@ You will want these in hand:
 
 The one-line installer downloads the **shared** worker scripts, then runs swap, bootstrap, hardening, and optional tools. Unlike the old design, `vps-init.sh` does **not** embed separate worker copies.
 
-Releases are semver tags. Pin installs to a tag instead of `main`. `v1.3.0` is the current stable release. It includes the installer menu, ICSDS agent context, the Matt Pocock and ECC skillpacks, and optional skillpacks that stay off until you select them: The Agency (`msitarzewski/agency-agents`, MIT), the wshobson/agents plugin marketplace (MIT, starter plugins by default), and a design-skills pack whose individual skills start unchecked. See [skillpacks](README_Skillpacks.md).
+Releases are semver tags. Pin installs to a tag instead of `main`. `v1.3.0` is the current stable release. It includes the installer menu, ICSDS agent context, the Matt Pocock and ECC skillpacks, and optional skillpacks that stay off until you select them: The Agency (`msitarzewski/agency-agents`, MIT), the wshobson/agents plugin marketplace (MIT, starter plugins by default), and a design-skills pack whose individual skills start unchecked. Later commits add an optional post-quantum checklist (`SKILLPACK_PQC=1`). It stays off in every preset, including `dev` and `full-ai`, until you select it. The audit is read-only. See [skillpacks](README_Skillpacks.md) and [the PQC roadmap](docs/PQC-ROADMAP.md).
 
 ```bash
 TAG=v1.3.0
@@ -488,6 +488,8 @@ These are deliberately *not* automated in the scripts above because they require
 | [README_FirstLoginPassword.md](README_FirstLoginPassword.md) | SSH-key-only default and optional password prompt |
 | [README_VibecodeCrush.md](README_VibecodeCrush.md) | ✨ Optional Crush worker, provider matrix, MCP and LSP profiles |
 | [CustomConfigs/README.md](CustomConfigs/README.md) | Claude Code statusline bundle — install script, customization, deps |
+| [README_Skillpacks.md](README_Skillpacks.md) | Optional skillpacks, including the read-only post-quantum checklist |
+| [docs/PQC-ROADMAP.md](docs/PQC-ROADMAP.md) | How the sanitized PQC setup is productionized later |
 
 ---
 

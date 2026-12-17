@@ -55,6 +55,8 @@ OPTION_FLAG_NAMES=(
     WSHOBSON_PLUGINS
     SKILLPACK_DESIGN
     VPS_DESIGN_SKILLS
+    SKILLPACK_PQC
+    PQ_MIGRATE_REF
     VPS_MENU
     VPS_MENU_UI
     INSTALL_GEMINI_CLI
@@ -502,7 +504,8 @@ mkdir -p "$_vps_lib_dir"
 _script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
 if [[ -f "$_script_dir/lib/vps-menu.sh" ]]; then
     cp -f "$_script_dir/lib/vps-menu.sh" "$_script_dir/lib/vps-thirdparty-skills.sh" \
-        "$_script_dir/lib/vps-design-skills.sh" "$_vps_lib_dir/" 2>/dev/null || true
+        "$_script_dir/lib/vps-design-skills.sh" "$_script_dir/lib/vps-pqc-skills.sh" \
+        "$_vps_lib_dir/" 2>/dev/null || true
     if [[ -d "$_script_dir/icsds" ]]; then
         mkdir -p /usr/local/share/vpssetup
         rm -rf /usr/local/share/vpssetup/icsds /usr/local/share/vpssetup/skillpacks
@@ -538,7 +541,7 @@ else
         echo "WARN: context archive for ${VPS_SETUP_REF} was not downloaded. Menu and ICSDS stay on built-in prompts." >&2
     fi
     rm -f "$_archive"
-    for _lib in lib/vps-menu.sh lib/vps-thirdparty-skills.sh lib/vps-design-skills.sh; do
+    for _lib in lib/vps-menu.sh lib/vps-thirdparty-skills.sh lib/vps-design-skills.sh lib/vps-pqc-skills.sh; do
         curl -fLsS --retry 3 --connect-timeout 10 --max-time 120 \
             "$BASE/$_lib" -o "$_vps_lib_dir/${_lib##*/}" </dev/null \
             || echo "WARN: $_lib is not at ${VPS_SETUP_REF}; continuing without it." >&2
@@ -604,6 +607,7 @@ for _persist_name in SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC \
     ECC_PROFILE ECC_REF ECC_CLAUDE_HOOKS SKILLPACK_AGENCY AGENCY_AGENTS_REF \
     SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS \
     SKILLPACK_DESIGN VPS_DESIGN_SKILLS \
+    SKILLPACK_PQC PQ_MIGRATE_REF \
     INSTALL_BREW INSTALL_GEMINI_CLI \
     INSTALL_ICSDS ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF ICSDS_TOKEN_FILE \
     INSTALL_SKILLPACKS VPS_MENU_UI; do
@@ -646,7 +650,11 @@ if [[ "${STAGE_DEEPSEEK_SUPERAGENT:-0}" == "1" ]]; then
     echo "=== Optional stage: DeepSeek Super-Agent source only ==="
     "$SBIN_DIR/vps-deepseek-superagent.sh"
 fi
-if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" || ( -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ) ]]; then
+_pqc_recorded=0
+if [[ -f "${VPS_SKILLPACK_STATE:-/var/lib/vps/skillpacks/installed.tsv}" ]] && grep -q $'^pqc\t' "${VPS_SKILLPACK_STATE:-/var/lib/vps/skillpacks/installed.tsv}"; then
+    _pqc_recorded=1
+fi
+if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" || "${SKILLPACK_PQC:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" || ( -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ) || "$_pqc_recorded" == "1" ]]; then
     echo "=== Skillpacks ==="
     # A skillpack or one ECC target must not skip ICSDS, the checklist, or
     # the rest of the install. Failures are warnings in VerifyChecklist.

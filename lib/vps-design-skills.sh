@@ -240,6 +240,9 @@ vps_prune_deselected() {
                     continue
                 fi
                 ;;
+            pqc)
+                declare -F vps_pqc_enabled >/dev/null 2>&1 && vps_pqc_enabled && continue
+                ;;
             *) continue ;;
         esac
         vps_remove_owned_dest "$pack" "$dest"

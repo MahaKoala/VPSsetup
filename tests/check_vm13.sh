@@ -129,10 +129,12 @@ EOF
     chmod +x "$outdir/run.sh"
     local input=""
     if [[ "$mode" == plain ]]; then
-        input=$'4\n\n\n\n\n\ntskey-auth-example\n\n8\ny\n1\n\n\n\n\ni\n'
+        # The blank line before i keeps the wshobson plugin set. Enter on that
+        # prompt must not consume the install confirmation.
+        input=$'4\n\n\n\n\n\ntskey-auth-example\n\n8\ny\n1\n\n\n\n\n\ni\n'
     fi
     python3 - "$outdir/run.sh" "$outdir/bin" "$input" "$outdir/pty.log" <<'PY'
-import os, pty, select, sys
+import os, pty, select, sys, time
 script, bindir, payload, log_path = sys.argv[1:5]
 env = os.environ.copy()
 env["PATH"] = bindir + os.pathsep + env.get("PATH", "")
@@ -155,7 +157,18 @@ while True:
     if not data:
         break
     chunks.append(data)
-_, status = os.waitpid(pid, 0)
+deadline = time.time() + 5
+status = None
+while time.time() < deadline:
+    wpid, status = os.waitpid(pid, os.WNOHANG)
+    if wpid:
+        break
+    time.sleep(0.1)
+else:
+    os.kill(pid, 15)
+    _, status = os.waitpid(pid, 0)
+    open(log_path, "wb").write(b"".join(chunks))
+    raise SystemExit(f"menu {script} stalled")
 open(log_path, "wb").write(b"".join(chunks))
 if os.WEXITSTATUS(status) != 0:
     sys.stderr.write(open(log_path, "rb").read().decode("utf-8", "replace"))
