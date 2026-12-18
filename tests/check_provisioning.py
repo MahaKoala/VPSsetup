@@ -32,6 +32,7 @@ worker_names = (
     "vps-finalize-lockdown.sh", "vps-fail2ban-allowlist-expire.sh",
     "vps-fail2ban-ignore-jump.sh",
     "vps-tools.sh", "vps-skillpacks.sh", "vps-icsds.sh", "VerifyChecklist.sh",
+    "vps-pqc-readiness.sh",
 )
 installer = (ROOT / "vps-init.sh").read_text()
 for worker in worker_names:
@@ -90,6 +91,7 @@ subprocess.run(["bash", str(ROOT / "tests" / "check_option_flags.sh")], check=Tr
 subprocess.run(["bash", str(ROOT / "tests" / "check_brew_names.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_thirdparty_skills.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_pqc.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_pqc_readiness.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_supported_os.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_menu_and_icsds.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_vm13.sh")], check=True)

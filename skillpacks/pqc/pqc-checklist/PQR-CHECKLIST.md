@@ -15,6 +15,14 @@
 5. Write a fix plan for every 🔴 item: the exact commands, the rollback, and the verify command. Label OS-level steps "engineer runs this".
 6. Change nothing. Save a report only if the user asks for one. Reports name hosts and paths, so keep them out of git.
 
+### Readiness report
+
+`vps-pqc-readiness` prints the stage from the live `ssh` and `openssl` on `PATH`. It is installed at `/usr/local/bin/vps-pqc-readiness` when this pack is selected, at `scripts/pqc-readiness.sh` in this skill, and as `vps-pqc-readiness.sh` in a VPSsetup checkout. `--json` prints the same facts for a later drift audit or fleet count. The stage is `non-PQC`, `hybrid`, or `pure`.
+
+The stage comes from the binaries, not from the distro name. `sntrup761x25519-sha512` without `mlkem768x25519-sha256`, or OpenSSL older than 3.5, is `non-PQC` for the ML-KEM hybrid gate (Ubuntu 24.04 OpenSSH 9.6 `sntrup761` + OpenSSL 3.0 is the usual example). Ubuntu 26.04 LTS, Ubuntu 26.10, and Debian 13 measure as `hybrid` when OpenSSH lists `mlkem768x25519-sha256` and `openssl version` is 3.5 or newer. Ed25519 stays until `ssh -Q key` lists `ssh-mldsa44-ed25519`. `pure` also needs that exact key name, OpenSSL 3.5+, and a FIPS 140-3 validated module. The experimental `ssh-mldsa44-ed25519@openssh.com` name does not count. The report does not install packages, edit SSH or TLS configuration, or read private keys.
+
+Windows / Win32-OpenSSH: this report is a shell script for Linux and macOS. On Windows, record `ssh -V`, `ssh -Q kex`, and `ssh -Q key` in PowerShell. The standard hybrid key type was not in the newest Win32-OpenSSH build at the time of writing (10.4 Preview). Watch [Win32-OpenSSH releases](https://github.com/PowerShell/Win32-OpenSSH/releases). Schannel hybrid TLS is a separate Microsoft note. Do not install a source-built OpenSSL into the system loader.
+
 ### Safety rules for every SSH or TLS change (engineer)
 
 - Back up the config first.
@@ -192,7 +200,7 @@ which -a ssh
 brew list --versions openssh 2>/dev/null
 ```
 
-Windows (PowerShell), client or server:
+Windows (PowerShell), client or server. `vps-pqc-readiness` does not run here; record the same queries. Win32-OpenSSH had not shipped the standard hybrid key type in the newest build at the time of writing (10.4 Preview). Watch [Win32-OpenSSH releases](https://github.com/PowerShell/Win32-OpenSSH/releases). Schannel hybrid TLS is a separate Microsoft note.
 
 ```powershell
 ssh -V
@@ -202,7 +210,7 @@ ssh -Q key
 (Get-CimInstance Win32_Service -Filter "Name='sshd'").PathName
 ```
 
-**Decision:** if `mlkem768x25519-sha256` is listed, the minimum is covered. If it is missing but `sntrup761x25519-sha512` is listed, that hybrid is an acceptable stopgap (note: GitLab and Bitbucket refuse sntrup from some client versions). If neither is listed, the fix plan is an upgrade.
+**Decision:** if `mlkem768x25519-sha256` is listed, the minimum is covered. If it is missing but `sntrup761x25519-sha512` is listed, that hybrid is an acceptable stopgap for peers that speak it (note: GitLab and Bitbucket refuse sntrup from some client versions). It is not the ML-KEM hybrid stage. `vps-pqc-readiness` labels that host `non-PQC` until `mlkem768x25519-sha256` is listed and `openssl version` is 3.5 or newer. If neither PQ key exchange is listed, the fix plan is an upgrade.
 
 ### Fix plan (engineer runs this)
 

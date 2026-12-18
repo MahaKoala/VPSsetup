@@ -566,6 +566,41 @@ if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${
         if [[ ! -f "$state_file" ]] || ! grep -q $'^pqc\tpq-migrate\t' "$state_file"; then
             warn "pq-migrate skill is not recorded in $state_file"
         fi
+        # Informational only. A non-PQC stage is a note, not a failed install.
+        pqc_tool=""
+        if command -v vps-pqc-readiness >/dev/null 2>&1; then
+            pqc_tool="$(command -v vps-pqc-readiness)"
+        elif [[ -f /usr/local/bin/vps-pqc-readiness ]]; then
+            pqc_tool=/usr/local/bin/vps-pqc-readiness
+        elif [[ -f /usr/local/sbin/vps-pqc-readiness.sh ]]; then
+            pqc_tool=/usr/local/sbin/vps-pqc-readiness.sh
+        else
+            _pqc_here="$(cd "$(dirname "$0")" && pwd)"
+            if [[ -f "$_pqc_here/vps-pqc-readiness.sh" ]]; then
+                pqc_tool="$_pqc_here/vps-pqc-readiness.sh"
+            fi
+        fi
+        if [[ -n "$pqc_tool" ]]; then
+            pqc_rc=0
+            pqc_report=""
+            if [[ -x "$pqc_tool" ]]; then
+                pqc_report="$("$pqc_tool" 2>/dev/null)" || pqc_rc=$?
+            else
+                pqc_report="$(bash "$pqc_tool" 2>/dev/null)" || pqc_rc=$?
+            fi
+            if [[ "$pqc_rc" -eq 0 && -n "$pqc_report" ]]; then
+                section "PQC readiness (read-only)"
+                while IFS= read -r pqc_line; do
+                    [[ -n "$pqc_line" ]] && note "$pqc_line"
+                done <<< "$pqc_report"
+                ok "PQC readiness report is informational and does not change the result"
+            else
+                warn "PQC readiness report could not be read (informational)"
+            fi
+        else
+            warn "SKILLPACK_PQC=1 but vps-pqc-readiness is not installed"
+        fi
+        unset pqc_tool pqc_rc pqc_report pqc_line _pqc_here
     fi
 fi
 if [[ -s /var/lib/vps/skillpack.warn ]]; then

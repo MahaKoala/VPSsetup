@@ -14,6 +14,8 @@ source "$ROOT/lib/vps-pqc-skills.sh"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+export VPS_PQC_BIN_DIR="$tmp/bin"
+mkdir -p "$VPS_PQC_BIN_DIR"
 VPS_SKILLPACK_STATE="$tmp/installed.tsv"
 warnfile="$tmp/warn"
 : > "$warnfile"
@@ -53,6 +55,12 @@ grep -q -- '--repo <project-dir>' "$ROOT/skillpacks/pqc/pqc-checklist/SKILL.md"
 grep -q 'detect.sh --machine' "$ROOT/skillpacks/pqc/claude-command/pqc-checklist.md"
 grep -q 'no flags' "$ROOT/skillpacks/pqc/claude-command/pqc-checklist.md"
 grep -q 'detect.sh --machine' "$ROOT/skillpacks/pqc/pqc-checklist/PQR-CHECKLIST.md"
+grep -q 'vps-pqc-readiness' "$ROOT/skillpacks/pqc/pqc-checklist/SKILL.md"
+grep -q 'vps-pqc-readiness' "$ROOT/skillpacks/pqc/claude-command/pqc-checklist.md"
+grep -q 'vps-pqc-readiness' "$ROOT/skillpacks/pqc/pqc-checklist/PQR-CHECKLIST.md"
+grep -q '10.4 Preview' "$ROOT/skillpacks/pqc/pqc-checklist/PQR-CHECKLIST.md"
+grep -q 'vps-pqc-readiness' "$ROOT/docs/PQC-ROADMAP.md"
+grep -q 'vps-pqc-readiness' "$ROOT/VerifyChecklist.sh"
 echo "PASS: manifest, pin, and vendored checklist are public and read-only"
 
 bash -c 'set -euo pipefail; unset SKILLPACK_PQC; source "$1"; [[ "$SKILLPACK_PQC" == 0 ]]' _ "$ROOT/bootstrap.env"
@@ -184,6 +192,9 @@ if grep -q 'content-stamp: vendored' "$home/.claude/skills/pqc-checklist/SKILL.m
     exit 1
 fi
 [[ -f "$home/.claude/commands/pqc-checklist.md" ]]
+[[ -x "$home/.claude/skills/pqc-checklist/scripts/pqc-readiness.sh" ]]
+[[ -x "$VPS_PQC_BIN_DIR/vps-pqc-readiness" ]]
+grep -q 'Read-only' "$home/.claude/skills/pqc-checklist/scripts/pqc-readiness.sh"
 [[ "$(cat "$home/.claude/commands/keep.md")" == "user command" ]]
 [[ "$(cat "$home/.claude/skills/user-skill/SKILL.md")" == "user skill" ]]
 [[ "$(cat "$home/.claude/skills/pq-migrate/SKILL.md")" == "user pq-migrate" ]]
@@ -237,6 +248,7 @@ PQ_MIGRATE_SRC="$5"
 VPS_USER="$6"
 warnfile="$7"
 home="$8"
+VPS_PQC_BIN_DIR="$9"
 INSTALL_CLAUDE_CODE=1
 SKILLPACK_PQC=1
 : > "$warnfile"
@@ -251,7 +263,8 @@ EOF
         "$src" \
         "$(id -un)" \
         "$tmp/locked.warn" \
-        "$lhome"
+        "$lhome" \
+        "$VPS_PQC_BIN_DIR"
     [[ -f "$lhome/.claude/commands/pqc-checklist.md" ]]
     [[ -f "$lhome/.claude/skills/pqc-checklist/SKILL.md" ]]
     [[ "$(stat -c %a "$lhome/.claude/skills/pq-migrate/scripts/detect.sh")" == "755" ]]
@@ -348,6 +361,8 @@ vps_prune_empty_pack_dirs "$home"
 [[ "$(cat "$home/.claude/skills/user-skill/SKILL.md")" == "user skill" ]]
 [[ "$(cat "$home/.claude/commands/keep.md")" == "user command" ]]
 [[ "$(cat "$home/.claude/commands/pqc-checklist.md")" == "user edited command" ]]
+[[ ! -e "$VPS_PQC_BIN_DIR/vps-pqc-readiness" ]]
+[[ ! -e "$home/.claude/skills/pqc-checklist/scripts/pqc-readiness.sh" ]]
 if grep -q $'^pqc\t' "$VPS_SKILLPACK_STATE"; then
     echo "FAIL: deselected pqc rows stayed in the manifest" >&2
     exit 1
