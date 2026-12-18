@@ -34,6 +34,7 @@ write_files:
       INSTALL_BREW_PACKAGES="0"
       BREW_PACKAGES=""
       INSTALL_NODE_LTS="0"
+      # 1 installs official Docker Engine for Coolify/Dokploy over SSH. Never opens TCP 2375.
       INSTALL_DOCKER="0"
       INSTALL_TOOLS="0"
       # bmon, iftop, vnstat, bottom (btm), gping, and lsd. 0 skips them.

@@ -46,6 +46,7 @@ All defaults are defined in [`bootstrap.env`](bootstrap.env). Particularly impor
 - `SWAP_MODE=auto`, `SWAP_PERCENT=50`, `SWAP_MIN_MB=512`, `SWAP_MAX_MB=4096` and disk reserve control swap on any RAM size.
 - `INSTALL_BREW=0`, `INSTALL_TOOLS=0`, `INSTALL_VIBECODE_CRUSH=0`: optional AI tool installations are opt-in.
 - `INSTALL_TUI_TOOLS=1`: `bmon`, `iftop`, `vnstat`, `bottom` (`btm`), `gping`, and `lsd` install by default. Set `INSTALL_TUI_TOOLS=0` or pass `--no-tui-tools` to skip them. `vnstat`/`vnstatd` is enabled only when systemd is pid 1.
+- `INSTALL_DOCKER=0`: official Docker Engine stays off. `INSTALL_DOCKER=1` or `--docker` installs `docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-buildx-plugin`, and `docker-compose-plugin` from `https://download.docker.com/linux/{ubuntu,debian}` for Ubuntu 22.04/24.04/26.04 and Debian 12/13 (`amd64`/`arm64`). `--no-docker` turns it off. Coolify and Dokploy connect over SSH. Port 2375 is never opened. Set `ALLOW_HTTP_HTTPS=1` when public web traffic needs ports 80 and 443.
 - `CRUSH_MCP_PROFILE=core` and `CRUSH_LSP_PROFILE=web,python`: configure lightweight Crush MCP/LSP profiles only when the Crush worker is explicitly called.
 - `STAGE_DEEPSEEK_SUPERAGENT=0`: experimental research source is neither installed nor run by default.
 - `PUBLIC_SSH_ALLOWED=1` preserves public SSH during initial setup. To close it after verifying a **new** SSH session over Tailscale, also set `TAILNET_SSH_VERIFIED=1`.
