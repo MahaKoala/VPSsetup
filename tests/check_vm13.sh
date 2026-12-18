@@ -128,11 +128,15 @@ vps_menu_persist "$outdir/bootstrap.env"
 EOF
     chmod +x "$outdir/run.sh"
     local input=""
+    # Full AI, in order: preset, four identity fields, Tailscale, auth key,
+    # brew, harnesses, ICSDS, source, skillpacks, ECC profile, ECC hooks,
+    # wshobson plugins, extras, then confirm. A short answer leaves read
+    # blocked on /dev/tty.
     if [[ "$mode" == plain ]]; then
-        input=$'4\n\n\n\n\n\ntskey-auth-example\n\n8\ny\n1\n\n\n\n\ni\n'
+        input=$'4\n\n\n\n\n\ntskey-auth-example\n\n8\ny\n1\n\n\n\n\n\ni\n'
     fi
     python3 - "$outdir/run.sh" "$outdir/bin" "$input" "$outdir/pty.log" <<'PY'
-import os, pty, select, sys
+import os, pty, select, signal, sys
 script, bindir, payload, log_path = sys.argv[1:5]
 env = os.environ.copy()
 env["PATH"] = bindir + os.pathsep + env.get("PATH", "")
@@ -144,9 +148,11 @@ if pid == 0:
 if payload:
     os.write(fd, payload.encode())
 chunks = []
+stalled = False
 while True:
     ready, _, _ = select.select([fd], [], [], 20)
     if not ready:
+        stalled = True
         break
     try:
         data = os.read(fd, 4096)
@@ -155,10 +161,19 @@ while True:
     if not data:
         break
     chunks.append(data)
+if stalled:
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except OSError:
+        pass
 _, status = os.waitpid(pid, 0)
-open(log_path, "wb").write(b"".join(chunks))
+transcript = b"".join(chunks)
+open(log_path, "wb").write(transcript)
+if stalled:
+    sys.stderr.write(transcript.decode("utf-8", "replace"))
+    raise SystemExit(f"menu {script} stalled waiting for input")
 if os.WEXITSTATUS(status) != 0:
-    sys.stderr.write(open(log_path, "rb").read().decode("utf-8", "replace"))
+    sys.stderr.write(transcript.decode("utf-8", "replace"))
     raise SystemExit(f"menu {script} exited {status}")
 PY
     grep -q 'gemini=1' "$outdir/flags"
@@ -707,7 +722,7 @@ EOF
 chmod +x "$tmp/menu-bin/whiptail"
 WHIPTAIL_LOG="$tmp/whiptail.log" PATH="$tmp/menu-bin:$PATH" \
     python3 - "$ROOT" "$tmp/menu.out" <<'PY'
-import os, pty, select, sys
+import os, pty, select, signal, sys
 root, outp = sys.argv[1:3]
 script = r'''
 set -euo pipefail
@@ -727,9 +742,11 @@ pid, fd = pty.fork()
 if pid == 0:
     os.execve("/bin/bash", ["bash", "-c", script, "bash", root], os.environ)
 chunks = []
+stalled = False
 while True:
     ready, _, _ = select.select([fd], [], [], 15)
     if not ready:
+        stalled = True
         break
     try:
         data = os.read(fd, 4096)
@@ -738,10 +755,19 @@ while True:
     if not data:
         break
     chunks.append(data)
+if stalled:
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except OSError:
+        pass
 _, status = os.waitpid(pid, 0)
-open(outp, "wb").write(b"".join(chunks))
+transcript = b"".join(chunks)
+open(outp, "wb").write(transcript)
+if stalled:
+    sys.stderr.write(transcript.decode("utf-8", "replace"))
+    raise SystemExit("whiptail default menu stalled waiting for input")
 if os.WEXITSTATUS(status) != 0:
-    sys.stderr.write(open(outp, "rb").read().decode("utf-8", "replace"))
+    sys.stderr.write(transcript.decode("utf-8", "replace"))
     raise SystemExit("whiptail default menu failed")
 PY
 grep -q 'profile=core hooks=off' "$tmp/menu.out"
@@ -752,7 +778,7 @@ echo "PASS: whiptail radiolist and yes/no prompts default to the saved values"
 
 # Plain Enter keeps the current ICSDS answer and the current ECC hooks setting.
 python3 - "$ROOT" "$tmp/plain-menu.out" <<'PY'
-import os, pty, select, sys
+import os, pty, select, signal, sys
 root, outp = sys.argv[1:3]
 script = r'''
 set -euo pipefail
@@ -771,11 +797,15 @@ printf 'profile=%s hooks=%s\n' "$ECC_PROFILE" "$ECC_CLAUDE_HOOKS"
 pid, fd = pty.fork()
 if pid == 0:
     os.execve("/bin/bash", ["bash", "-c", script, "bash", root], os.environ)
-os.write(fd, b"\n\n\n\n\n")
+# Screen 5 with a repo source asks ICSDS, source, repo, and ref.
+# Screen 6 asks skillpacks, ECC profile, and ECC hooks.
+os.write(fd, b"\n" * 7)
 chunks = []
+stalled = False
 while True:
     ready, _, _ = select.select([fd], [], [], 15)
     if not ready:
+        stalled = True
         break
     try:
         data = os.read(fd, 4096)
@@ -784,10 +814,19 @@ while True:
     if not data:
         break
     chunks.append(data)
+if stalled:
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except OSError:
+        pass
 _, status = os.waitpid(pid, 0)
-open(outp, "wb").write(b"".join(chunks))
+transcript = b"".join(chunks)
+open(outp, "wb").write(transcript)
+if stalled:
+    sys.stderr.write(transcript.decode("utf-8", "replace"))
+    raise SystemExit("plain menu defaults stalled waiting for input")
 if os.WEXITSTATUS(status) != 0:
-    sys.stderr.write(open(outp, "rb").read().decode("utf-8", "replace"))
+    sys.stderr.write(transcript.decode("utf-8", "replace"))
     raise SystemExit("plain menu defaults failed")
 PY
 grep -q 'icsds=1 source=repo' "$tmp/plain-menu.out"

@@ -1,0 +1,82 @@
+# Public template. Replace the placeholders before deploying.
+# Do not commit real addresses, keys, or passwords.
+{
+  hostname = "vps";
+
+  # Normal user that owns the host after the bootstrap window.
+  adminUser = "admin";
+
+  # "x86_64-linux" or "aarch64-linux".
+  system = "x86_64-linux";
+
+  sshKeys = [
+    # "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... you@example"
+  ];
+
+  # Generate with: nix run nixpkgs#mkpasswd -- --method=yescrypt
+  hashedPassword = "";
+
+  # "bootstrap" keeps root key login until the admin user has logged in
+  # with a public key. "locked" refuses root login immediately.
+  ssh = {
+    mode = "bootstrap";
+    port = 22;
+    # Honored only while root login is still open. Locked mode forces false.
+    passwordAuthentication = false;
+  };
+
+  # "public" opens SSH on the public interface.
+  # "tailscale" requires tailscale.enable and trusts only the tailnet NIC.
+  access = "public";
+
+  # Disk nixos-anywhere repartitions. Confirm with lsblk before install.
+  # Hetzner Cloud and Linode are often /dev/sda. DigitalOcean and Vultr are
+  # often /dev/vda. OVH may be /dev/sda or /dev/nvme0n1.
+  diskDevice = "/dev/sda";
+
+  tailscale.enable = false;
+
+  cloudflared = {
+    enable = false;
+    tunnelId = "";
+  };
+
+  firewall.allowedTCPPorts = [
+    # 80
+    # 443
+  ];
+
+  fail2ban = {
+    enable = true;
+    # Permanent ignore list, added to localhost. Documentation ranges only.
+    ignoreIP = [
+      # "203.0.113.10"
+    ];
+    # Dropped after `until` (YYYY-MM-DD, UTC, exclusive). The address is
+    # ignored while today's date is strictly earlier than `until`.
+    temporaryIgnoreIP = [
+      # { address = "203.0.113.50"; until = "2027-03-15"; }
+    ];
+    # Hostnames whose current A/AAAA addresses are ignored. A PTR counts
+    # only when that name also forward-resolves to the same address.
+    # Example: [ "jump.example.net" ]
+    # The shell installer on the Ubuntu track defaults to jump.mahakoala.net.
+    ignoreHosts = [
+    ];
+  };
+
+  autoUpgrade = {
+    enable = false;
+    allowReboot = false;
+    dates = "04:15";
+    # Example: "github:example/vpssetup/main-nixos#vps"
+    flake = null;
+    # false rebuilds the locked inputs. true updates flake inputs first.
+    upgradeInputs = false;
+  };
+
+  devtools.enable = true;
+
+  # Copy the vendored icsds/ tree to /etc/vps/icsds and ~/icsds.
+  icsds.enable = false;
+}

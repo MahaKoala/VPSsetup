@@ -1,0 +1,97 @@
+# Run without building Linux packages:
+# nix eval --impure --json --expr 'import ./tests/admin-access.nix { flake = builtins.getFlake ("path:" + toString ./.); }'
+#
+# Assertion checks follow tests/admin-access.nix from
+# https://github.com/dreamsofcode-io/nixos-vps (MIT). See ../LICENSES/nixos-vps-MIT.txt.
+{ flake }:
+let
+  lib = flake.inputs.nixpkgs.lib;
+  validHash = "$6$test$test";
+  validKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA test";
+  eval = extra: (flake.nixosConfigurations.vps.extendModules { modules = extra; }).config;
+  base = flake.nixosConfigurations.vps.config;
+  withLogin = hash: keys: eval [{
+    services.tailscale.enable = lib.mkForce false;
+    services.cloudflared.enable = lib.mkForce false;
+    custom.networking.access = lib.mkForce "public";
+    users.users.admin.hashedPassword = lib.mkForce hash;
+    users.users.admin.openssh.authorizedKeys.keys = lib.mkForce keys;
+  }];
+  failed = cfg: lib.any (item: !item.assertion) cfg.assertions;
+  names = map lib.getName base.environment.systemPackages;
+  expect = [
+    "git" "tmux" "starship" "eza" "bat" "fzf" "zoxide" "ripgrep" "fd"
+    "gh" "lazygit" "jq" "python3" "nodejs"
+  ];
+  locked = eval [{ custom.vps.ssh.mode = lib.mkForce "locked"; }];
+  tailnet = eval [{
+    services.tailscale.enable = lib.mkForce true;
+    custom.networking.access = lib.mkForce "tailscale";
+  }];
+  tailnetOnlyAccess = eval [{
+    services.tailscale.enable = lib.mkForce false;
+    custom.networking.access = lib.mkForce "tailscale";
+  }];
+  upgrades = eval [{
+    custom.vps.autoUpgrade.enable = lib.mkForce true;
+    custom.vps.autoUpgrade.flake = lib.mkForce "github:example/vpssetup/main-nixos#vps";
+    custom.vps.autoUpgrade.allowReboot = lib.mkForce false;
+  }];
+  icsds = eval [{ custom.vps.icsds.enable = lib.mkForce true; }];
+  jump = eval [{ custom.vps.fail2ban.ignoreHosts = [ "jump.mahakoala.net" ]; }];
+  temporary = eval [{
+    custom.vps.fail2ban.temporaryIgnoreIP = [{
+      address = "203.0.113.50";
+      until = "2027-03-15";
+    }];
+  }];
+  valid = withLogin validHash [ validKey ];
+  results = {
+    adminTrusted = builtins.elem "admin" base.nix.settings.trusted-users;
+    rootTrusted = builtins.elem "root" base.nix.settings.trusted-users;
+    signaturesRequired = base.nix.settings.require-sigs or true;
+    configured = (builtins.tryEval valid.system.build.toplevel.drvPath).success;
+    missingPassword = failed (withLogin null [ validKey ]);
+    emptyPassword = failed (withLogin "" [ validKey ]);
+    blankPassword = failed (withLogin "   " [ validKey ]);
+    lockedPassword = failed (withLogin "!" [ validKey ]);
+    missingKeys = failed (withLogin validHash [ ]);
+    emptyKey = failed (withLogin validHash [ "" ]);
+    blankKey = failed (withLogin validHash [ "   " ]);
+    bothMissing = failed (withLogin "" [ ]);
+    bootstrapRoot = base.services.openssh.settings.PermitRootLogin == "prohibit-password";
+    bootstrapPasswordOff = base.services.openssh.settings.PasswordAuthentication == false;
+    bootstrapAllowsRoot = builtins.elem "root" base.services.openssh.settings.AllowUsers;
+    lockedRoot = locked.services.openssh.settings.PermitRootLogin == "no";
+    lockedPasswordOff = locked.services.openssh.settings.PasswordAuthentication == false;
+    lockedDropsRoot = !(builtins.elem "root" locked.services.openssh.settings.AllowUsers);
+    firewallOn = base.networking.firewall.enable;
+    sshPortOpen = builtins.elem 22 base.networking.firewall.allowedTCPPorts;
+    fail2banOn = base.services.fail2ban.enable;
+    tailnetIgnored = builtins.elem "100.64.0.0/10" tailnet.services.fail2ban.ignoreIP
+      && builtins.elem "fd7a:115c:a1e0::/48" tailnet.services.fail2ban.ignoreIP;
+    publicOmitsTailnet = !(builtins.elem "100.64.0.0/10" base.services.fail2ban.ignoreIP);
+    tailnetFirewall = tailnet.networking.firewall.allowedTCPPorts == [ ]
+      && builtins.elem "tailscale0" tailnet.networking.firewall.trustedInterfaces;
+    tailnetAccessRequiresService = failed tailnetOnlyAccess;
+    autoUpgradeWired = upgrades.system.autoUpgrade.enable
+      && upgrades.system.autoUpgrade.flake == "github:example/vpssetup/main-nixos#vps"
+      && upgrades.system.autoUpgrade.allowReboot == false;
+    icsdsInstalled = icsds.environment.etc ? "vps/icsds";
+    icsdsOffByDefault = !(base.environment.etc ? "vps/icsds");
+    jumpHostRecorded = jump.environment.etc."vps/fail2ban-ignore-hosts".text
+      == "jump.mahakoala.net\n";
+    temporaryRecorded = lib.hasInfix "203.0.113.50 2027-03-15"
+      temporary.environment.etc."vps/fail2ban-temporary.txt".text;
+    shellInit = lib.hasInfix "starship init bash" base.programs.bash.interactiveShellInit;
+    packages = lib.all (name: builtins.elem name names) expect;
+    dockerOff = base.virtualisation.docker.enable == false;
+    podmanOff = base.virtualisation.podman.enable == false;
+    k3sOff = base.services.k3s.enable == false;
+  };
+  missingPackages = lib.filter (name: !(builtins.elem name names)) expect;
+in
+{
+  inherit results missingPackages;
+  ok = lib.all (item: item) (builtins.attrValues results);
+}
