@@ -77,6 +77,10 @@
 
   devtools.enable = true;
 
+  # Native TUI tools: bmon, iftop, vnstat, bottom (btm), gping, and lsd.
+  # false omits those packages and leaves services.vnstat off.
+  tuiTools.enable = true;
+
   # Copy the vendored icsds/ tree to /etc/vps/icsds and ~/icsds.
   icsds.enable = false;
 }

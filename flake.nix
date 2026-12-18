@@ -27,6 +27,7 @@
         fail2ban = pick settings "fail2ban" { };
         autoUpgrade = pick settings "autoUpgrade" { };
         devtools = pick settings "devtools" { };
+        tuiTools = pick settings "tuiTools" { };
         icsds = pick settings "icsds" { };
         adminUser = pick settings "adminUser" "admin";
       in
@@ -54,6 +55,7 @@
             custom.vps.autoUpgrade.flake = lib.mkDefault (pick autoUpgrade "flake" null);
             custom.vps.autoUpgrade.upgradeInputs = lib.mkDefault (pick autoUpgrade "upgradeInputs" false);
             custom.vps.devtools.enable = lib.mkDefault (pick devtools "enable" true);
+            custom.vps.tuiTools.enable = lib.mkDefault (pick tuiTools "enable" true);
             custom.vps.icsds.enable = lib.mkDefault (pick icsds "enable" false);
             services.tailscale.enable = lib.mkDefault (pick tailscale "enable" false);
             services.cloudflared.enable = lib.mkDefault (pick cloudflared "enable" false);

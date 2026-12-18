@@ -23,6 +23,16 @@ let
     "git" "tmux" "starship" "eza" "bat" "fzf" "zoxide" "ripgrep" "fd"
     "gh" "lazygit" "jq" "python3" "nodejs"
   ];
+  tuiTools = [ "bmon" "iftop" "vnstat" "bottom" "gping" "lsd" ];
+  tuiOff = eval [{
+    services.tailscale.enable = lib.mkForce false;
+    services.cloudflared.enable = lib.mkForce false;
+    custom.networking.access = lib.mkForce "public";
+    users.users.admin.hashedPassword = lib.mkForce validHash;
+    users.users.admin.openssh.authorizedKeys.keys = lib.mkForce [ validKey ];
+    custom.vps.tuiTools.enable = lib.mkForce false;
+  }];
+  tuiOffNames = map lib.getName tuiOff.environment.systemPackages;
   locked = eval [{ custom.vps.ssh.mode = lib.mkForce "locked"; }];
   tailnet = eval [{
     services.tailscale.enable = lib.mkForce true;
@@ -85,6 +95,11 @@ let
       temporary.environment.etc."vps/fail2ban-temporary.txt".text;
     shellInit = lib.hasInfix "starship init bash" base.programs.bash.interactiveShellInit;
     packages = lib.all (name: builtins.elem name names) expect;
+    tuiToolsDefault = lib.all (name: builtins.elem name names) tuiTools;
+    vnstatCollects = base.services.vnstat.enable == true;
+    tuiToolsOptOut = lib.all (name: !(builtins.elem name tuiOffNames)) tuiTools;
+    vnstatOptOut = tuiOff.services.vnstat.enable == false;
+    tuiOptOutBuilds = (builtins.tryEval tuiOff.system.build.toplevel.drvPath).success;
     dockerOff = base.virtualisation.docker.enable == false;
     podmanOff = base.virtualisation.podman.enable == false;
     k3sOff = base.services.k3s.enable == false;
