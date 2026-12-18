@@ -25,7 +25,7 @@ sudo /usr/local/sbin/VerifyChecklist.sh
 | Worker | Responsibility |
 |---|---|
 | `vps-swap.sh` | 50% of detected RAM by default; bounded, disk-space-aware, preserves existing swap |
-| `vps-bootstrap.sh` | Installs base packages, creates configurable user, fetches and validates keys, optional Homebrew |
+| `vps-bootstrap.sh` | Installs base packages, the default TUI tools (`INSTALL_TUI_TOOLS=1`), creates configurable user, fetches and validates keys, optional Homebrew |
 | `vps-harden.sh` | Enforces effective OpenSSH configuration, keeps root key-login until the new user has logged in, manages project UFW rules without resetting unrelated ones, Fail2Ban, updates, sysctl, Tailscale |
 | `vps-finalize-lockdown.sh` | After sshd records a key login for the new user, sets `PermitRootLogin no`, drops root from `AllowUsers`, checks `sshd -t`, reloads ssh, and disables its timer |
 | `vps-tools.sh` | Optional complete AI/dev suite; use `INSTALL_TOOLS=1` |
@@ -45,6 +45,7 @@ All defaults are defined in [`bootstrap.env`](bootstrap.env). Particularly impor
 - `FIRST_LOGIN_PASSWORD_PROMPT=0` means a **new** admin has no preset password and no first-login prompt. Password auth over SSH is disabled separately.
 - `SWAP_MODE=auto`, `SWAP_PERCENT=50`, `SWAP_MIN_MB=512`, `SWAP_MAX_MB=4096` and disk reserve control swap on any RAM size.
 - `INSTALL_BREW=0`, `INSTALL_TOOLS=0`, `INSTALL_VIBECODE_CRUSH=0`: optional AI tool installations are opt-in.
+- `INSTALL_TUI_TOOLS=1`: installs `bmon`, `iftop`, `vnstat`, `bottom` (`btm`), `gping`, and `lsd`. Set it to `0`, or pass `--no-tui-tools` to `vps-init.sh`, to skip them. `vnstat` is enabled only when systemd is active.
 - `CRUSH_MCP_PROFILE=core` and `CRUSH_LSP_PROFILE=web,python`: configure lightweight Crush MCP/LSP profiles only when the Crush worker is explicitly called.
 - `STAGE_DEEPSEEK_SUPERAGENT=0`: experimental research source is neither installed nor run by default.
 - `PUBLIC_SSH_ALLOWED=1` preserves public SSH during initial setup. To close it after verifying a **new** SSH session over Tailscale, also set `TAILNET_SSH_VERIFIED=1`.

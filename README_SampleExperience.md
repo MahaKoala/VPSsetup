@@ -73,7 +73,7 @@ After a **second working tailnet SSH session**, set `PUBLIC_SSH_ALLOWED=0` and `
 
 ## Optional tools and independent maintenance
 
-Homebrew and agent tools are not installed in the lightweight cloud-init example by default. Set `INSTALL_BREW=1`, `INSTALL_BREW_PACKAGES=1` and `INSTALL_TOOLS=1` to opt in, then rerun the relevant workers.
+Homebrew and agent tools are not installed in the lightweight cloud-init example by default. Set `INSTALL_BREW=1`, `INSTALL_BREW_PACKAGES=1` and `INSTALL_TOOLS=1` to opt in, then rerun the relevant workers. The TUI tools `bmon`, `iftop`, `vnstat`, `bottom` (`btm`), `gping`, and `lsd` are installed by default (`INSTALL_TUI_TOOLS=1`). Set `INSTALL_TUI_TOOLS=0` and rerun `vps-bootstrap.sh` to skip them.
 
 ```bash
 sudo /usr/local/sbin/vps-swap.sh

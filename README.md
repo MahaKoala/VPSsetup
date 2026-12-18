@@ -118,6 +118,14 @@ sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 VPS_SETUP_
   bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 ```
 
+TUI tools are installed by default: `bmon`, `iftop`, `vnstat` (and its `vnstat`/`vnstatd` service when systemd is running), `bottom` (`btm` 0.15.0), `gping` 1.21.0, and `lsd`. `bmon`, `iftop`, `vnstat`, and `lsd` come from apt. If an older apt repo has no `lsd` package, the installer uses the pinned `lsd` 1.2.0 `.deb`. `btm` and `gping` are pinned GitHub release builds for `amd64` and `arm64`, not compiled on the VPS. `btop` stays on the optional Homebrew list. Set `INSTALL_TUI_TOOLS=0` or pass `--no-tui-tools` (or `--skip-tui-tools`) to skip them. A re-run is safe. Without systemd, `vnstat` is still installed and the service step is skipped.
+
+```bash
+sudo env INSTALL_TUI_TOOLS=0 NONINTERACTIVE=1 VPS_USER=maha SSH_ID=mahakoala \
+  bash vps-init.sh
+sudo bash vps-init.sh --no-tui-tools
+```
+
 `VPS_SETUP_REF` selects the worker scripts the installer downloads. Keep it on the same tag. An explicit `VPS_SETUP_REF` overrides every copy saved in `/etc/vps/bootstrap.env` (older files have two assignments; bash uses the last). Workers are downloaded into a temporary directory and installed into `/usr/local/sbin` only after every file is non-empty and passes `bash -n`. The saved ref is rewritten only after that install, so a ref that 404s leaves both `/usr/local/sbin` and the previous setting in place. To move an existing VPS onto a newer release:
 
 ```bash
@@ -167,7 +175,7 @@ It reads the existing `/etc/vps/bootstrap.env` to find `VPS_USER` and installs e
 
 Paste [cloud-init.yaml](cloud-init.yaml) into the provider's user-data field. Its first line must be `#cloud-config`. Edit the instance-specific hostname, user, SSH key source and optionally `VPS_SETUP_REF`.
 
-Cloud-init writes a root-only `bootstrap.env` and calls **the same** `vps-init.sh` used by non-cloud-init providers. The standalone workers remain authoritative. Dynamic swap and SSH-key-only login are enabled by default; Homebrew, Docker and AI tools are opt-in.
+Cloud-init writes a root-only `bootstrap.env` and calls **the same** `vps-init.sh` used by non-cloud-init providers. The standalone workers remain authoritative. Dynamic swap, SSH-key-only login, and the TUI tools (`INSTALL_TUI_TOOLS=1`) are enabled by default; Homebrew, Docker and AI tools are opt-in. Set `INSTALL_TUI_TOOLS=0` in user-data to skip `bmon`, `iftop`, `vnstat`, `bottom`, `gping`, and `lsd`.
 
 See [Hetzner-specific setup and recovery instructions](docs/HETZNER.md).
 
