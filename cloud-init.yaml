@@ -36,6 +36,8 @@ write_files:
       INSTALL_NODE_LTS="0"
       INSTALL_DOCKER="0"
       INSTALL_TOOLS="0"
+      # bmon, iftop, vnstat, bottom (btm), gping, and lsd. 0 skips them.
+      INSTALL_TUI_TOOLS="1"
 
       # Portable RAM-aware swap (50%, with bounds and disk reserve)
       SWAP_MODE="auto"

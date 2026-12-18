@@ -17,7 +17,7 @@ sudo tail -n 100 /var/log/vps-bootstrap.log
 sudo /usr/local/sbin/VerifyChecklist.sh
 ```
 
-Defaults: new admin user with **no password**, SSH public keys fetched and validated, root SSH key recovery, dynamic swap sized from real RAM, SSH/UFW/Fail2Ban/unattended upgrades, Tailscale installed. Docker, Homebrew and AI tools are opt-in.
+Defaults: new admin user with **no password**, SSH public keys fetched and validated, root SSH key recovery, dynamic swap sized from real RAM, SSH/UFW/Fail2Ban/unattended upgrades, Tailscale installed, and TUI tools (`bmon`, `iftop`, `vnstat`, `btm`, `gping`, `lsd`) installed unless `INSTALL_TUI_TOOLS=0`. Docker, Homebrew and AI tools are opt-in.
 
 ## Generic provider without cloud-init
 

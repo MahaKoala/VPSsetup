@@ -432,7 +432,7 @@ vps_menu_managed_names() {
         INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_CODEX INSTALL_CLAUDE_CODE \
         INSTALL_CLAUDE_STATUSLINE INSTALL_TMUXAI INSTALL_OLLAMA INSTALL_GEMINI_CLI \
         INSTALL_ICSDS INSTALL_VIBECODE_CRUSH INSTALL_DOCKER INSTALL_NODE_LTS \
-        INSTALL_TAILSCALE STAGE_DEEPSEEK_SUPERAGENT INSTALL_SKILLPACKS \
+        INSTALL_TAILSCALE INSTALL_TUI_TOOLS STAGE_DEEPSEEK_SUPERAGENT INSTALL_SKILLPACKS \
         BREW_PACKAGES ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF \
         ICSDS_TOKEN_FILE ICSDS_PROJECT_SCAFFOLD_DIR \
         CRUSH_MCP_PROFILE CRUSH_LSP_PROFILE CRUSH_INSTALL_ROOT \
@@ -540,7 +540,7 @@ vps_menu_summary() {
     cat <<EOF
 VPSsetup ${VPS_SETUP_REF:-main}
 user=${VPS_USER:-} hostname=${VPS_HOSTNAME:-auto} sshid=${SSH_ID:-}
-tailscale=${INSTALL_TAILSCALE:-1}
+tailscale=${INSTALL_TAILSCALE:-1} tui=${INSTALL_TUI_TOOLS:-1}
 brew=${INSTALL_BREW:-0} packages=${BREW_PACKAGES:-}
 claude=${INSTALL_CLAUDE_CODE:-0} statusline=${INSTALL_CLAUDE_STATUSLINE:-0}
 codex=${INSTALL_CODEX:-0} opencode=${INSTALL_OPENCODE:-0}
@@ -683,6 +683,7 @@ vps_menu_state_for() {
             ;;
         core)
             [[ "${INSTALL_TAILSCALE:-1}" == 1 ]] && state+="tailscale "
+            [[ "${INSTALL_TUI_TOOLS:-1}" == 1 ]] && state+="tui-tools "
             ;;
     esac
     printf '%s' "${state% }"
@@ -818,13 +819,17 @@ vps_menu_plain_screen() {
         2)
             vps_menu_say "Core hardening is always installed: swap, admin user, SSH keys, SSH hardening, UFW, fail2ban, unattended upgrades, delayed root lockdown."
             VPS_PLAIN_STATE="$(vps_menu_state_for core)"
-            result="$(vps_plain_checklist "Core: Tailscale is the only toggle" "tailscale|Install Tailscale")"
+            result="$(vps_plain_checklist "Core toggles" \
+                "tailscale|Install Tailscale" \
+                "tui-tools|TUI tools (bmon, iftop, vnstat, btm, gping, lsd)")"
             if [[ "$result" == __BACK__ ]]; then
                 if [[ "${new_config:-0}" == "1" ]]; then VPS_MENU_NEXT=1; else VPS_MENU_NEXT=0; fi
                 return 0
             fi
             INSTALL_TAILSCALE=0
+            INSTALL_TUI_TOOLS=0
             [[ " $result " == *" tailscale "* ]] && INSTALL_TAILSCALE=1
+            [[ " $result " == *" tui-tools "* ]] && INSTALL_TUI_TOOLS=1
             if [[ "$INSTALL_TAILSCALE" == "1" ]]; then
                 if vps_ui_whiptail; then
                     line="$(vps_ui_input "Optional Tailscale auth key. It is used for this run only and is never written to bootstrap.env." "")" || true

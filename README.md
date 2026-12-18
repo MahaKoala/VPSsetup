@@ -165,7 +165,9 @@ It reads the existing `/etc/vps/bootstrap.env` to find `VPS_USER` and installs e
 
 Paste [cloud-init.yaml](cloud-init.yaml) into the provider's user-data field. Its first line must be `#cloud-config`. Edit the instance-specific hostname, user, SSH key source and optionally `VPS_SETUP_REF`.
 
-Cloud-init writes a root-only `bootstrap.env` and calls **the same** `vps-init.sh` used by non-cloud-init providers. The standalone workers remain authoritative. Dynamic swap and SSH-key-only login are enabled by default; Homebrew, Docker and AI tools are opt-in.
+Cloud-init writes a root-only `bootstrap.env` and calls **the same** `vps-init.sh` used by non-cloud-init providers. The standalone workers remain authoritative. Dynamic swap, SSH-key-only login, and the TUI tools are enabled by default; Homebrew, Docker and AI tools are opt-in.
+
+`INSTALL_TUI_TOOLS` defaults to `1`. The bootstrap then installs `bmon`, `iftop`, and `vnstat` from apt, `bottom` (`btm` 0.15.0) and `gping` (1.21.0) from pinned GitHub release archives for `amd64` and `arm64`, and `lsd` from apt when the distro has it (otherwise the pinned 1.2.0 `.deb`, then the matching tarball). `btop` stays in the Homebrew list and is not installed again here. When pid 1 is systemd, `vnstat.service` or `vnstatd.service` is enabled and started. A container or other host without systemd still installs the packages and does not fail on the service step. Skip the set with `INSTALL_TUI_TOOLS=0` or `vps-init.sh --no-tui-tools` (`--skip-tui-tools` is the same switch). The menu's core screen exposes the same toggle. `VerifyChecklist.sh` reports each tool, and reports the set as intentionally disabled when the flag is `0`.
 
 See [Hetzner-specific setup and recovery instructions](docs/HETZNER.md).
 
@@ -366,7 +368,7 @@ For deeper coverage of failure modes, recovery commands, and how to read `Verify
 
 | File | Responsibility |
 |---|---|
-| [`vps-bootstrap.sh`](vps-bootstrap.sh) | Apt packages, hostname, dynamic user, validated SSH public keys, optional Homebrew and opt-in password hook |
+| [`vps-bootstrap.sh`](vps-bootstrap.sh) | Apt packages, default TUI tools, hostname, dynamic user, validated SSH public keys, optional Homebrew and opt-in password hook |
 | [`vps-harden.sh`](vps-harden.sh) | OpenSSH, UFW without reset, Fail2Ban, updates, sysctl and Tailscale installation/join; access policies are managed separately |
 | [`vps-tools.sh`](vps-tools.sh) | Optional full AI tool suite (Claude, OpenCode, Crush, Codex, tmuxai, Ollama) |
 | [`vps-vibecode-crush.sh`](vps-vibecode-crush.sh) | **Optional standalone Crush setup:** providers, MCP/LSP profiles and slash commands |

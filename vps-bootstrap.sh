@@ -79,7 +79,7 @@ preserve_option_flags() {
     local phase="$1" name i
     local -a names=(
         INSTALL_BREW INSTALL_BREW_PACKAGES INSTALL_TOOLS INSTALL_VIBECODE_CRUSH
-        STAGE_DEEPSEEK_SUPERAGENT INSTALL_TAILSCALE INSTALL_NODE_LTS INSTALL_DOCKER
+        STAGE_DEEPSEEK_SUPERAGENT INSTALL_TAILSCALE INSTALL_TUI_TOOLS INSTALL_NODE_LTS INSTALL_DOCKER
         CRUSH_MCP_PROFILE CRUSH_LSP_PROFILE CRUSH_INSTALL_ROOT CRUSH_CONFIG_ONLY
         CRUSH_OVERWRITE_COMMANDS CRUSH_INSTALL_BIN CRUSH_SETUP_REF \
         SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC ECC_PROFILE \
@@ -185,6 +185,7 @@ MAHA_BUILTIN_SSH_KEY="ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQCq5NL3khL6TTfPWWJREl
 : "${BREW_PACKAGES:=}"
 : "${INSTALL_NODE_LTS:=0}"
 : "${INSTALL_DOCKER:=0}"
+: "${INSTALL_TUI_TOOLS:=1}"
 : "${NVM_VERSION:=v0.40.3}"
 
 export DEBIAN_FRONTEND=noninteractive
@@ -230,6 +231,211 @@ append_line_if_missing() {
 # receives the rest of the script as extra arguments. Pass the script on stdin.
 run_as_user() { sudo -Hu "$VPS_USER" bash -s; }
 
+# amd64 and arm64 only. GitHub release artifacts use these names.
+vps_tui_arch() {
+    local arch=""
+    if command -v dpkg >/dev/null 2>&1; then
+        arch="$(dpkg --print-architecture 2>/dev/null || true)"
+    fi
+    if [[ -z "$arch" ]]; then
+        case "$(uname -m)" in
+            x86_64|amd64) arch="amd64" ;;
+            aarch64|arm64) arch="arm64" ;;
+            *)
+                echo "ERROR: TUI prebuilt binaries support amd64 and arm64 only (uname $(uname -m))." >&2
+                return 1
+                ;;
+        esac
+    fi
+    case "$arch" in
+        amd64|arm64) printf '%s\n' "$arch" ;;
+        *)
+            echo "ERROR: TUI prebuilt binaries support amd64 and arm64 only (got ${arch})." >&2
+            return 1
+            ;;
+    esac
+}
+
+# pid 1 is systemd. A container whose init is not systemd must not fail here.
+vps_tui_systemd_active() {
+    local run_dir="${VPS_SYSTEMD_RUN_DIR:-/run/systemd/system}" comm
+    command -v systemctl >/dev/null 2>&1 || return 1
+    [[ -d "$run_dir" ]] || return 1
+    comm="$(ps -p 1 -o comm= 2>/dev/null || true)"
+    comm="${comm//[[:space:]]/}"
+    [[ "$comm" == "systemd" ]]
+}
+
+vps_tui_version_has() {
+    local bin="$1" needle="$2" out
+    command -v "$bin" >/dev/null 2>&1 || return 1
+    out="$("$bin" --version 2>&1 || true)"
+    [[ "$out" == *"$needle"* ]]
+}
+
+vps_tui_bindir() {
+    printf '%s\n' "${VPS_TUI_BIN_DIR:-/usr/local/bin}"
+}
+
+vps_tui_prepare_path() {
+    local dir
+    dir="$(vps_tui_bindir)"
+    mkdir -p "$dir"
+    case ":$PATH:" in
+        *":${dir}:"*) ;;
+        *) PATH="${dir}:$PATH" ;;
+    esac
+}
+
+vps_tui_install_release_bin() {
+    local url="$1" name="$2" tmp found dest
+    vps_tui_prepare_path
+    tmp="$(mktemp -d)"
+    if ! curl -fLsS --retry 3 --connect-timeout 15 --max-time 180 \
+        "$url" -o "$tmp/artifact.tar.gz" </dev/null; then
+        rm -rf "$tmp"
+        echo "ERROR: failed to download ${url}" >&2
+        return 1
+    fi
+    tar -xzf "$tmp/artifact.tar.gz" -C "$tmp"
+    found="$(find "$tmp" -type f -name "$name" -print -quit)"
+    if [[ -z "$found" ]]; then
+        rm -rf "$tmp"
+        echo "ERROR: ${name} was not in ${url}" >&2
+        return 1
+    fi
+    dest="$(vps_tui_bindir)/${name}"
+    install -m 0755 "$found" "$dest"
+    rm -rf "$tmp"
+}
+
+vps_tui_enable_vnstat() {
+    local unit
+    if ! vps_tui_systemd_active; then
+        echo "vnstat: systemd is not active; skipping vnstat/vnstatd"
+        return 0
+    fi
+    for unit in vnstat.service vnstatd.service; do
+        if systemctl cat "$unit" >/dev/null 2>&1; then
+            systemctl enable --now "$unit"
+            return 0
+        fi
+    done
+    echo "WARN: vnstat is installed but neither vnstat.service nor vnstatd.service is present" >&2
+    return 0
+}
+
+# deb-systemd-invoke can fail an apt transaction when pid 1 is not systemd.
+vps_tui_block_policy_rcd() {
+    VPS_TUI_POLICY_RCD_CREATED=0
+    if vps_tui_systemd_active; then
+        return 0
+    fi
+    if [[ -e /usr/sbin/policy-rc.d ]]; then
+        return 0
+    fi
+    if [[ ! -w /usr/sbin ]]; then
+        return 0
+    fi
+    printf '%s\n' '#!/bin/sh' 'exit 101' > /usr/sbin/policy-rc.d
+    chmod 755 /usr/sbin/policy-rc.d
+    VPS_TUI_POLICY_RCD_CREATED=1
+}
+
+vps_tui_unblock_policy_rcd() {
+    if [[ "${VPS_TUI_POLICY_RCD_CREATED:-0}" == 1 ]]; then
+        rm -f /usr/sbin/policy-rc.d
+        VPS_TUI_POLICY_RCD_CREATED=0
+    fi
+}
+
+vps_tui_install_lsd() {
+    local ver="${LSD_VERSION:-1.2.0}" arch triple url tmp
+    if command -v lsd >/dev/null 2>&1 && lsd --version >/dev/null 2>&1; then
+        lsd --version
+        return 0
+    fi
+    if apt-get install -y --no-install-recommends lsd </dev/null; then
+        if command -v lsd >/dev/null 2>&1; then
+            lsd --version
+            return 0
+        fi
+    fi
+    echo "lsd is not available from apt; installing pinned release ${ver}"
+    arch="$(vps_tui_arch)"
+    tmp="$(mktemp -d)"
+    url="https://github.com/lsd-rs/lsd/releases/download/v${ver}/lsd_${ver}_${arch}.deb"
+    if curl -fLsS --retry 3 --connect-timeout 15 --max-time 180 \
+        "$url" -o "$tmp/lsd.deb" </dev/null \
+        && dpkg -i "$tmp/lsd.deb" </dev/null; then
+        rm -rf "$tmp"
+        lsd --version
+        return 0
+    fi
+    case "$arch" in
+        amd64) triple="x86_64-unknown-linux-gnu" ;;
+        arm64) triple="aarch64-unknown-linux-gnu" ;;
+    esac
+    url="https://github.com/lsd-rs/lsd/releases/download/v${ver}/lsd-v${ver}-${triple}.tar.gz"
+    vps_tui_install_release_bin "$url" lsd
+    rm -rf "$tmp"
+    lsd --version
+}
+
+vps_tui_install_bottom_gping() {
+    local arch triple asset bottom_ver gping_ver gping_tag
+    arch="$(vps_tui_arch)"
+    case "$arch" in
+        amd64)
+            triple="x86_64-unknown-linux-gnu"
+            asset="gping-Linux-gnu-x86_64.tar.gz"
+            ;;
+        arm64)
+            triple="aarch64-unknown-linux-gnu"
+            asset="gping-Linux-gnu-arm64.tar.gz"
+            ;;
+    esac
+    bottom_ver="${BOTTOM_VERSION:-0.15.0}"
+    gping_ver="${GPING_VERSION:-1.21.0}"
+    gping_tag="${GPING_TAG:-gping-v${gping_ver}}"
+    if ! vps_tui_version_has btm "$bottom_ver"; then
+        vps_tui_install_release_bin \
+            "https://github.com/ClementTsang/bottom/releases/download/${bottom_ver}/bottom_${triple}.tar.gz" \
+            btm
+    fi
+    btm --version
+    if ! vps_tui_version_has gping "$gping_ver"; then
+        vps_tui_install_release_bin \
+            "https://github.com/orf/gping/releases/download/${gping_tag}/${asset}" \
+            gping
+    fi
+    gping --version
+}
+
+vps_tui_install() {
+    local rc=0 errexit=0
+    if [[ "${INSTALL_TUI_TOOLS:-1}" == "0" ]]; then
+        echo "TUI tools skipped (INSTALL_TUI_TOOLS=0)"
+        return 0
+    fi
+    echo "--- TUI tools (bmon, iftop, vnstat, btm, gping, lsd) ---"
+    vps_tui_prepare_path
+    vps_tui_block_policy_rcd || true
+    [[ $- == *e* ]] && errexit=1
+    set +e
+    apt-get install -y --no-install-recommends bmon iftop vnstat </dev/null
+    rc=$?
+    if (( errexit )); then set -e; else set +e; fi
+    vps_tui_unblock_policy_rcd || true
+    if (( rc != 0 )); then
+        echo "ERROR: apt failed to install bmon iftop vnstat" >&2
+        return "$rc"
+    fi
+    vps_tui_enable_vnstat
+    vps_tui_install_lsd
+    vps_tui_install_bottom_gping
+}
+
 # ---------- 1. Base packages ----------
 echo "--- Base packages ---"
 apt-get update -y
@@ -245,6 +451,11 @@ apt-get install -y --no-install-recommends \
 if [[ ! -e /usr/local/bin/fd ]] && command -v fdfind >/dev/null; then
     ln -sf "$(command -v fdfind)" /usr/local/bin/fd
 fi
+
+# bmon, iftop, and vnstat from apt. bottom (btm) and gping from pinned
+# GitHub releases. lsd from apt, or a pinned .deb/tarball when apt lacks it.
+persist_env_assignment "$ENV_FILE" INSTALL_TUI_TOOLS "$INSTALL_TUI_TOOLS"
+vps_tui_install
 
 # ---------- 2. Hostname ----------
 echo "--- Hostname ---"

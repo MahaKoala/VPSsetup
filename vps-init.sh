@@ -5,6 +5,7 @@
 #   TAG="${TAG:-v1.0.0}"
 #   sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 # Noninteractive: VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 bash vps-init.sh
+# Skip the default TUI tools: INSTALL_TUI_TOOLS=0 or bash vps-init.sh --no-tui-tools
 # Every worker is a standalone, re-runnable script; no cloud-init required.
 set -Eeuo pipefail
 
@@ -25,6 +26,7 @@ OPTION_FLAG_NAMES=(
     INSTALL_VIBECODE_CRUSH
     STAGE_DEEPSEEK_SUPERAGENT
     INSTALL_TAILSCALE
+    INSTALL_TUI_TOOLS
     INSTALL_NODE_LTS
     INSTALL_DOCKER
     CRUSH_MCP_PROFILE
@@ -393,9 +395,22 @@ install_staged_workers() {
     done
 }
 
+# --no-tui-tools and --skip-tui-tools set INSTALL_TUI_TOOLS=0. Other arguments
+# are ignored so a future flag does not make an older caller fail.
+vps_parse_init_args() {
+    local arg
+    for arg in "$@"; do
+        case "$arg" in
+            --no-tui-tools|--skip-tui-tools) INSTALL_TUI_TOOLS=0 ;;
+            --tui-tools) INSTALL_TUI_TOOLS=1 ;;
+        esac
+    done
+}
+
 # The whole run is one function so `curl | bash` cannot execute a prefix and
 # then let a child read the rest of this script. The call is the last line.
 run_vps_init() {
+vps_parse_init_args "$@"
 capture_explicit_options
 new_config=0
 if [[ -f "$ENV_FILE" && "$OVERWRITE_CONFIG" != "1" ]]; then
@@ -429,6 +444,7 @@ fi
 : "${INSTALL_VIBECODE_CRUSH:=0}"
 : "${VPS_SETUP_REF:=main}"
 : "${INSTALL_TAILSCALE:=1}"
+: "${INSTALL_TUI_TOOLS:=1}"
 : "${TAILSCALE_AUTHKEY:=}"
 
 interactive=0
@@ -462,6 +478,8 @@ if (( interactive )) && [[ "${VPS_MENU:-auto}" == "0" ]]; then
     [[ "$answer" =~ ^[Yy] ]] && STAGE_DEEPSEEK_SUPERAGENT=1
     read -r -p "Install Tailscale? [Y/n]: " answer </dev/tty
     [[ "$answer" =~ ^[Nn] ]] && INSTALL_TAILSCALE=0
+    read -r -p "Install TUI tools (bmon, iftop, vnstat, btm, gping, lsd)? [Y/n]: " answer </dev/tty
+    [[ "$answer" =~ ^[Nn] ]] && INSTALL_TUI_TOOLS=0
     if [[ "$INSTALL_TAILSCALE" == "1" ]]; then
         read -r -s -p "Optional Tailscale auth key (blank to authenticate later): " answer </dev/tty
         echo
