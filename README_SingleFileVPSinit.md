@@ -103,6 +103,7 @@ The hardener preserves unrelated UFW rules and manages the project SSH rules. Ke
 ## Logs and recovery
 
 ```bash
+sudo tail -n 100 /var/log/vps-bootstrap/latest.log
 sudo tail -n 100 /var/log/vps-bootstrap.log
 sudo tail -n 100 /var/log/hetzner-firstboot.log    # cloud-init only
 sudo /usr/local/sbin/VerifyChecklist.sh

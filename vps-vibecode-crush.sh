@@ -120,8 +120,13 @@ for profile in $CRUSH_LSP_PROFILE; do
   esac
 done
 
-log=/var/log/vps-bootstrap.log
-exec > >(tee -a "$log") 2>&1
+log="${VPS_BOOTSTRAP_LOG:-/var/log/vps-bootstrap.log}"
+run_dir="${VPS_BOOTSTRAP_LOG_DIR:-/var/log/vps-bootstrap}"
+if [[ -e "$run_dir/latest.log" ]]; then
+    exec > >(tee -a "$log" "$run_dir/latest.log") 2>&1
+else
+    exec > >(tee -a "$log") 2>&1
+fi
 status() { printf '[STATUS] %s|crush %s|%s\n' "$1" "$2" "${3:-}"; }
 base="https://raw.githubusercontent.com/MahaKoala/VPSsetup/$CRUSH_SETUP_REF"
 stage="$(mktemp -d)"

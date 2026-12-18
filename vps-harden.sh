@@ -3,8 +3,14 @@
 set -Eeuo pipefail
 umask 022
 
-LOG=/var/log/vps-bootstrap.log
-exec > >(tee -a "$LOG") 2>&1
+LOG="${VPS_BOOTSTRAP_LOG:-/var/log/vps-bootstrap.log}"
+RUN_DIR="${VPS_BOOTSTRAP_LOG_DIR:-/var/log/vps-bootstrap}"
+# Append to the cumulative log and, when bootstrap opened one, the current run.
+if [[ -e "$RUN_DIR/latest.log" ]]; then
+    exec > >(tee -a "$LOG" "$RUN_DIR/latest.log") 2>&1
+else
+    exec > >(tee -a "$LOG") 2>&1
+fi
 trap 'echo "[ERROR] line $LINENO: $BASH_COMMAND" >&2' ERR
 echo "===== vps-harden @ $(date -Is) ====="
 

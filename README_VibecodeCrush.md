@@ -166,7 +166,7 @@ sudo /usr/local/sbin/vps-vibecode-crush.sh
 sudo CRUSH_CONFIG_ONLY=1 /usr/local/sbin/vps-vibecode-crush.sh
 ```
 
-For troubleshooting, check `/var/log/vps-bootstrap.log`, verify `crush --version` as `$VPS_USER`, and check the selected model in the Crush picker. All provider configurations rely on the account's actual API permissions; Crush is not silently authenticated for you.
+For troubleshooting, check `/var/log/vps-bootstrap/latest.log` (and `/var/log/vps-bootstrap.log` for older runs), verify `crush --version` as `$VPS_USER`, and check the selected model in the Crush picker. All provider configurations rely on the account's actual API permissions; Crush is not silently authenticated for you.
 
 ---
 

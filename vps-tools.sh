@@ -109,10 +109,15 @@ persist_option_flags "$ENV_FILE"
 [[ -n "${VPS_USER:-}" ]] || { echo "VPS_USER not set in $ENV_FILE"; exit 1; }
 id -u "$VPS_USER" &>/dev/null || { echo "User $VPS_USER does not exist; run vps-bootstrap.sh first"; exit 1; }
 
-# Tee output into the shared log so the end-of-install report (in vps-init.sh)
-# can parse [STATUS] lines from this run too.
-LOG=/var/log/vps-bootstrap.log
-exec > >(tee -a "$LOG") 2>&1
+# Tee into the cumulative log and the current per-run log so this run's
+# [STATUS] lines stay with the bootstrap that opened latest.log.
+LOG="${VPS_BOOTSTRAP_LOG:-/var/log/vps-bootstrap.log}"
+RUN_DIR="${VPS_BOOTSTRAP_LOG_DIR:-/var/log/vps-bootstrap}"
+if [[ -e "$RUN_DIR/latest.log" ]]; then
+    exec > >(tee -a "$LOG" "$RUN_DIR/latest.log") 2>&1
+else
+    exec > >(tee -a "$LOG") 2>&1
+fi
 
 echo "===== vps-tools @ $(date -Is) ====="
 echo "Installing AI/agent tooling for user: $VPS_USER"
