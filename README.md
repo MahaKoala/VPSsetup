@@ -52,6 +52,8 @@ just deploy admin@203.0.113.10 vps
 
 `203.0.113.10` is a documentation address, not a host you should deploy to.
 
+TUI tools are installed by default from nixpkgs: `bmon` (bandwidth graphs), `iftop` (traffic by connection), `vnstat` (with `services.vnstat` collecting statistics), `bottom` (`btm`), `gping`, and `lsd`. Set `tuiTools.enable = false` in `settings.nix` to omit those packages and leave vnStat off. See [docs/NIXOS-ARCHITECTURE.md](docs/NIXOS-ARCHITECTURE.md).
+
 ---
 
 ## 📑 Table of Contents

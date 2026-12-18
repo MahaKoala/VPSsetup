@@ -131,6 +131,15 @@ in
       description = "Install native developer and agent tooling.";
     };
 
+    tuiTools.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Install native TUI tools: bmon, iftop, vnstat, bottom (btm),
+        gping, and lsd. Also enables services.vnstat so counters are collected.
+      '';
+    };
+
     icsds.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;

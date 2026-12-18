@@ -13,7 +13,7 @@ The directory layout, module discovery, sops wiring, Tailscale and Cloudflare Tu
 | `configuration.nix` | Imports the machine profile, `modules/`, and `services/`. Asserts an admin password hash and at least one SSH key before a system derivation is built. |
 | `vps_configuration.nix` | Hybrid BIOS/UEFI boot, DHCP, and a single-disk disko layout for nixos-anywhere. |
 | `lib/import-directory.nix` | Loads every `*.nix` sibling and every subdirectory with a `default.nix`, in filename order. |
-| `modules/` | Firewall, SSH lockdown, fail2ban, sops, and developer tooling. |
+| `modules/` | Firewall, SSH lockdown, fail2ban, sops, developer tooling, and TUI tools. |
 | `services/` | Native Tailscale and Cloudflare Tunnel. |
 | `scripts/deploy.sh` | First install with nixos-anywhere, later updates with `nixos-rebuild`. |
 | `scripts/bootstrap-secrets.sh` | Creates `secrets/<hostname>.json` for the operator age key and the VPS host key. |
@@ -105,6 +105,21 @@ Nix store garbage older than 14 days is collected weekly.
 With `devtools.enable` (the default), the system profile includes git, tmux, starship, eza, bat, fzf, zoxide, ripgrep, fd, gh, lazygit, jq, Node.js 22 when that attribute exists, Python 3, and a short set of operational tools (curl, wget, vim, htop, dnsutils, rsync, unzip, gnupg). Bash interactive shells start starship and zoxide. Nothing in this list is a container engine.
 
 `icsds.enable` installs the vendored `icsds/` tree at `/etc/vps/icsds` and links it to `/home/<admin>/icsds`. It is off until you set it.
+
+## TUI tools
+
+`tuiTools.enable` defaults to true and is independent of `devtools.enable`. The profile then includes these native packages:
+
+| Package | Command | Role |
+| --- | --- | --- |
+| `bmon` | `bmon` | Network bandwidth monitor with live graphs |
+| `iftop` | `iftop` | Real-time network traffic by connection |
+| `vnstat` | `vnstat` | Network statistics. `services.vnstat.enable` is set as well, so `vnstatd` records counters. |
+| `bottom` | `btm` | Colorful system monitor |
+| `gping` | `gping` | Ping utility with a graph |
+| `lsd` | `lsd` | File listing |
+
+Set `tuiTools.enable = false` in `settings.nix` to omit those packages and leave `services.vnstat` disabled.
 
 ## Secrets
 
