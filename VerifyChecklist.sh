@@ -48,7 +48,42 @@ INSTALL_BREW="${INSTALL_BREW:-0}"
 INSTALL_BREW_PACKAGES="${INSTALL_BREW_PACKAGES:-0}"
 INSTALL_TOOLS="${INSTALL_TOOLS:-0}"
 INSTALL_VIBECODE_CRUSH="${INSTALL_VIBECODE_CRUSH:-0}"
+INSTALL_TUI_TOOLS="${INSTALL_TUI_TOOLS:-1}"
 BREW_PACKAGES="${BREW_PACKAGES:-}"
+
+vps_tui_systemd_active() {
+    local run_dir="${VPS_SYSTEMD_RUN_DIR:-/run/systemd/system}" comm
+    command -v systemctl >/dev/null 2>&1 || return 1
+    [[ -d "$run_dir" ]] || return 1
+    comm="$(ps -p 1 -o comm= 2>/dev/null || true)"
+    comm="${comm//[[:space:]]/}"
+    [[ "$comm" == "systemd" ]]
+}
+
+vps_tui_check() {
+    local cmd
+    section "TUI tools"
+    if [[ "${INSTALL_TUI_TOOLS:-1}" == "0" ]]; then
+        ok "TUI tools intentionally disabled (INSTALL_TUI_TOOLS=0)"
+        return 0
+    fi
+    for cmd in bmon iftop vnstat btm gping lsd; do
+        if command -v "$cmd" >/dev/null 2>&1; then
+            ok "$cmd present"
+        else
+            fail "$cmd missing"
+        fi
+    done
+    if vps_tui_systemd_active; then
+        if systemctl is-active --quiet vnstat.service || systemctl is-active --quiet vnstatd.service; then
+            ok "vnstat service active"
+        else
+            fail "vnstat service is not active"
+        fi
+    else
+        ok "vnstat service not checked (systemd is not active)"
+    fi
+}
 
 EUID_NOW="${EUID:-$(id -u)}"
 if (( EUID_NOW != 0 )); then
@@ -99,6 +134,8 @@ if [[ -r /etc/os-release ]]; then
 fi
 note "kernel: $(uname -r)"
 note "uptime: $(uptime -p 2>/dev/null || uptime)"
+
+vps_tui_check
 
 section "Swap (provider-neutral)"
 if [[ "$SWAP_MODE" == "off" ]]; then

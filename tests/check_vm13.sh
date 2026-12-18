@@ -129,7 +129,9 @@ EOF
     chmod +x "$outdir/run.sh"
     local input=""
     if [[ "$mode" == plain ]]; then
-        input=$'4\n\n\n\n\n\ntskey-auth-example\n\n8\ny\n1\n\n\n\n\ni\n'
+        # Preset, identity, core, auth key, brew, harness, ICSDS, source,
+        # skillpacks, ECC profile, ECC hooks, wshobson plugins, extras, confirm.
+        input=$'4\n\n\n\n\n\ntskey-auth-example\n\n8\ny\n1\n\n\n\n\n\ni\n'
     fi
     python3 - "$outdir/run.sh" "$outdir/bin" "$input" "$outdir/pty.log" <<'PY'
 import os, pty, select, sys
