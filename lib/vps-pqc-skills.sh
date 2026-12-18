@@ -159,6 +159,67 @@ vps_pqc_copy_regular() {
     cp "$src" "$dest"
 }
 
+# Repo checkout, or the copy vps-init installed for operators.
+vps_pqc_readiness_src() {
+    local lib_dir root candidate
+    if [[ -n "${VPS_PQC_READINESS_SRC:-}" && -f "${VPS_PQC_READINESS_SRC}" ]]; then
+        printf '%s\n' "$VPS_PQC_READINESS_SRC"
+        return 0
+    fi
+    lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    root="$(cd "$lib_dir/.." && pwd)"
+    for candidate in \
+        "$root/vps-pqc-readiness.sh" \
+        /usr/local/sbin/vps-pqc-readiness.sh \
+        /usr/local/share/vpssetup/vps-pqc-readiness.sh
+    do
+        if [[ -f "$candidate" ]]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# /usr/local/bin is on the admin user's PATH. VPS_PQC_BIN_DIR redirects tests.
+# An existing unmanaged or edited file is left alone.
+vps_pqc_install_readiness_bin() {
+    local src="$1" dest_dir dest current recorded src_sha
+    dest_dir="${VPS_PQC_BIN_DIR:-/usr/local/bin}"
+    dest="$dest_dir/vps-pqc-readiness"
+    [[ -f "$src" ]] || return 1
+    src_sha="$(vps_sha256_file "$src")"
+    if [[ -e "$dest" ]]; then
+        if ! declare -F vps_state_has >/dev/null 2>&1 || ! vps_state_has pqc "$dest"; then
+            echo "NOTE: leaving existing $dest" >&2
+            return 0
+        fi
+        recorded="$(vps_state_sha pqc "$dest")"
+        current="$(vps_sha256_file "$dest")"
+        if [[ "$current" != "$recorded" ]]; then
+            echo "NOTE: leaving edited $dest" >&2
+            return 0
+        fi
+        if [[ "$current" == "$src_sha" ]]; then
+            return 0
+        fi
+    elif [[ ! -d "$dest_dir" ]]; then
+        if ! mkdir -p "$dest_dir" 2>/dev/null; then
+            vps_agency_warn "pqc readiness command not installed; $dest_dir is not writable"
+            return 0
+        fi
+        chmod 755 "$dest_dir" 2>/dev/null || true
+    fi
+    if [[ ! -w "$dest_dir" ]]; then
+        vps_agency_warn "pqc readiness command not installed; $dest_dir is not writable"
+        return 0
+    fi
+    install -m 0755 "$src" "$dest" || return 1
+    if declare -F vps_state_upsert >/dev/null 2>&1; then
+        vps_state_upsert pqc pqc-readiness "$dest" "$(vps_sha256_file "$dest")" vendored
+    fi
+}
+
 # Copy the allowlisted pq-migrate files. Never copies install scripts.
 vps_pqc_stage_migrate() {
     local root="$1" dest="$2" skill file rel
@@ -271,7 +332,7 @@ vps_pqc_queue() {
 vps_install_pqc() {
     local home="$1" share root="" migrate_stage checklist_stage command_stage=""
     local manifest copy_sh copy_log dest src mode name sha ref fails=0 downloaded=0
-    local dir kb_only=0
+    local dir kb_only=0 readiness_src=""
     local -a dirs=()
     if ! vps_pqc_enabled; then
         return 0
@@ -297,10 +358,21 @@ vps_install_pqc() {
     share="$(vps_pqc_share)"
     manifest="$(mktemp)"
     checklist_stage=""
+    if readiness_src="$(vps_pqc_readiness_src)"; then
+        vps_pqc_install_readiness_bin "$readiness_src" || fails=1
+    else
+        vps_agency_warn "pqc readiness report script was not found"
+        fails=1
+    fi
     migrate_stage=""
     if [[ -f "$share/pqc-checklist/SKILL.md" && -f "$share/pqc-checklist/PQR-CHECKLIST.md" ]]; then
         checklist_stage="$(mktemp -d)"
         cp -a "$share/pqc-checklist"/. "$checklist_stage"/
+        if [[ -n "$readiness_src" ]]; then
+            mkdir -p "$checklist_stage/scripts"
+            cp "$readiness_src" "$checklist_stage/scripts/pqc-readiness.sh"
+            chmod 755 "$checklist_stage/scripts/pqc-readiness.sh"
+        fi
         vps_pqc_stamp_skill "$checklist_stage"
         chmod -R a+rX "$checklist_stage" 2>/dev/null || true
         sha="$(vps_sha256_file "$checklist_stage/SKILL.md")"
@@ -391,7 +463,8 @@ while IFS=$'\t' read -r dest src mode _name _sha _ref; do
         if rm -rf "$dest" && mkdir -p "$dest" && cp -a "$src"/. "$dest"/ \
             && find "$dest" -type d -exec chmod 755 {} + \
             && find "$dest" -type f -exec chmod 644 {} + \
-            && { [[ ! -f "$dest/scripts/detect.sh" ]] || chmod 755 "$dest/scripts/detect.sh"; }; then
+            && { [[ ! -f "$dest/scripts/detect.sh" ]] || chmod 755 "$dest/scripts/detect.sh"; } \
+            && { [[ ! -f "$dest/scripts/pqc-readiness.sh" ]] || chmod 755 "$dest/scripts/pqc-readiness.sh"; }; then
             printf 'OK\t%s\n' "$dest"
         else
             printf 'FAIL\t%s\n' "$dest"

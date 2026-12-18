@@ -42,6 +42,7 @@ This is the non-PQC inventory and the hybrid scorecard. It does not apply either
 - Copies run as the admin user with the current directory set to that user's home.
 - Algorithm defaults match `pq-migrate` and the hybrid stage: `X25519MLKEM768` first for TLS, `mlkem768x25519-sha256` first for SSH with `curve25519-sha256` kept, and Ed25519 login and host keys kept until `ssh-mldsa44-ed25519` works on both ends.
 - TLS hybrid probes need OpenSSL 3.5+, decided from `openssl version` and `ssh -V`. Ubuntu 26.04 LTS (OpenSSL 3.5, OpenSSH 10.2), Ubuntu 26.10 (OpenSSL 4.0, OpenSSH 10.5), and Debian 13 (OpenSSL 3.5, OpenSSH 10.0) can run them. Debian 12 and stock Ubuntu 22.04 and 24.04 cannot until OpenSSL is 3.5 or newer. A source-built OpenSSL is not installed into the system loader.
+- `vps-pqc-readiness` (`vps-pqc-readiness.sh`) measures `ssh -V`, `ssh -Q kex`, `ssh -Q key`, and `openssl version` on `PATH` and labels the host non-PQC, hybrid, or pure. `--json` is the machine-readable form. `VerifyChecklist.sh` prints the report as a note when `SKILLPACK_PQC=1`. The command does not install, upgrade, or edit SSH, TLS, certificates, the firewall, or keys.
 - `vps-init.sh` installs Ubuntu (tested through 26.04 LTS and 26.10) and Debian 12 and 13. It does not install RHEL, Rocky Linux, SLES, or Fedora.
 
 ## Linux PQC distribution matrix
@@ -90,6 +91,8 @@ Check the installed versions. Do not assume a distro string. The rows below are 
 | Windows | Win32-OpenSSH | The sanitized checklist records that the standard hybrid key type was not in the newest build at the time of writing (10.4 Preview). Watch [Win32-OpenSSH releases](https://github.com/PowerShell/Win32-OpenSSH/releases). Schannel hybrid TLS is a separate Microsoft note. |
 
 Ship a small read-only version report, not an upgrade. The report lists `ssh -V`, `ssh -Q kex`, `ssh -Q key`, and `openssl version`, and it labels the host non-PQC, hybrid, or pure. An upgrade remains an engineer step with a snapshot, an open session, and `sshd -t` before reload.
+
+Status: the report is `vps-pqc-readiness` (`vps-pqc-readiness.sh`). It measures the binaries on `PATH` and prints a human summary, or `--json` for Phase 2 drift audits and Phase 5 fleet aggregation. The JSON `stage` is `non-PQC`, `hybrid`, or `pure`. `pure` requires `mlkem768x25519-sha256`, OpenSSL 3.5+ for TLS `X25519MLKEM768`, exact `ssh-mldsa44-ed25519`, and a FIPS 140-3 validated module. The experimental `@openssh.com` key name is not that key. `VerifyChecklist.sh` runs the report as a non-fatal note when `SKILLPACK_PQC=1`. Selecting the pack installs `/usr/local/bin/vps-pqc-readiness` and copies the script into the `pqc-checklist` skill. The report does not install packages or edit SSH, TLS, or keys. Windows stays a checklist note: Win32-OpenSSH had not shipped the standard hybrid key type in the newest build at the time of writing (10.4 Preview).
 
 ## Phase 2 — Scheduled read-only drift audits
 

@@ -576,6 +576,7 @@ worker_scripts=(
     vps-skillpacks.sh
     vps-icsds.sh
     VerifyChecklist.sh
+    vps-pqc-readiness.sh
 )
 if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" ]]; then
     worker_scripts+=(vps-vibecode-crush.sh)

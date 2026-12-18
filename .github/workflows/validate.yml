@@ -22,5 +22,7 @@ jobs:
         run: python3 tests/check_vibecode_crush.py
       - name: Shellcheck (error-level diagnostics)
         run: shellcheck --severity=error ./*.sh lib/*.sh
+      - name: PQC readiness stage classifications
+        run: bash tests/check_pqc_readiness.sh
       - name: Validate cloud-init schema
         run: cloud-init schema -c cloud-init.yaml --annotate
