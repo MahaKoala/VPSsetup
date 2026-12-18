@@ -61,7 +61,10 @@ EOF
 chmod 755 "$mockbin/ssh" "$mockbin/openssl"
 
 KEX_CLASSICAL=$'curve25519-sha256\ncurve25519-sha256@libssh.org\ndiffie-hellman-group-exchange-sha256'
+# OpenSSH 9.9+ prints the name without the suffix. 9.0–9.8, including
+# Ubuntu 24.04's OpenSSH 9.6, prints only the @openssh.com name.
 KEX_SNTRUP=$'sntrup761x25519-sha512\ncurve25519-sha256\ncurve25519-sha256@libssh.org'
+KEX_SNTRUP_96=$'sntrup761x25519-sha512@openssh.com\ncurve25519-sha256\ncurve25519-sha256@libssh.org'
 KEX_HYBRID=$'mlkem768x25519-sha256\nsntrup761x25519-sha512\ncurve25519-sha256\ncurve25519-sha256@libssh.org'
 KEY_CLASSICAL=$'ssh-ed25519\nssh-rsa\necdsa-sha2-nistp256'
 KEY_MLDSA=$'ssh-ed25519\nssh-mldsa44-ed25519\nssh-rsa'
@@ -191,21 +194,23 @@ assert_case "Ubuntu 22.04" non-PQC \
     '"curve25519-sha256": true'
 
 reset_mocks
-write_os ubuntu 24.04 "Ubuntu 24.04 LTS"
-PQC_MOCK_SSH_V="OpenSSH_9.6p1 Ubuntu-3ubuntu13.11, OpenSSL 3.0.13 30 Jan 2024"
-PQC_MOCK_KEX="$KEX_SNTRUP"
+write_os ubuntu 24.04 "Ubuntu 24.04.5 LTS"
+PQC_MOCK_SSH_V="OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024"
+PQC_MOCK_KEX="$KEX_SNTRUP_96"
 PQC_MOCK_KEY="$KEY_CLASSICAL"
 PQC_MOCK_OPENSSL_V="OpenSSL 3.0.13 30 Jan 2024"
 PQC_MOCK_OPENSSL_A="$PQC_MOCK_OPENSSL_V"
 assert_case "Ubuntu 24.04" non-PQC \
     "non-PQC for ML-KEM" \
-    "sntrup761x25519-sha512" \
+    "sntrup761x25519-sha512@openssh.com" \
+    "kex sntrup761x25519-sha512: yes" \
     "does not list mlkem768x25519-sha256" \
     "OpenSSL 3.0" \
     "Ubuntu 24.04 OpenSSH 9.6 sntrup761 + OpenSSL 3.0" \
     "-> non-PQC" \
     '"sntrup761x25519-sha512": true' \
-    '"mlkem768x25519-sha256": false'
+    '"mlkem768x25519-sha256": false' \
+    '"version_id": "24.04"'
 
 reset_mocks
 write_os ubuntu 26.04 "Ubuntu 26.04 LTS"
@@ -253,7 +258,9 @@ assert_case "Debian 12" non-PQC \
     "OpenSSH 9.2" \
     "OpenSSL 3.0" \
     "X25519MLKEM768" \
+    "kex sntrup761x25519-sha512: yes" \
     "Skip TLS probes until openssl version is 3.5 or newer." \
+    '"sntrup761x25519-sha512": true' \
     '"mlkem768x25519-sha256": false' \
     '"version_id": "12"'
 
@@ -351,11 +358,13 @@ PQC_MOCK_KEX="$KEY_ALIAS_ONLY"
 PQC_MOCK_KEY="$KEY_EXPERIMENTAL"
 PQC_MOCK_OPENSSL_V="OpenSSL 3.0.2 15 Mar 2022"
 PQC_MOCK_OPENSSL_A="$PQC_MOCK_OPENSSL_V"
-assert_case "alias names are not the standard algorithms" non-PQC \
+assert_case "sntrup alias counts and ML-DSA alias does not" non-PQC \
+    "kex sntrup761x25519-sha512: yes" \
     '"mlkem768x25519-sha256": false' \
     '"curve25519-sha256": false' \
-    '"sntrup761x25519-sha512": false' \
+    '"sntrup761x25519-sha512": true' \
     '"ssh-mldsa44-ed25519": false' \
+    "key ssh-mldsa44-ed25519: no" \
     '"ssh-mldsa44-ed25519@openssh.com": true'
 
 reset_mocks

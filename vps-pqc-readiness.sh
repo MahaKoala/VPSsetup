@@ -64,6 +64,9 @@ pqc_trim() {
 
 # 1 when an exact line is present. A longer name such as
 # ssh-mldsa44-ed25519@openssh.com is not a match for ssh-mldsa44-ed25519.
+# sntrup761 is the exception: OpenSSH 9.0–9.8 lists only
+# sntrup761x25519-sha512@openssh.com, and 9.9+ adds the name without
+# the suffix. Both exact lines count. The ML-DSA key name does not.
 pqc_has_line() {
     local needle=$1 data=$2 line trimmed
     while IFS= read -r line; do
@@ -299,7 +302,12 @@ pqc_collect() {
     pqc_parse_openssl "$pqc_ssl_raw"
     pqc_has_line "mlkem768x25519-sha256" "$pqc_kex" && pqc_has_mlkem=1 || true
     pqc_has_line "curve25519-sha256" "$pqc_kex" && pqc_has_curve=1 || true
-    pqc_has_line "sntrup761x25519-sha512" "$pqc_kex" && pqc_has_sntrup=1 || true
+    # OpenSSH 9.6 prints only the @openssh.com spelling. 9.9+ also prints
+    # the name without that suffix. Either exact line is sntrup761.
+    if pqc_has_line "sntrup761x25519-sha512" "$pqc_kex" \
+        || pqc_has_line "sntrup761x25519-sha512@openssh.com" "$pqc_kex"; then
+        pqc_has_sntrup=1
+    fi
     pqc_has_line "ssh-mldsa44-ed25519" "$pqc_keys" && pqc_has_mldsa=1 || true
     pqc_has_line "ssh-ed25519" "$pqc_keys" && pqc_has_ed25519=1 || true
     pqc_has_line "ssh-mldsa44-ed25519@openssh.com" "$pqc_keys" && pqc_has_experimental=1 || true
@@ -420,7 +428,7 @@ pqc_decide() {
     elif [[ "$pqc_has_mlkem" != "1" && "$pqc_ssl_ge_35" == "1" ]]; then
         pqc_gap="non-PQC: ${ssl_l} is 3.5 or newer, but ssh -Q kex does not list mlkem768x25519-sha256. Hybrid needs that SSH key exchange.${arch_note}"
     elif [[ "$pqc_has_sntrup" == "1" ]]; then
-        pqc_gap="non-PQC for ML-KEM: ${ssh_l} lists sntrup761x25519-sha512 and does not list mlkem768x25519-sha256. ${ssl_l} is older than 3.5, so TLS X25519MLKEM768 probes cannot run. Hybrid needs mlkem768x25519-sha256 and OpenSSL 3.5 or newer. Skip TLS probes until openssl version is 3.5 or newer.${ubuntu_note}${arch_note}"
+        pqc_gap="non-PQC for ML-KEM: ${ssh_l} lists sntrup761 (sntrup761x25519-sha512 or sntrup761x25519-sha512@openssh.com) and does not list mlkem768x25519-sha256. ${ssl_l} is older than 3.5, so TLS X25519MLKEM768 probes cannot run. Hybrid needs mlkem768x25519-sha256 and OpenSSL 3.5 or newer. Skip TLS probes until openssl version is 3.5 or newer.${ubuntu_note}${arch_note}"
     else
         pqc_gap="non-PQC: ${ssh_l} does not list mlkem768x25519-sha256, and ${ssl_l} is older than 3.5, so TLS X25519MLKEM768 probes cannot run. Skip TLS probes until OpenSSL is 3.5 or newer. Plan a release upgrade with a snapshot.${arch_note}"
     fi
