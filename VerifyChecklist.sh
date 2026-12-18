@@ -31,6 +31,42 @@ warn()    { CHK_WARN=$((CHK_WARN+1)); echo "  $(c '0;33' '!') $*"; }
 fail()    { CHK_FAIL=$((CHK_FAIL+1)); echo "  $(c '0;31' '✗') $*"; }
 note()    { (( QUIET )) || echo "    $*"; }
 
+# verify-tui-begin
+vps_verify_systemd_active() {
+    if [[ "${VPS_ASSUME_SYSTEMD:-}" == "1" ]]; then
+        return 0
+    fi
+    if [[ "${VPS_ASSUME_SYSTEMD:-}" == "0" ]]; then
+        return 1
+    fi
+    [[ -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1
+}
+
+vps_verify_tui_tools() {
+    local cmd
+    if [[ "${INSTALL_TUI_TOOLS:-1}" == "0" ]]; then
+        ok "TUI tools intentionally disabled (INSTALL_TUI_TOOLS=0)"
+        return 0
+    fi
+    for cmd in bmon iftop vnstat btm gping lsd; do
+        if command -v "$cmd" >/dev/null 2>&1; then
+            ok "$cmd is installed"
+        else
+            warn "$cmd is not installed"
+        fi
+    done
+    if vps_verify_systemd_active; then
+        if systemctl is-active --quiet vnstat 2>/dev/null || systemctl is-active --quiet vnstatd 2>/dev/null; then
+            ok "vnstat service is active"
+        else
+            warn "vnstat service is not active"
+        fi
+    else
+        ok "vnstat service not required (systemd is not active)"
+    fi
+}
+# verify-tui-end
+
 CHK_OK=0
 CHK_WARN=0
 CHK_FAIL=0
@@ -47,6 +83,7 @@ SWAP_MODE="${SWAP_MODE:-auto}"
 INSTALL_BREW="${INSTALL_BREW:-0}"
 INSTALL_BREW_PACKAGES="${INSTALL_BREW_PACKAGES:-0}"
 INSTALL_TOOLS="${INSTALL_TOOLS:-0}"
+INSTALL_TUI_TOOLS="${INSTALL_TUI_TOOLS:-1}"
 INSTALL_VIBECODE_CRUSH="${INSTALL_VIBECODE_CRUSH:-0}"
 BREW_PACKAGES="${BREW_PACKAGES:-}"
 
@@ -108,6 +145,9 @@ elif swapon --noheadings --show=NAME 2>/dev/null | grep -q '[^[:space:]]'; then
 else
     warn "SWAP_MODE=auto but no swap is currently active (may have been skipped due to disk size)"
 fi
+
+section "TUI tools"
+vps_verify_tui_tools
 
 section "Admin password policy"
 if [[ -n "$VPS_USER" ]] && id "$VPS_USER" >/dev/null 2>&1; then

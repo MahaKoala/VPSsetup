@@ -62,6 +62,7 @@ All workers read `/etc/vps/bootstrap.env` when present; they do not depend on an
 | `SWAP_PERCENT` | `50` | 50% of detected RAM, bounded by configured minimum/maximum |
 | `INSTALL_BREW` | `0` | Optional Homebrew |
 | `INSTALL_TOOLS` | `0` | Optional complete agent suite; requires Homebrew |
+| `INSTALL_TUI_TOOLS` | `1` | `bmon`, `iftop`, `vnstat`, `bottom` (`btm`), `gping`, and `lsd`. `0` or `--no-tui-tools` skips them |
 | `INSTALL_VIBECODE_CRUSH` | `0` | **Optional Crush worker only**, separate from full agent suite |
 | `CRUSH_MCP_PROFILE` | `core` | `none`, `core`, or `extended` MCPs |
 | `CRUSH_LSP_PROFILE` | `web,python` | Selected language servers: `web,python,go,rust,none` |

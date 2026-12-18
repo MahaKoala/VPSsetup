@@ -81,7 +81,7 @@ preserve_option_flags() {
     local phase="$1" name i
     local -a names=(
         INSTALL_BREW INSTALL_BREW_PACKAGES INSTALL_TOOLS INSTALL_VIBECODE_CRUSH
-        STAGE_DEEPSEEK_SUPERAGENT INSTALL_TAILSCALE INSTALL_NODE_LTS INSTALL_DOCKER
+        STAGE_DEEPSEEK_SUPERAGENT INSTALL_TAILSCALE INSTALL_TUI_TOOLS INSTALL_NODE_LTS INSTALL_DOCKER
         CRUSH_MCP_PROFILE CRUSH_LSP_PROFILE CRUSH_INSTALL_ROOT CRUSH_CONFIG_ONLY
         CRUSH_OVERWRITE_COMMANDS CRUSH_INSTALL_BIN CRUSH_SETUP_REF \
         SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC ECC_PROFILE \
@@ -188,6 +188,7 @@ MAHA_BUILTIN_SSH_KEY="ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQCq5NL3khL6TTfPWWJREl
 : "${BREW_PACKAGES:=}"
 : "${INSTALL_NODE_LTS:=0}"
 : "${INSTALL_DOCKER:=0}"
+: "${INSTALL_TUI_TOOLS:=1}"
 : "${NVM_VERSION:=v0.40.3}"
 
 export DEBIAN_FRONTEND=noninteractive
@@ -232,6 +233,190 @@ append_line_if_missing() {
 # `sudo -i` collapses newlines in a multi-line argument, so `cd "$HOME"`
 # receives the rest of the script as extra arguments. Pass the script on stdin.
 run_as_user() { sudo -Hu "$VPS_USER" bash -s; }
+
+# tui-tools-begin
+# bmon, iftop, vnstat, and lsd from apt. bottom (btm) and gping from pinned
+# release builds. lsd uses the same kind of .deb when the distro has no package.
+VPS_BOTTOM_VERSION=0.15.0
+VPS_GPING_VERSION=1.21.0
+VPS_LSD_VERSION=1.2.0
+VPS_TUI_BIN_DIR="${VPS_TUI_BIN_DIR:-/usr/local/bin}"
+
+vps_tui_deb_arch() {
+    local arch="${VPS_TUI_ARCH:-}"
+    if [[ -z "$arch" ]]; then
+        arch="$(dpkg --print-architecture 2>/dev/null || true)"
+    fi
+    case "$arch" in
+        amd64|x86_64) printf '%s\n' amd64; return 0 ;;
+        arm64|aarch64) printf '%s\n' arm64; return 0 ;;
+    esac
+    if [[ -z "${VPS_TUI_ARCH:-}" ]]; then
+        case "$(uname -m)" in
+            x86_64) printf '%s\n' amd64; return 0 ;;
+            aarch64|arm64) printf '%s\n' arm64; return 0 ;;
+        esac
+    fi
+    echo "ERROR: unsupported architecture for TUI release packages: ${arch:-$(uname -m)}" >&2
+    return 1
+}
+
+vps_systemd_is_active() {
+    if [[ "${VPS_ASSUME_SYSTEMD:-}" == "1" ]]; then
+        return 0
+    fi
+    if [[ "${VPS_ASSUME_SYSTEMD:-}" == "0" ]]; then
+        return 1
+    fi
+    command -v systemctl >/dev/null 2>&1 || return 1
+    [[ -d /run/systemd/system ]]
+}
+
+vps_tui_known_sha() {
+    local tool="$1" arch="$2"
+    case "${tool}:${arch}" in
+        bottom:amd64) printf '%s\n' "02aabca9cd9dd41d3fbf3642e96b5a7b266027fd0ba9eb78a96e4c5eeabcd8c8" ;;
+        bottom:arm64) printf '%s\n' "1b70cef7d66fedc6df227f85d34a4238d99f3e3800cfb3fd14bafb072b6dece9" ;;
+        gping:amd64) printf '%s\n' "965d4246cdc6907957199b3f2732e52e36e37a4162a6d15a86f3d26c223a01ef" ;;
+        gping:arm64) printf '%s\n' "49af7566b5b3cac2b1692cc0fd12522519a362d9ce3b45daa29ecf6912d9baa6" ;;
+        lsd:amd64) printf '%s\n' "b212d4c941fa0960c44d94d44039645802a5b7cc8554900e4d53bab5b2574f07" ;;
+        lsd:arm64) printf '%s\n' "9f799c1258b6acbefbb2135b6128ab4369ea3872fb1d402cb5375aa7184dd677" ;;
+        *) echo "ERROR: no checksum for ${tool} ${arch}" >&2; return 1 ;;
+    esac
+}
+
+vps_tui_fetch() {
+    local url="$1" dest="$2" sum="$3" dir base
+    curl -fLsS --retry 3 --connect-timeout 15 --max-time 180 "$url" -o "$dest" </dev/null || return 1
+    dir="$(dirname "$dest")"
+    base="$(basename "$dest")"
+    (
+        cd "$dir" || exit 1
+        printf '%s  %s\n' "$sum" "$base" | sha256sum -c -
+    ) || return 1
+}
+
+vps_tui_install_deb() {
+    local deb="$1"
+    if apt-get install -y --no-install-recommends "$deb"; then
+        return 0
+    fi
+    dpkg -i "$deb" || return 1
+    apt-get install -f -y || return 1
+}
+
+vps_tui_require_version() {
+    local bin="$1" expect="$2" out
+    command -v "$bin" >/dev/null 2>&1 || return 1
+    out="$("$bin" --version 2>&1)" || return 1
+    printf '%s\n' "$out"
+    [[ "$out" == *"$expect"* ]]
+}
+
+vps_install_bottom() {
+    local arch="$1" dir deb url sum
+    if vps_tui_require_version btm "$VPS_BOTTOM_VERSION" >/dev/null; then
+        echo "btm ${VPS_BOTTOM_VERSION} already installed"
+        return 0
+    fi
+    dir="$(mktemp -d)"
+    deb="${dir}/bottom_${VPS_BOTTOM_VERSION}-1_${arch}.deb"
+    url="https://github.com/ClementTsang/bottom/releases/download/${VPS_BOTTOM_VERSION}/bottom_${VPS_BOTTOM_VERSION}-1_${arch}.deb"
+    sum="$(vps_tui_known_sha bottom "$arch")" || return 1
+    vps_tui_fetch "$url" "$deb" "$sum" || return 1
+    vps_tui_install_deb "$deb" || return 1
+    rm -rf "$dir"
+    vps_tui_require_version btm "$VPS_BOTTOM_VERSION" || return 1
+}
+
+vps_install_gping() {
+    local arch="$1" asset url sum dir archive bin
+    if vps_tui_require_version gping "$VPS_GPING_VERSION" >/dev/null; then
+        echo "gping ${VPS_GPING_VERSION} already installed"
+        return 0
+    fi
+    case "$arch" in
+        amd64) asset="gping-Linux-gnu-x86_64.tar.gz" ;;
+        arm64) asset="gping-Linux-gnu-arm64.tar.gz" ;;
+        *) echo "ERROR: no gping build for ${arch}" >&2; return 1 ;;
+    esac
+    url="https://github.com/orf/gping/releases/download/gping-v${VPS_GPING_VERSION}/${asset}"
+    sum="$(vps_tui_known_sha gping "$arch")" || return 1
+    dir="$(mktemp -d)"
+    archive="${dir}/${asset}"
+    vps_tui_fetch "$url" "$archive" "$sum" || return 1
+    tar -xzf "$archive" -C "$dir"
+    bin="$(find "$dir" -type f -name gping -print -quit)"
+    if [[ -z "$bin" || ! -f "$bin" ]]; then
+        echo "ERROR: gping binary missing from ${asset}" >&2
+        rm -rf "$dir"
+        return 1
+    fi
+    mkdir -p "$VPS_TUI_BIN_DIR"
+    install -m 755 "$bin" "${VPS_TUI_BIN_DIR}/gping"
+    rm -rf "$dir"
+    vps_tui_require_version gping "$VPS_GPING_VERSION" || return 1
+}
+
+vps_install_lsd_fallback() {
+    local arch="$1" dir deb url sum
+    dir="$(mktemp -d)"
+    deb="${dir}/lsd_${VPS_LSD_VERSION}_${arch}.deb"
+    url="https://github.com/lsd-rs/lsd/releases/download/v${VPS_LSD_VERSION}/lsd_${VPS_LSD_VERSION}_${arch}.deb"
+    sum="$(vps_tui_known_sha lsd "$arch")" || return 1
+    vps_tui_fetch "$url" "$deb" "$sum" || return 1
+    vps_tui_install_deb "$deb" || return 1
+    rm -rf "$dir"
+    vps_tui_require_version lsd "$VPS_LSD_VERSION" || return 1
+}
+
+vps_enable_vnstat() {
+    local unit=""
+    if ! vps_systemd_is_active; then
+        echo "vnstat: systemd is not active; not enabling vnstatd"
+        return 0
+    fi
+    if systemctl cat vnstat.service >/dev/null 2>&1; then
+        unit="vnstat"
+    elif systemctl cat vnstatd.service >/dev/null 2>&1; then
+        unit="vnstatd"
+    else
+        echo "WARN: vnstat package did not ship a systemd unit; continuing"
+        return 0
+    fi
+    if systemctl enable --now "$unit"; then
+        echo "vnstat: enabled ${unit}"
+    else
+        echo "WARN: could not enable ${unit}; continuing"
+    fi
+    return 0
+}
+
+vps_install_tui_tools() {
+    local arch
+    if [[ "${INSTALL_TUI_TOOLS:-1}" == "0" ]]; then
+        echo "TUI tools skipped (INSTALL_TUI_TOOLS=0)"
+        return 0
+    fi
+    arch="$(vps_tui_deb_arch)" || return 1
+    echo "--- TUI tools (${arch}) ---"
+    apt-get install -y --no-install-recommends bmon iftop vnstat || return 1
+    if ! command -v lsd >/dev/null 2>&1; then
+        if ! apt-get install -y --no-install-recommends lsd; then
+            echo "lsd is not in apt; using the pinned release package"
+            vps_install_lsd_fallback "$arch" || return 1
+        fi
+    fi
+    if ! command -v lsd >/dev/null 2>&1; then
+        echo "ERROR: lsd is not on PATH" >&2
+        return 1
+    fi
+    lsd --version || return 1
+    vps_install_bottom "$arch" || return 1
+    vps_install_gping "$arch" || return 1
+    vps_enable_vnstat
+}
+# tui-tools-end
 
 # ---------- 1. Base packages ----------
 echo "--- Base packages ---"
@@ -608,6 +793,13 @@ esac
 LOADER
 fi
 chown "$VPS_USER:$VPS_USER" "$BASHRC"
+
+# After the user and SSH keys exist, so a release-download failure can be
+# retried without skipping account setup. A failure here is a warning: harden
+# still runs, and a later bootstrap retries the same steps.
+if ! vps_install_tui_tools; then
+    echo "WARN: TUI tools were not fully installed. Re-run vps-bootstrap.sh to retry." >&2
+fi
 
 echo "===== bootstrap complete @ $(date -Is) ====="
 echo "Next: /usr/local/sbin/vps-harden.sh"

@@ -5,6 +5,7 @@
 #   TAG="${TAG:-v1.0.0}"
 #   sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 # Noninteractive: VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 bash vps-init.sh
+# Skip the default TUI tools with INSTALL_TUI_TOOLS=0 or: bash vps-init.sh --no-tui-tools
 # Every worker is a standalone, re-runnable script; no cloud-init required.
 # Official OS support is Ubuntu and Debian only. Tested Ubuntu releases are
 # 20.04, 22.04, 24.04, 26.04 LTS, and 26.10. Tested Debian releases are 12
@@ -29,6 +30,7 @@ OPTION_FLAG_NAMES=(
     INSTALL_VIBECODE_CRUSH
     STAGE_DEEPSEEK_SUPERAGENT
     INSTALL_TAILSCALE
+    INSTALL_TUI_TOOLS
     INSTALL_NODE_LTS
     INSTALL_DOCKER
     CRUSH_MCP_PROFILE
@@ -401,7 +403,22 @@ install_staged_workers() {
 
 # The whole run is one function so `curl | bash` cannot execute a prefix and
 # then let a child read the rest of this script. The call is the last line.
+# cli-flags-begin
+# --no-tui-tools and --skip-tui-tools set INSTALL_TUI_TOOLS=0.
+# --tui-tools sets it back to 1. Other arguments are left for the caller.
+vps_apply_cli_flags() {
+    local arg
+    for arg in "$@"; do
+        case "$arg" in
+            --no-tui-tools|--skip-tui-tools) INSTALL_TUI_TOOLS=0 ;;
+            --tui-tools) INSTALL_TUI_TOOLS=1 ;;
+        esac
+    done
+}
+# cli-flags-end
+
 run_vps_init() {
+vps_apply_cli_flags "$@"
 capture_explicit_options
 new_config=0
 if [[ -f "$ENV_FILE" && "$OVERWRITE_CONFIG" != "1" ]]; then
@@ -435,6 +452,7 @@ fi
 : "${INSTALL_VIBECODE_CRUSH:=0}"
 : "${VPS_SETUP_REF:=main}"
 : "${INSTALL_TAILSCALE:=1}"
+: "${INSTALL_TUI_TOOLS:=1}"
 : "${TAILSCALE_AUTHKEY:=}"
 
 interactive=0
@@ -615,7 +633,7 @@ for _persist_name in SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC \
     SKILLPACK_PQC PQ_MIGRATE_REF \
     INSTALL_BREW INSTALL_GEMINI_CLI \
     INSTALL_ICSDS ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF ICSDS_TOKEN_FILE \
-    INSTALL_SKILLPACKS VPS_MENU_UI; do
+    INSTALL_SKILLPACKS VPS_MENU_UI INSTALL_TUI_TOOLS; do
     upper="${_persist_name^^}"
     case "$upper" in
         *KEY*|*TOKEN*|*SECRET*|*PASSWORD*|VPS_MENU) continue ;;

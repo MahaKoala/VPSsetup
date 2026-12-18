@@ -96,6 +96,7 @@ subprocess.run(["bash", str(ROOT / "tests" / "check_supported_os.sh")], check=Tr
 subprocess.run(["bash", str(ROOT / "tests" / "check_menu_and_icsds.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_vm13.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_statusline_install.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_tui_tools.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_ssh_port_listening.sh")], check=True)
 
 bootstrap_text = (ROOT / "vps-bootstrap.sh").read_text()
