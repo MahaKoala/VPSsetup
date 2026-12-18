@@ -39,10 +39,24 @@ flowchart LR
 
 The three worker scripts run sequentially and idempotently. Each step is independently re-runnable, and the whole pipeline is designed so a misconfigured run still leaves you with a working SSH session.
 
+## NixOS track
+
+This branch also carries a declarative NixOS configuration beside the Ubuntu and Debian installer. The layout is derived from [dreamsofcode-io/nixos-vps](https://github.com/dreamsofcode-io/nixos-vps) (MIT; see [LICENSES/nixos-vps-MIT.txt](LICENSES/nixos-vps-MIT.txt)). Services are native NixOS modules and systemd units. Architecture, provider install notes, SSH lockdown, fail2ban, and upgrades are in [docs/NIXOS-ARCHITECTURE.md](docs/NIXOS-ARCHITECTURE.md).
+
+```bash
+# Workstation with Nix. Edit settings.nix first (key, password hash, disk).
+just bootstrap vps root@203.0.113.10
+just install root@203.0.113.10 vps
+just deploy admin@203.0.113.10 vps
+```
+
+`203.0.113.10` is a documentation address, not a host you should deploy to.
+
 ---
 
 ## 📑 Table of Contents
 
+- [NixOS track](#nixos-track)
 - [Quickstart](#-quickstart)
   - [Path A — vps-init wizard (recommended)](#path-a--vps-init-wizard-recommended)
   - [Path B — Manual / split files](#path-b--manual--split-files)

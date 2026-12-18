@@ -21,6 +21,40 @@ jobs:
       - name: Validate optional Crush and DeepSeek workers
         run: python3 tests/check_vibecode_crush.py
       - name: Shellcheck (error-level diagnostics)
-        run: shellcheck --severity=error ./*.sh lib/*.sh
+        run: shellcheck --severity=error ./*.sh lib/*.sh scripts/*.sh
       - name: Validate cloud-init schema
         run: cloud-init schema -c cloud-init.yaml --annotate
+
+  nixos:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - name: Install NixOS test tools
+        run: |
+          nix profile install nixpkgs#sops nixpkgs#age nixpkgs#ssh-to-age nixpkgs#just
+          echo "$HOME/.nix-profile/bin" >> "$GITHUB_PATH"
+      - name: Shellcheck NixOS scripts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y shellcheck
+          shellcheck --severity=error scripts/*.sh
+      - name: Python policy checks
+        run: |
+          python3 tests/check_no_containers.py
+          python3 tests/check_ssh_lockdown.py
+          python3 tests/check_fail2ban_policy.py
+      - name: Deploy and secrets checks
+        run: |
+          python3 tests/deploy.py
+          python3 tests/bootstrap-secrets.py
+      - name: Evaluate the NixOS configuration
+        run: |
+          nix flake metadata --no-update-lock-file
+          python3 tests/admin-access.py
+          python3 tests/module-discovery.py
