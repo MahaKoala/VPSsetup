@@ -66,8 +66,43 @@ supported_os || exit 1
 
 umask 022
 
-LOG=/var/log/vps-bootstrap.log
-exec > >(tee -a "$LOG") 2>&1
+# Cumulative log stays append-only for existing tooling. Each run also gets
+# its own file so a later verify can ignore warnings from earlier runs.
+# VPS_BOOTSTRAP_LOG and VPS_BOOTSTRAP_LOG_DIR override the defaults (tests).
+LOG="${VPS_BOOTSTRAP_LOG:-/var/log/vps-bootstrap.log}"
+LOG_DIR="${VPS_BOOTSTRAP_LOG_DIR:-/var/log/vps-bootstrap}"
+RUN_LOG=""
+
+vps_bootstrap_prepare_run_log() {
+    local stamp base candidate seq
+    RUN_LOG=""
+    mkdir -p -- "$LOG_DIR" || return 1
+    chmod 0755 "$LOG_DIR" || return 1
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    base="${LOG_DIR}/run-${stamp}"
+    candidate="${base}.log"
+    if [[ -e "$candidate" || -L "$candidate" ]]; then
+        candidate="${base}-$$.log"
+    fi
+    seq=0
+    while [[ -e "$candidate" || -L "$candidate" ]]; do
+        seq=$((seq + 1))
+        if (( seq > 1000 )); then
+            echo "ERROR: could not allocate a per-run log under ${LOG_DIR}" >&2
+            return 1
+        fi
+        candidate="${base}-$$-${seq}.log"
+    done
+    : > "$candidate" || return 1
+    ln -sfn "$(basename "$candidate")" "$LOG_DIR/latest.log" || return 1
+    RUN_LOG="$candidate"
+}
+
+if vps_bootstrap_prepare_run_log; then
+    exec > >(tee -a "$LOG" "$RUN_LOG") 2>&1
+else
+    exec > >(tee -a "$LOG") 2>&1
+fi
 trap 'echo "[ERROR] line $LINENO: $BASH_COMMAND" >&2' ERR
 echo "===== vps-bootstrap @ $(date -Is) ====="
 

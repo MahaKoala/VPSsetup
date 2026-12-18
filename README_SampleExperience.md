@@ -83,6 +83,6 @@ sudo /usr/local/sbin/vps-tools.sh
 sudo /usr/local/sbin/VerifyChecklist.sh
 ```
 
-There is no cloud-init requirement for those commands. Logs are in `/var/log/vps-bootstrap.log`; Hetzner's cloud-init wrapper also logs to `/var/log/hetzner-firstboot.log`.
+There is no cloud-init requirement for those commands. Logs append to `/var/log/vps-bootstrap.log`, and each bootstrap run also has a file under `/var/log/vps-bootstrap/` with `latest.log` pointing at the current one. Hetzner's cloud-init wrapper also logs to `/var/log/hetzner-firstboot.log`.
 
 For troubleshooting and recovery, see [the Hetzner deployment guide](docs/HETZNER.md) and [README_Troubleshooting.md](README_Troubleshooting.md).

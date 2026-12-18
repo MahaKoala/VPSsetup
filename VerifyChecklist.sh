@@ -4,24 +4,67 @@
 # Usage:
 #   sudo bash VerifyChecklist.sh             # full audit (recommended)
 #   sudo bash VerifyChecklist.sh --quiet     # only show warnings, failures, summary
-#   sudo bash VerifyChecklist.sh --report    # only show last install's [STATUS] tally
+#   sudo bash VerifyChecklist.sh --report    # latest run [STATUS] tally and prior-run summaries
+#   sudo bash VerifyChecklist.sh --report --log <file> [--log <file> ...]
+#                                            # full [STATUS] report for each selected file
+#   sudo bash VerifyChecklist.sh --list-runs # saved run logs, newest first, then exit
+#   sudo bash VerifyChecklist.sh --history <N>
+#                                            # prior runs to summarize (default 5; 0 hides them)
 #   sudo bash VerifyChecklist.sh --help
 #
+# Log paths (override with VPS_BOOTSTRAP_LOG and VPS_BOOTSTRAP_LOG_DIR):
+#   /var/log/vps-bootstrap.log
+#   /var/log/vps-bootstrap/latest.log
+#   /var/log/vps-bootstrap/run-YYYYMMDD-HHMMSS.log
+#
 # Exit code: 0 if no failures, 1 if any check failed.
+# --list-runs exits 0. A missing or unreadable --log file exits 1.
 
 set -u
 
 # ---------- arg parsing ----------
 QUIET=0
 REPORT_ONLY=0
-for arg in "$@"; do
-    case "$arg" in
-        --quiet|-q)  QUIET=1 ;;
-        --report|-r) REPORT_ONLY=1 ;;
-        --help|-h)   sed -n '2,11p' "$0"; exit 0 ;;
-        *) echo "Unknown arg: $arg" >&2; exit 1 ;;
+LIST_RUNS=0
+HISTORY_N=5
+SELECTED_LOGS=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --quiet|-q)  QUIET=1; shift ;;
+        --report|-r) REPORT_ONLY=1; shift ;;
+        --list-runs) LIST_RUNS=1; shift ;;
+        --history)
+            [[ $# -ge 2 ]] || { echo "ERROR: --history requires a non-negative integer" >&2; exit 1; }
+            shift
+            HISTORY_N="$1"
+            shift
+            ;;
+        --history=*)
+            HISTORY_N="${1#*=}"
+            shift
+            ;;
+        --log)
+            [[ $# -ge 2 ]] || { echo "ERROR: --log requires a file path" >&2; exit 1; }
+            shift
+            SELECTED_LOGS+=("$1")
+            shift
+            ;;
+        --log=*)
+            SELECTED_LOGS+=("${1#*=}")
+            shift
+            ;;
+        --help|-h)
+            awk 'NR==1 {next} /^#/ {print; next} {exit}' "$0"
+            exit 0
+            ;;
+        *) echo "Unknown arg: $1" >&2; exit 1 ;;
     esac
 done
+if [[ ! "$HISTORY_N" =~ ^[0-9]+$ ]]; then
+    echo "ERROR: --history requires a non-negative integer" >&2
+    exit 1
+fi
+HISTORY_N=$((10#$HISTORY_N))
 
 # ---------- helpers ----------
 c()       { printf '\033[%sm%s\033[0m' "$1" "$2"; }
@@ -34,6 +77,274 @@ note()    { (( QUIET )) || echo "    $*"; }
 CHK_OK=0
 CHK_WARN=0
 CHK_FAIL=0
+
+# Cumulative log plus per-run directory. Tests point these at a temp dir.
+LOG="${VPS_BOOTSTRAP_LOG:-/var/log/vps-bootstrap.log}"
+LOG_DIR="${VPS_BOOTSTRAP_LOG_DIR:-/var/log/vps-bootstrap}"
+VPS_LATEST_DISPLAY=""
+VPS_LATEST_REAL=""
+
+vps_status_counts() {
+    local file="$1" start="$2" end="$3"
+    awk -v start="$start" -v end="$end" '
+        NR < start { next }
+        end != "" && NR >= end { exit }
+        /^\[STATUS\] ok\|/ { ok++ }
+        /^\[STATUS\] warn\|/ { warn++ }
+        /^\[STATUS\] fail\|/ { fail++ }
+        END { printf "%d %d %d\n", ok + 0, warn + 0, fail + 0 }
+    ' "$file"
+}
+
+vps_print_status_details() {
+    local file="$1" kind="$2" start="$3" end="$4"
+    if [[ "$kind" == "warn" ]]; then
+        awk -v start="$start" -v end="$end" -F'|' '
+            NR < start { next }
+            end != "" && NR >= end { exit }
+            /^\[STATUS\] warn\|/ {
+                if ($3 != "") printf "      ! %-32s (%s)\n", $2, $3
+                else          printf "      ! %s\n", $2
+            }
+        ' "$file"
+    else
+        awk -v start="$start" -v end="$end" -F'|' '
+            NR < start { next }
+            end != "" && NR >= end { exit }
+            /^\[STATUS\] fail\|/ {
+                if ($3 != "") printf "      ✗ %-32s (%s)\n", $2, $3
+                else          printf "      ✗ %s\n", $2
+            }
+        ' "$file"
+    fi
+}
+
+vps_print_status_body() {
+    local file="$1" start="$2" end="$3" counts ok warn fail
+    counts="$(vps_status_counts "$file" "$start" "$end")"
+    read -r ok warn fail <<< "$counts"
+    ok="${ok:-0}"
+    warn="${warn:-0}"
+    fail="${fail:-0}"
+    note "$(c '0;32' "ok=$ok")  $(c '0;33' "warn=$warn")  $(c '0;31' "fail=$fail")"
+    if (( warn > 0 )); then
+        echo "    $(c '1;33' 'warnings:')"
+        vps_print_status_details "$file" warn "$start" "$end"
+    fi
+    if (( fail > 0 )); then
+        echo "    $(c '1;31' 'failures:')"
+        vps_print_status_details "$file" fail "$start" "$end"
+    fi
+}
+
+vps_timestamp_from() {
+    local file="$1" start="$2" hdr ts
+    hdr="$(awk -v start="$start" 'NR >= start && /^===== vps-bootstrap @ / { print; exit }' "$file")"
+    [[ -n "$hdr" ]] || return 0
+    ts="${hdr#*@ }"
+    ts="${ts%% =====*}"
+    printf '%s\n' "$ts"
+}
+
+vps_filename_timestamp() {
+    local base="$1"
+    if [[ "$base" =~ ^run-([0-9]{4})([0-9]{2})([0-9]{2})-([0-9]{2})([0-9]{2})([0-9]{2}) ]]; then
+        printf '%s-%s-%sT%s:%s:%s\n' \
+            "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" \
+            "${BASH_REMATCH[4]}" "${BASH_REMATCH[5]}" "${BASH_REMATCH[6]}"
+        return 0
+    fi
+    return 1
+}
+
+vps_run_stamp() {
+    local file="$1" ts label
+    ts="$(vps_timestamp_from "$file" 1)"
+    if [[ -n "$ts" ]]; then
+        printf '%s\n' "$ts"
+        return 0
+    fi
+    label="$(basename "$file")"
+    if ts="$(vps_filename_timestamp "$label")"; then
+        printf '%s\n' "$ts"
+        return 0
+    fi
+    printf '%s\n' "$label"
+}
+
+# Newest run-*.log first. latest.log is a symlink and is not itself a run file.
+vps_run_files_newest() {
+    [[ -d "$LOG_DIR" ]] || return 0
+    local line path
+    while IFS= read -r -d '' line; do
+        path="${line#*$'\t'}"
+        [[ -n "$path" ]] || continue
+        printf '%s\n' "$path"
+    done < <(find "$LOG_DIR" -maxdepth 1 -type f -name 'run-*.log' -printf '%T@\t%p\0' | sort -z -t $'\t' -k1,1nr -k2,2r)
+}
+
+# Prefer a readable latest.log. Otherwise the newest run-*.log.
+# Sets VPS_LATEST_DISPLAY (what we name in the report) and VPS_LATEST_REAL.
+vps_resolve_latest_run() {
+    local target candidate
+    VPS_LATEST_DISPLAY=""
+    VPS_LATEST_REAL=""
+    if [[ -e "$LOG_DIR/latest.log" || -L "$LOG_DIR/latest.log" ]]; then
+        target="$(readlink -f -- "$LOG_DIR/latest.log" 2>/dev/null || true)"
+        if [[ -n "$target" && -f "$target" && -r "$target" ]]; then
+            VPS_LATEST_DISPLAY="$LOG_DIR/latest.log"
+            VPS_LATEST_REAL="$target"
+            return 0
+        fi
+    fi
+    candidate="$(vps_run_files_newest | head -n 1 || true)"
+    if [[ -n "$candidate" && -f "$candidate" && -r "$candidate" ]]; then
+        VPS_LATEST_DISPLAY="$candidate"
+        VPS_LATEST_REAL="$(readlink -f -- "$candidate" 2>/dev/null || printf '%s' "$candidate")"
+        return 0
+    fi
+    return 1
+}
+
+vps_prior_hint() {
+    note "Inspect a specific run: VerifyChecklist.sh --report --log <file> or VerifyChecklist.sh --list-runs"
+}
+
+vps_header_line_numbers() {
+    local file="$1"
+    grep -n -E '^===== vps-bootstrap @ ' "$file" | cut -d: -f1 || true
+}
+
+vps_print_prior_files() {
+    local path real shown=0 ts counts ok warn fail label
+    section "Prior runs"
+    while IFS= read -r path; do
+        [[ -n "$path" ]] || continue
+        real="$(readlink -f -- "$path" 2>/dev/null || printf '%s' "$path")"
+        if [[ "$real" == "$VPS_LATEST_REAL" ]]; then
+            continue
+        fi
+        if (( shown >= HISTORY_N )); then
+            break
+        fi
+        label="$(basename "$path")"
+        ts="$(vps_run_stamp "$path")"
+        counts="$(vps_status_counts "$path" 1 "")"
+        read -r ok warn fail <<< "$counts"
+        note "$label  $ts  ok=${ok:-0} warn=${warn:-0} fail=${fail:-0}"
+        shown=$((shown + 1))
+    done < <(vps_run_files_newest)
+    vps_prior_hint
+}
+
+vps_report_legacy_log() {
+    local -a headers=()
+    local start i shown seg_start seg_end ts counts ok warn fail
+    mapfile -t headers < <(vps_header_line_numbers "$LOG")
+    if (( ${#headers[@]} == 0 )); then
+        start=1
+    else
+        start="${headers[$(( ${#headers[@]} - 1 ))]}"
+    fi
+    section "Latest run: [STATUS] tally from $LOG"
+    ts="$(vps_timestamp_from "$LOG" "$start")"
+    if [[ -n "$ts" ]]; then
+        note "$ts"
+    fi
+    vps_print_status_body "$LOG" "$start" ""
+    if (( HISTORY_N == 0 )); then
+        return 0
+    fi
+    section "Prior runs"
+    shown=0
+    i=$(( ${#headers[@]} - 2 ))
+    while (( i >= 0 && shown < HISTORY_N )); do
+        seg_start="${headers[$i]}"
+        seg_end="${headers[$((i + 1))]}"
+        ts="$(vps_timestamp_from "$LOG" "$seg_start")"
+        counts="$(vps_status_counts "$LOG" "$seg_start" "$seg_end")"
+        read -r ok warn fail <<< "$counts"
+        note "${ts:-segment}  ok=${ok:-0} warn=${warn:-0} fail=${fail:-0}"
+        shown=$((shown + 1))
+        i=$((i - 1))
+    done
+    vps_prior_hint
+}
+
+vps_report_default() {
+    local ts
+    if vps_resolve_latest_run; then
+        section "Latest run: [STATUS] tally from $VPS_LATEST_DISPLAY"
+        ts="$(vps_timestamp_from "$VPS_LATEST_REAL" 1)"
+        if [[ -n "$ts" ]]; then
+            note "$ts"
+        fi
+        vps_print_status_body "$VPS_LATEST_REAL" 1 ""
+        if (( HISTORY_N > 0 )); then
+            vps_print_prior_files
+        fi
+        return 0
+    fi
+    if [[ -r "$LOG" ]]; then
+        vps_report_legacy_log
+    fi
+}
+
+vps_report_selected_logs() {
+    local f ts
+    for f in "${SELECTED_LOGS[@]}"; do
+        if [[ ! -f "$f" || ! -r "$f" ]]; then
+            echo "ERROR: log file not found or unreadable: $f" >&2
+            return 1
+        fi
+    done
+    for f in "${SELECTED_LOGS[@]}"; do
+        section "Selected run: [STATUS] tally from $f"
+        ts="$(vps_timestamp_from "$f" 1)"
+        if [[ -n "$ts" ]]; then
+            note "$ts"
+        fi
+        vps_print_status_body "$f" 1 ""
+    done
+}
+
+vps_list_runs() {
+    local path ts counts ok warn fail n any=0
+    while IFS= read -r path; do
+        [[ -n "$path" ]] || continue
+        any=1
+        ts="$(vps_run_stamp "$path")"
+        counts="$(vps_status_counts "$path" 1 "")"
+        read -r ok warn fail <<< "$counts"
+        printf '%s  %s  ok=%s warn=%s fail=%s  %s\n' \
+            "$(basename "$path")" "$ts" "${ok:-0}" "${warn:-0}" "${fail:-0}" "$path"
+    done < <(vps_run_files_newest)
+    if (( any == 0 )); then
+        printf 'no per-run logs in %s\n' "$LOG_DIR"
+    fi
+    if [[ -r "$LOG" ]]; then
+        n="$(grep -c -E '^===== vps-bootstrap @ ' "$LOG" 2>/dev/null || true)"
+        printf 'legacy segments: %s\n' "${n:-0}"
+    elif [[ -e "$LOG" ]]; then
+        printf 'legacy segments: unreadable\n'
+    fi
+}
+
+# True when ICSDS_TOKEN= leaked into the cumulative log or any per-run *.log.
+vps_log_contains_icsds_token() {
+    local f
+    if [[ -r "$LOG" ]] && grep -q 'ICSDS_TOKEN=' "$LOG" 2>/dev/null; then
+        return 0
+    fi
+    [[ -d "$LOG_DIR" ]] || return 1
+    for f in "$LOG_DIR"/*.log; do
+        [[ -f "$f" && -r "$f" ]] || continue
+        if grep -q 'ICSDS_TOKEN=' "$f" 2>/dev/null; then
+            return 0
+        fi
+    done
+    return 1
+}
 
 # Pull config so per-user / per-port checks know what to look for
 if [[ -r /etc/vps/bootstrap.env ]]; then
@@ -85,36 +396,24 @@ vps_tui_check() {
     fi
 }
 
+if (( LIST_RUNS )); then
+    vps_list_runs
+    exit 0
+fi
+
 EUID_NOW="${EUID:-$(id -u)}"
-if (( EUID_NOW != 0 )); then
+if (( ! REPORT_ONLY && EUID_NOW != 0 )); then
     warn "not running as root — sshd, fail2ban, ufw checks will be limited (re-run with sudo)"
 fi
 
 # ============================================================
-# Install report (parses /var/log/vps-bootstrap.log [STATUS] lines)
+# Install report. Latest per-run log when one exists; otherwise only the
+# last "===== vps-bootstrap @ " segment of the cumulative log.
 # ============================================================
-LOG=/var/log/vps-bootstrap.log
-if [[ -r "$LOG" ]]; then
-    section "Last install: [STATUS] tally from $LOG"
-    rep_ok=$(grep -c '^\[STATUS\] ok|'   "$LOG" 2>/dev/null || true); rep_ok=${rep_ok:-0}
-    rep_warn=$(grep -c '^\[STATUS\] warn|' "$LOG" 2>/dev/null || true); rep_warn=${rep_warn:-0}
-    rep_fail=$(grep -c '^\[STATUS\] fail|' "$LOG" 2>/dev/null || true); rep_fail=${rep_fail:-0}
-    note "$(c '0;32' "ok=$rep_ok")  $(c '0;33' "warn=$rep_warn")  $(c '0;31' "fail=$rep_fail")"
-
-    if (( rep_warn > 0 )); then
-        echo "    $(c '1;33' 'warnings:')"
-        grep '^\[STATUS\] warn|' "$LOG" | awk -F'|' '{
-            if ($3 != "") printf "      ! %-32s (%s)\n", $2, $3
-            else          printf "      ! %s\n", $2
-        }'
-    fi
-    if (( rep_fail > 0 )); then
-        echo "    $(c '1;31' 'failures:')"
-        grep '^\[STATUS\] fail|' "$LOG" | awk -F'|' '{
-            if ($3 != "") printf "      ✗ %-32s (%s)\n", $2, $3
-            else          printf "      ✗ %s\n", $2
-        }'
-    fi
+if (( ${#SELECTED_LOGS[@]} > 0 )); then
+    vps_report_selected_logs || exit 1
+else
+    vps_report_default
 fi
 
 if (( REPORT_ONLY )); then
@@ -505,7 +804,7 @@ fi
 if grep -qE '^[[:space:]]*ICSDS_TOKEN=' /etc/vps/bootstrap.env 2>/dev/null; then
     fail "ICSDS_TOKEN is present in bootstrap.env"
 fi
-if grep -q 'ICSDS_TOKEN=' /var/log/vps-bootstrap.log 2>/dev/null; then
+if vps_log_contains_icsds_token; then
     fail "ICSDS_TOKEN is present in the install log"
 fi
 
@@ -633,5 +932,10 @@ else
     echo "$(c '1;32' 'Result: PASS')"
 fi
 echo "Full install log: $LOG"
+if [[ -e "$LOG_DIR/latest.log" || -L "$LOG_DIR/latest.log" ]]; then
+    echo "Latest run log: $LOG_DIR/latest.log"
+elif [[ -d "$LOG_DIR" ]]; then
+    echo "Per-run logs: $LOG_DIR"
+fi
 
 exit $(( CHK_FAIL > 0 ? 1 : 0 ))
