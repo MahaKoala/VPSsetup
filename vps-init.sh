@@ -6,6 +6,7 @@
 #   sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 # Noninteractive: VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 bash vps-init.sh
 # Skip the default TUI tools: INSTALL_TUI_TOOLS=0 or bash vps-init.sh --no-tui-tools
+# Docker Engine is opt-in: INSTALL_DOCKER=1 or bash vps-init.sh --docker (--no-docker turns it off)
 # Every worker is a standalone, re-runnable script; no cloud-init required.
 set -Eeuo pipefail
 
@@ -395,14 +396,17 @@ install_staged_workers() {
     done
 }
 
-# --no-tui-tools and --skip-tui-tools set INSTALL_TUI_TOOLS=0. Other arguments
-# are ignored so a future flag does not make an older caller fail.
+# --no-tui-tools and --skip-tui-tools set INSTALL_TUI_TOOLS=0.
+# --docker sets INSTALL_DOCKER=1. --no-docker and --skip-docker set it to 0.
+# Other arguments are ignored so a future flag does not make an older caller fail.
 vps_parse_init_args() {
     local arg
     for arg in "$@"; do
         case "$arg" in
             --no-tui-tools|--skip-tui-tools) INSTALL_TUI_TOOLS=0 ;;
             --tui-tools) INSTALL_TUI_TOOLS=1 ;;
+            --docker) INSTALL_DOCKER=1 ;;
+            --no-docker|--skip-docker) INSTALL_DOCKER=0 ;;
         esac
     done
 }

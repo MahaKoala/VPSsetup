@@ -360,6 +360,7 @@ INSTALL_BREW_PACKAGES="${INSTALL_BREW_PACKAGES:-0}"
 INSTALL_TOOLS="${INSTALL_TOOLS:-0}"
 INSTALL_VIBECODE_CRUSH="${INSTALL_VIBECODE_CRUSH:-0}"
 INSTALL_TUI_TOOLS="${INSTALL_TUI_TOOLS:-1}"
+INSTALL_DOCKER="${INSTALL_DOCKER:-0}"
 BREW_PACKAGES="${BREW_PACKAGES:-}"
 
 vps_tui_systemd_active() {
@@ -393,6 +394,70 @@ vps_tui_check() {
         fi
     else
         ok "vnstat service not checked (systemd is not active)"
+    fi
+}
+
+vps_docker_check() {
+    local group=""
+    section "Docker"
+    if [[ "${INSTALL_DOCKER:-0}" != "1" ]]; then
+        ok "Docker intentionally disabled (INSTALL_DOCKER=0)"
+        return 0
+    fi
+    if command -v docker >/dev/null 2>&1; then
+        ok "docker present"
+    else
+        fail "docker missing"
+    fi
+    if command -v containerd >/dev/null 2>&1; then
+        ok "containerd present"
+    else
+        fail "containerd missing"
+    fi
+    if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+        ok "docker compose version works"
+    else
+        fail "docker compose version failed"
+    fi
+    if command -v docker >/dev/null 2>&1 && docker buildx version >/dev/null 2>&1; then
+        ok "docker buildx version works"
+    else
+        fail "docker buildx version failed"
+    fi
+    if vps_tui_systemd_active; then
+        if systemctl is-active --quiet containerd.service; then
+            ok "containerd.service active"
+        else
+            fail "containerd.service is not active"
+        fi
+        if systemctl is-active --quiet docker.service; then
+            ok "docker.service active"
+        else
+            fail "docker.service is not active"
+        fi
+    else
+        ok "docker services not checked (systemd is not active)"
+    fi
+    if [[ -z "${VPS_USER:-}" ]]; then
+        fail "VPS_USER is unset; cannot check the docker group"
+    elif ! id "$VPS_USER" >/dev/null 2>&1; then
+        fail "user ${VPS_USER} is missing; cannot check the docker group"
+    else
+        while IFS= read -r group || [[ -n "$group" ]]; do
+            [[ "$group" == "docker" ]] && break
+        done < <(id -nG "$VPS_USER" 2>/dev/null | tr ' ' '\n')
+        if [[ "$group" == "docker" ]]; then
+            ok "${VPS_USER} is in the docker group"
+        else
+            fail "${VPS_USER} is not in the docker group"
+        fi
+    fi
+    if command -v ss >/dev/null 2>&1; then
+        if ss -H -lnt 2>/dev/null | grep -Eq '[:.]237[56]([^0-9]|$)'; then
+            fail "Docker TCP port 2375 or 2376 is listening. Coolify and Dokploy connect over SSH; do not expose the Docker socket."
+        else
+            ok "Docker TCP ports 2375 and 2376 are closed"
+        fi
     fi
 }
 
@@ -435,6 +500,7 @@ note "kernel: $(uname -r)"
 note "uptime: $(uptime -p 2>/dev/null || uptime)"
 
 vps_tui_check
+vps_docker_check
 
 section "Swap (provider-neutral)"
 if [[ "$SWAP_MODE" == "off" ]]; then
