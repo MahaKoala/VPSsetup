@@ -1056,7 +1056,7 @@ vps_menu_plain_screen() {
         7)
             VPS_PLAIN_STATE="$(vps_menu_state_for extras)"
             result="$(vps_plain_checklist "Extras" \
-                "docker|Docker" \
+                "docker|Docker Engine (Coolify/Dokploy over SSH)" \
                 "node-lts|Node LTS via nvm" \
                 "deepseek|Stage DeepSeek Super-Agent source")"
             if [[ "$result" == __BACK__ ]]; then VPS_MENU_NEXT=6; return 0; fi

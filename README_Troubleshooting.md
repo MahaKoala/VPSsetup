@@ -282,6 +282,12 @@ sudo /usr/local/sbin/vps-harden.sh
 
 The wizard and harden script both accept either the bare key OR the full `curl … && sudo tailscale up --auth-key=…` one-liner — paste whichever the admin web shows you and the `--auth-key=` portion is extracted automatically.
 
+### Tailscale cannot update after an Ubuntu release upgrade
+
+**Cause:** `do-release-upgrade` comments out or disables `/etc/apt/sources.list.d/tailscale.list` (often leaving `tailscale.list.disabled` and a stub for the previous codename). A later `vps-harden.sh` re-run used to skip repo setup because `tailscale` was already installed.
+
+**Fix:** keep `INSTALL_TAILSCALE=1` and re-run `sudo /usr/local/sbin/vps-harden.sh`. The harden worker rewrites the official Tailscale apt source and keyring for the current `VERSION_CODENAME` / `UBUNTU_CODENAME` and leaves an already-joined node connected.
+
 ### Tailscale joined but `tailscale ssh` rejects `<user>`
 
 Your `tailscale.json` SSH ACL `users` list doesn't include `<user>`.

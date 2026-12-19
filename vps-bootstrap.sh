@@ -742,13 +742,306 @@ npm -v
 EOF
 fi
 
-# ---------- 7. Optional: Docker ----------
-if [[ "$INSTALL_DOCKER" == "1" ]]; then
-    echo "--- Docker ---"
-    apt-get install -y docker.io docker-compose-v2 || apt-get install -y docker.io
-    systemctl enable --now docker
+# ---------- 7. Optional: Docker Engine (Coolify / Dokploy over SSH) ----------
+# Official packages only. Never publishes an unauthenticated Docker TCP socket.
+vps_docker_systemd_active() {
+    local run_dir="${VPS_SYSTEMD_RUN_DIR:-/run/systemd/system}" comm
+    command -v systemctl >/dev/null 2>&1 || return 1
+    [[ -d "$run_dir" ]] || return 1
+    comm="$(ps -p 1 -o comm= 2>/dev/null || true)"
+    comm="${comm//[[:space:]]/}"
+    [[ "$comm" == "systemd" ]]
+}
+
+vps_docker_distro() {
+    local release="${OS_RELEASE_FILE:-/etc/os-release}"
+    local line key val
+    local os_id="" os_like="" os_version="" os_codename="" ubuntu_codename=""
+    local family="" codename="" like=""
+    if [[ ! -r "$release" ]]; then
+        echo "ERROR: cannot read ${release} to select the Docker apt repository." >&2
+        return 1
+    fi
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        case "$line" in
+            ''|\#*) continue ;;
+        esac
+        key="${line%%=*}"
+        val="${line#*=}"
+        val="${val%\"}"
+        val="${val#\"}"
+        val="${val%\'}"
+        val="${val#\'}"
+        case "$key" in
+            ID) os_id="$val" ;;
+            ID_LIKE) os_like="$val" ;;
+            VERSION_ID) os_version="$val" ;;
+            VERSION_CODENAME) os_codename="$val" ;;
+            UBUNTU_CODENAME) ubuntu_codename="$val" ;;
+        esac
+    done < "$release"
+
+    case "$os_id" in
+        ubuntu) family=ubuntu ;;
+        debian) family=debian ;;
+        *)
+            like=" ${os_like} "
+            case "$like" in
+                *" ubuntu "*) family=ubuntu ;;
+                *" debian "*) family=debian ;;
+            esac
+            ;;
+    esac
+    if [[ "$family" == "ubuntu" ]]; then
+        codename="${ubuntu_codename:-$os_codename}"
+    else
+        codename="$os_codename"
+    fi
+
+    case "$family" in
+        ubuntu)
+            case "$os_version" in
+                22.04|22.04.*) [[ "$codename" == "jammy" ]] || { echo "ERROR: Ubuntu ${os_version} must use the jammy Docker suite (got ${codename:-unknown})." >&2; return 1; } ;;
+                24.04|24.04.*) [[ "$codename" == "noble" ]] || { echo "ERROR: Ubuntu ${os_version} must use the noble Docker suite (got ${codename:-unknown})." >&2; return 1; } ;;
+                26.04|26.04.*) [[ "$codename" == "resolute" ]] || { echo "ERROR: Ubuntu ${os_version} must use the resolute Docker suite (got ${codename:-unknown})." >&2; return 1; } ;;
+                *)
+                    echo "ERROR: official Docker apt packages support Ubuntu 22.04, 24.04, and 26.04 (got VERSION_ID=${os_version:-unknown})." >&2
+                    return 1
+                    ;;
+            esac
+            ;;
+        debian)
+            case "$os_version" in
+                12|12.*) [[ "$codename" == "bookworm" ]] || { echo "ERROR: Debian ${os_version} must use the bookworm Docker suite (got ${codename:-unknown})." >&2; return 1; } ;;
+                13|13.*) [[ "$codename" == "trixie" ]] || { echo "ERROR: Debian ${os_version} must use the trixie Docker suite (got ${codename:-unknown})." >&2; return 1; } ;;
+                *)
+                    echo "ERROR: official Docker apt packages support Debian 12 and 13 (got VERSION_ID=${os_version:-unknown})." >&2
+                    return 1
+                    ;;
+            esac
+            ;;
+        *)
+            echo "ERROR: official Docker apt packages support Ubuntu and Debian only (got ID=${os_id:-unknown})." >&2
+            return 1
+            ;;
+    esac
+    printf '%s %s\n' "$family" "$codename"
+}
+
+vps_docker_arch() {
+    local arch=""
+    if command -v dpkg >/dev/null 2>&1; then
+        arch="$(dpkg --print-architecture 2>/dev/null || true)"
+    fi
+    if [[ -z "$arch" ]]; then
+        case "$(uname -m)" in
+            x86_64|amd64) arch="amd64" ;;
+            aarch64|arm64) arch="arm64" ;;
+        esac
+    fi
+    case "$arch" in
+        amd64|arm64) printf '%s\n' "$arch" ;;
+        *)
+            echo "ERROR: Docker Engine packages in this installer support amd64 and arm64 only (got ${arch:-unknown})." >&2
+            return 1
+            ;;
+    esac
+}
+
+vps_docker_conflict_names() {
+    printf '%s\n' docker.io docker-doc docker-compose docker-compose-v2 podman-docker containerd runc
+}
+
+vps_docker_pkg_installed() {
+    local status
+    status="$(dpkg-query -W -f='${Status}' "$1" 2>/dev/null || true)"
+    [[ "$status" == "install ok installed" ]]
+}
+
+vps_docker_remove_conflicts() {
+    local pkg
+    local -a present=()
+    while IFS= read -r pkg; do
+        [[ -n "$pkg" ]] || continue
+        if vps_docker_pkg_installed "$pkg"; then
+            present+=("$pkg")
+        fi
+    done < <(vps_docker_conflict_names)
+    if ((${#present[@]} == 0)); then
+        return 0
+    fi
+    apt-get remove -y "${present[@]}" </dev/null
+}
+
+vps_docker_reject_tcp_2375() {
+    local file dir conf
+    local -a files=()
+    if [[ -n "${VPS_DOCKER_DAEMON_JSON+x}" ]]; then
+        if [[ -n "$VPS_DOCKER_DAEMON_JSON" && -f "$VPS_DOCKER_DAEMON_JSON" ]]; then
+            files+=("$VPS_DOCKER_DAEMON_JSON")
+        fi
+    elif [[ -f /etc/docker/daemon.json ]]; then
+        files+=("/etc/docker/daemon.json")
+    fi
+    if [[ -n "${VPS_DOCKER_DROPIN_DIR+x}" ]]; then
+        dir="$VPS_DOCKER_DROPIN_DIR"
+    else
+        dir="/etc/systemd/system/docker.service.d"
+    fi
+    if [[ -d "$dir" ]]; then
+        while IFS= read -r conf; do
+            [[ -n "$conf" ]] || continue
+            files+=("$conf")
+        done < <(find "$dir" -maxdepth 1 -type f -name '*.conf' | sort)
+    fi
+    if ((${#files[@]} == 0)); then
+        return 0
+    fi
+    for file in "${files[@]}"; do
+        if grep -Eq '237[56]' "$file"; then
+            echo "ERROR: ${file} exposes Docker TCP port 2375 or 2376. This installer never opens a Docker TCP socket. Coolify and Dokploy connect over SSH. Remove that listener and re-run." >&2
+            return 1
+        fi
+    done
+    return 0
+}
+
+vps_docker_policy_rcd() {
+    printf '%s\n' "${VPS_DOCKER_POLICY_RCD:-/usr/sbin/policy-rc.d}"
+}
+
+vps_docker_block_policy_rcd() {
+    local policy dir
+    VPS_DOCKER_POLICY_RCD_CREATED=0
+    if vps_docker_systemd_active; then
+        return 0
+    fi
+    policy="$(vps_docker_policy_rcd)"
+    if [[ -e "$policy" ]]; then
+        return 0
+    fi
+    dir="$(dirname "$policy")"
+    if [[ ! -d "$dir" || ! -w "$dir" ]]; then
+        echo "docker: cannot write ${policy}; package scripts may try to start services" >&2
+        return 0
+    fi
+    printf '%s\n' '#!/bin/sh' 'exit 101' > "$policy"
+    chmod 755 "$policy"
+    VPS_DOCKER_POLICY_RCD_CREATED=1
+    echo "docker: policy-rc.d blocking service starts (systemd is not pid 1)"
+}
+
+vps_docker_unblock_policy_rcd() {
+    local policy
+    if [[ "${VPS_DOCKER_POLICY_RCD_CREATED:-0}" != 1 ]]; then
+        return 0
+    fi
+    policy="$(vps_docker_policy_rcd)"
+    rm -f "$policy"
+    VPS_DOCKER_POLICY_RCD_CREATED=0
+}
+
+vps_docker_enable_services() {
+    if ! vps_docker_systemd_active; then
+        echo "docker: systemd is not active; skipping containerd.service and docker.service"
+        return 0
+    fi
+    systemctl enable --now containerd.service
+    systemctl enable --now docker.service
+}
+
+vps_docker_add_user() {
+    if [[ -z "${VPS_USER:-}" ]]; then
+        echo "ERROR: VPS_USER is unset; cannot add the docker group." >&2
+        return 1
+    fi
+    if ! id "$VPS_USER" >/dev/null 2>&1; then
+        echo "ERROR: user ${VPS_USER} does not exist; cannot add the docker group." >&2
+        return 1
+    fi
+    if ! getent group docker >/dev/null 2>&1; then
+        groupadd --system docker
+    fi
     usermod -aG docker "$VPS_USER"
-fi
+}
+
+vps_docker_install() {
+    local pair="" family="" codename="" arch=""
+    local key="${VPS_DOCKER_KEYRING:-/etc/apt/keyrings/docker.asc}"
+    local list_file="${VPS_DOCKER_LIST:-/etc/apt/sources.list.d/docker.sources}"
+    local legacy="${VPS_DOCKER_LEGACY_LIST:-/etc/apt/sources.list.d/docker.list}"
+    local tmpkey="" rc=0 errexit=0
+    export DEBIAN_FRONTEND="${DEBIAN_FRONTEND:-noninteractive}"
+    if [[ "${INSTALL_DOCKER:-0}" != "1" ]]; then
+        echo "Docker skipped (INSTALL_DOCKER=0)"
+        return 0
+    fi
+    pair="$(vps_docker_distro)" || return 1
+    family="${pair%% *}"
+    codename="${pair#* }"
+    arch="$(vps_docker_arch)" || return 1
+    vps_docker_reject_tcp_2375 || return 1
+
+    echo "--- Docker Engine (official apt repository; SSH only, no TCP 2375 or 2376) ---"
+    vps_docker_block_policy_rcd || true
+    [[ $- == *e* ]] && errexit=1
+    set +e
+    vps_docker_remove_conflicts
+    rc=$?
+    if (( rc == 0 )); then
+        apt-get install -y ca-certificates curl </dev/null
+        rc=$?
+    fi
+    if (( rc == 0 )); then
+        install -d -m 0755 "$(dirname "$key")"
+        rc=$?
+    fi
+    if (( rc == 0 )); then
+        tmpkey="$(mktemp)"
+        if curl -fsSL --retry 3 --connect-timeout 15 --max-time 120 \
+            "https://download.docker.com/linux/${family}/gpg" -o "$tmpkey" </dev/null; then
+            install -m 0644 "$tmpkey" "$key"
+            rc=$?
+        else
+            rc=1
+        fi
+        rm -f "$tmpkey"
+    fi
+    if (( rc == 0 )); then
+        install -d -m 0755 "$(dirname "$list_file")"
+        rc=$?
+    fi
+    if (( rc == 0 )); then
+        printf '%s\n' \
+            "Types: deb" \
+            "URIs: https://download.docker.com/linux/${family}" \
+            "Suites: ${codename}" \
+            "Components: stable" \
+            "Architectures: ${arch}" \
+            "Signed-By: ${key}" \
+            > "$list_file"
+        if [[ -f "$legacy" ]] && grep -q 'download.docker.com/linux/' "$legacy"; then
+            rm -f "$legacy"
+        fi
+        apt-get update -y </dev/null
+        rc=$?
+    fi
+    if (( rc == 0 )); then
+        apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin </dev/null
+        rc=$?
+    fi
+    if (( errexit )); then set -e; else set +e; fi
+    vps_docker_unblock_policy_rcd || true
+    if (( rc != 0 )); then
+        echo "ERROR: Docker Engine install failed" >&2
+        return "$rc"
+    fi
+    vps_docker_enable_services || return 1
+    vps_docker_add_user || return 1
+}
+
+persist_env_assignment "$ENV_FILE" INSTALL_DOCKER "$INSTALL_DOCKER"
+vps_docker_install
 
 # ---------- 8. Shell niceties ----------
 BASHRC="${USER_HOME}/.bashrc"
