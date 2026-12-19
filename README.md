@@ -173,12 +173,13 @@ See [Hetzner-specific setup and recovery instructions](docs/HETZNER.md).
 
 ### Logs and verification for all installation methods
 
-Workers log to `/var/log/vps-bootstrap.log`. The Hetzner cloud-init wrapper also writes `/var/log/hetzner-firstboot.log`. The small portable installer prints stage markers and runs `VerifyChecklist.sh` interactively or when `RUN_VERIFY=1`; it does **not** embed or reproduce the worker scripts.
+Workers append every run to `/var/log/vps-bootstrap.log`. `vps-bootstrap.sh` also writes `/var/log/vps-bootstrap/run-YYYYMMDD-HHMMSS.log` and points `/var/log/vps-bootstrap/latest.log` at that file. The Hetzner cloud-init wrapper also writes `/var/log/hetzner-firstboot.log`. The small portable installer prints stage markers and runs `VerifyChecklist.sh` interactively or when `RUN_VERIFY=1`; it does **not** embed or reproduce the worker scripts.
 
 ```bash
 sudo /usr/local/sbin/VerifyChecklist.sh
 sudo /usr/local/sbin/VerifyChecklist.sh --report
-sudo tail -n 100 /var/log/vps-bootstrap.log
+sudo /usr/local/sbin/VerifyChecklist.sh --list-runs
+sudo tail -n 100 /var/log/vps-bootstrap/latest.log
 ```
 
 `VerifyChecklist.sh` reports separately on swap, SSH-key validity, password policy, SSH, UFW, Fail2Ban, Tailscale and optional developer tools. Read warnings carefully; a successful script exit is not proof that a client can actually connect through its private key.
@@ -210,7 +211,10 @@ Result: PASS with warnings — review ! items, decide if action needed.
 | Flag | Effect |
 |---|---|
 | `--quiet` / `-q` | Suppress `ok` lines and section headers; only print warnings, failures, summary. Cron-friendly |
-| `--report` / `-r` | Print only the install `[STATUS]` tally from `/var/log/vps-bootstrap.log` and exit. Lets you re-check what failed during the original deploy weeks later |
+| `--report` / `-r` | Print the latest run's `[STATUS]` tally (`ok`, `warn`, `fail`, plus that run's warnings and failures) and a short prior-run summary, then exit. Uses `/var/log/vps-bootstrap/latest.log` when it is readable; otherwise only the last `===== vps-bootstrap @ ` segment of `/var/log/vps-bootstrap.log`, so warnings from earlier runs are not mixed in |
+| `--log <file>` | Print the full `[STATUS]` report for that file instead of the latest run. Repeat for more than one file. A missing or unreadable file exits 1 |
+| `--list-runs` | List `/var/log/vps-bootstrap/run-*.log` (newest first) with timestamp, path, and `ok`/`warn`/`fail` counts, plus the legacy segment count when `/var/log/vps-bootstrap.log` exists, then exit |
+| `--history <N>` | How many prior runs to summarize under the latest run. Default 5. `0` hides prior runs |
 | `--help` / `-h` | Usage |
 
 You should see, among other things:
@@ -326,7 +330,7 @@ sudo /usr/local/sbin/vps-harden.sh     # re-applies firewall/SSH/tailscale confi
 sudo /usr/local/sbin/vps-tools.sh      # re-applies AI tooling + statusline
 ```
 
-Logs accumulate in `/var/log/vps-bootstrap.log`.
+Each bootstrap run appends to `/var/log/vps-bootstrap.log` and writes a new file under `/var/log/vps-bootstrap/`. `latest.log` points at the current run. `VerifyChecklist.sh` tallies that latest run, so a warning fixed on a later run does not stay in the latest tally.
 
 **Shell config auto-converges.** Volatile shell tweaks (aliases, tool init, hooks) live in `~/.vps-shell.sh`, which the bootstrap rewrites on every run — old alias text is replaced, never appended next to. The loader in `~/.bashrc` re-sources the file via `PROMPT_COMMAND` whenever its mtime changes, so existing shells pick up updates automatically without needing `exec bash`. One-shot init (`starship init bash`, `zoxide init bash`) is guarded by an env var so it doesn't double-fire.
 
@@ -373,7 +377,7 @@ For deeper coverage of failure modes, recovery commands, and how to read `Verify
 | [`vps-tools.sh`](vps-tools.sh) | Optional full AI tool suite (Claude, OpenCode, Crush, Codex, tmuxai, Ollama) |
 | [`vps-vibecode-crush.sh`](vps-vibecode-crush.sh) | **Optional standalone Crush setup:** providers, MCP/LSP profiles and slash commands |
 | [`vps-deepseek-superagent.sh`](vps-deepseek-superagent.sh) | **Experimental, explicit opt-in:** stage the research prototype source; never run it automatically |
-| [`VerifyChecklist.sh`](VerifyChecklist.sh) | Post-install audit. `--quiet` for cron, `--report` to re-print last install tally |
+| [`VerifyChecklist.sh`](VerifyChecklist.sh) | Post-install audit. `--quiet` for cron, `--report` for the latest run tally plus prior runs, `--log` to select a run, `--list-runs` to list saved runs |
 | [`vps-swap.sh`](vps-swap.sh) | RAM-aware swap setup, independent of cloud-init |
 | [`firstrun.sh`](firstrun.sh) | Compatibility launcher for the portable one-line installer |
 | [`vps-init.sh`](vps-init.sh) | Small provider-neutral installer: saves config, downloads the standalone workers and runs them |
@@ -402,7 +406,9 @@ For deeper coverage of failure modes, recovery commands, and how to read `Verify
 /usr/local/sbin/vps-harden.sh
 /usr/local/sbin/vps-tools.sh
 /usr/local/sbin/VerifyChecklist.sh # if you ran the verify
-/var/log/vps-bootstrap.log         # all [STATUS] lines, append-only
+/var/log/vps-bootstrap.log         # cumulative log, append-only
+/var/log/vps-bootstrap/latest.log  # symlink to the current bootstrap run
+/var/log/vps-bootstrap/run-*.log   # one file per bootstrap run
 /home/<user>/.vps-shell.sh         # sentinel: aliases, tool init, hook source
 /home/<user>/.firstlogin-passwd.sh # one-shot password prompt
 /home/<user>/.password_set         # appears once user has set a password
@@ -458,6 +464,7 @@ These are points worth being explicit about — non-obvious choices and *why*.
 
 - **Structured `[STATUS]` install protocol.** Every install attempt emits one line per step: `[STATUS] <ok|warn|fail>|<step>|<detail>`. Per-package brew loops, per-tap install attempts, npm/curl-installers, tailscale up, ollama daemon. Format is human-readable in the log AND `grep|awk`-able for the report. No more silent batch failures like *"some terminal tools failed"*.
 - **End-of-install report in `vps-init.sh`.** After all worker scripts complete, parses `/var/log/vps-bootstrap.log` for `[STATUS]` lines and prints a 3-line tally + explicit list of warnings/failures + copy-pasteable retry recipes. The operator doesn't scroll back through 1000+ lines of brew output to find what broke.
+- **Latest-run report in `VerifyChecklist.sh`.** The tally uses `/var/log/vps-bootstrap/latest.log` when that symlink is readable, otherwise only the last `===== vps-bootstrap @ ` segment of the cumulative log. A short prior-run summary is printed underneath. `--log <file>` reports specific files, `--list-runs` lists saved runs, and `--history <N>` limits the prior-run list (default 5).
 - **`VerifyChecklist.sh` as a real audit tool.** Counted, color-coded, exit-coded. Each check goes through `ok`/`warn`/`fail` helpers that tally; final summary prints `Result: PASS / PASS with warnings / FAIL` and exits non-zero on any failure (cron- and CI-usable). Validates each `sshd -T` field individually; verifies `tailscale0` interface is up *and* has an IP; spot-checks login-shell PATH resolution for `claude`, `eza`, `bat`, etc. — catches the *"installed but not in PATH"* regression.
 
 ---

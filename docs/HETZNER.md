@@ -13,8 +13,8 @@ This guide covers Ubuntu 24.04 on Hetzner, but VPSsetup uses the **same independ
 ```bash
 sudo cloud-init status --long
 sudo tail -n 100 /var/log/hetzner-firstboot.log
-sudo tail -n 100 /var/log/vps-bootstrap.log
-sudo /usr/local/sbin/VerifyChecklist.sh
+sudo tail -n 100 /var/log/vps-bootstrap/latest.log
+sudo /usr/local/sbin/VerifyChecklist.sh --report
 ```
 
 Defaults: new admin user with **no password**, SSH public keys fetched and validated, root SSH key recovery, dynamic swap sized from real RAM, SSH/UFW/Fail2Ban/unattended upgrades, Tailscale installed, and TUI tools (`bmon`, `iftop`, `vnstat`, `btm`, `gping`, `lsd`) installed unless `INSTALL_TUI_TOOLS=0`. Docker, Homebrew and AI tools are opt-in.
