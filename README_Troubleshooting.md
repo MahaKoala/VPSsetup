@@ -587,8 +587,17 @@ Exit code is `0` for PASS / PASS-with-warnings, `1` for FAIL — usable in cron 
 ### Useful flags
 
 ```bash
-# Print only the install-time [STATUS] tally from /var/log/vps-bootstrap.log:
+# Latest run's [STATUS] tally, then a short summary of prior runs:
 sudo bash VerifyChecklist.sh --report
+
+# The same report for one saved run (repeat --log for more than one file):
+sudo bash VerifyChecklist.sh --report --log /var/log/vps-bootstrap/latest.log
+
+# Saved per-run logs, newest first, with ok/warn/fail counts:
+sudo bash VerifyChecklist.sh --list-runs
+
+# Hide prior runs (default is 5):
+sudo bash VerifyChecklist.sh --report --history 0
 
 # Suppress ok lines, only show warn/fail/summary (cron-friendly):
 sudo bash VerifyChecklist.sh --quiet
@@ -663,16 +672,19 @@ sudo /usr/local/sbin/vps-harden.sh
 
 ## When all else fails
 
-The full install log is at `/var/log/vps-bootstrap.log` — it captures every script run, every `[STATUS]` line, every error. Often the answer is in there.
+The cumulative install log is `/var/log/vps-bootstrap.log`. Each `vps-bootstrap.sh` run also writes `/var/log/vps-bootstrap/run-YYYYMMDD-HHMMSS.log`, and `/var/log/vps-bootstrap/latest.log` points at the current run. `VerifyChecklist.sh --report` tallies that latest run so warnings from earlier runs do not linger after they are fixed. On a host that only has the cumulative log, the report uses the last `===== vps-bootstrap @ ` segment.
 
 ```bash
-# Last 100 lines
+# Latest run
+sudo tail -100 /var/log/vps-bootstrap/latest.log
+
+# Cumulative log
 sudo tail -100 /var/log/vps-bootstrap.log
 
-# Just the install-report-relevant lines
-sudo grep -E '^\[STATUS\]' /var/log/vps-bootstrap.log | tail -50
+# [STATUS] lines from the latest run file
+sudo grep -E '^\[STATUS\]' /var/log/vps-bootstrap/latest.log
 
-# Errors and warnings only
+# Errors and warnings in the cumulative log
 sudo grep -E '(ERROR|WARN|fail\|)' /var/log/vps-bootstrap.log | tail -30
 ```
 

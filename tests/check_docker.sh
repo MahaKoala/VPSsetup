@@ -45,7 +45,7 @@ grep -q 'intentionally disabled' "$ROOT/VerifyChecklist.sh"
 if grep -E 'apt(-get)?[[:space:]]+install[[:space:]]+.*docker\.io' "$ROOT/vps-bootstrap.sh"; then
     fail "bootstrap still installs distro docker.io"
 fi
-if grep -RInE '0\.0\.0\.0:2375|tcp://[^[:space:]]*:2375|-H[[:space:]]+tcp://' \
+if grep -RInE '0\.0\.0\.0:237[56]|tcp://[^[:space:]]*:237[56]|-H[[:space:]]+tcp://' \
     "$ROOT"/*.sh "$ROOT"/lib/*.sh "$ROOT"/bootstrap.env "$ROOT"/cloud-init.yaml; then
     fail "a Docker TCP listener is configured"
 fi
@@ -424,7 +424,18 @@ set -e
 [[ "$rc" != 0 ]]
 grep -q '2375' "$tmp/drop.err"
 rm -rf "$tmp/dropin"
-echo "PASS: an existing TCP 2375 listener aborts the install before packages change"
+printf '%s\n' '{"hosts":["tcp://0.0.0.0:2376"]}' > "$tmp/daemon.json"
+set +e
+FAKE_ARCH=amd64 run_docker 'INSTALL_DOCKER=1 vps_docker_install' >"$tmp/tls.out" 2>"$tmp/tls.err"
+rc=$?
+set -e
+[[ "$rc" != 0 ]]
+grep -q '2376' "$tmp/tls.err"
+if grep -q 'docker-ce' "$tmp/apt.log"; then
+    fail "Docker packages were installed while TCP 2376 was configured"
+fi
+rm -f "$tmp/daemon.json"
+echo "PASS: an existing TCP 2375 or 2376 listener aborts the install before packages change"
 
 check_fns="$(extract_fns "$ROOT/VerifyChecklist.sh" vps_docker_)"
 check_fns+=$'\n'"$(extract_fns "$ROOT/VerifyChecklist.sh" vps_tui_systemd_active)"
@@ -494,7 +505,7 @@ grep -q 'docker buildx version works' <<<"$present"
 grep -q 'containerd.service active' <<<"$present"
 grep -q 'docker.service active' <<<"$present"
 grep -q 'maha is in the docker group' <<<"$present"
-grep -q '2375 is closed' <<<"$present"
+grep -q '2375 and 2376 are closed' <<<"$present"
 grep -q 'tally ok=8 warn=0 fail=0' <<<"$present"
 echo "PASS: checklist passes binaries, compose, buildx, both services, and group membership"
 
@@ -530,7 +541,17 @@ open_port="$(
     FAKE_SS="LISTEN 0 128 0.0.0.0:2375 0.0.0.0:*" \
         /bin/bash "$tmp/check.sh"
 )"
-grep -q '2375 is listening' <<<"$open_port"
+grep -q '2375 or 2376 is listening' <<<"$open_port"
+tls_port="$(
+    PATH="$ssbin:$tmp/fake" \
+    VPS_SYSTEMD_RUN_DIR="$tmp/no-such-systemd" \
+    INSTALL_DOCKER=1 \
+    VPS_USER=maha \
+    FAKE_GROUPS="maha sudo docker" \
+    FAKE_SS="LISTEN 0 128 0.0.0.0:2376 0.0.0.0:*" \
+        /bin/bash "$tmp/check.sh"
+)"
+grep -q '2375 or 2376 is listening' <<<"$tls_port"
 closed_port="$(
     PATH="$ssbin:$tmp/fake" \
     VPS_SYSTEMD_RUN_DIR="$tmp/no-such-systemd" \
@@ -540,10 +561,10 @@ closed_port="$(
     FAKE_SS="LISTEN 0 128 0.0.0.0:22 0.0.0.0:*" \
         /bin/bash "$tmp/check.sh"
 )"
-grep -q '2375 is closed' <<<"$closed_port"
-if grep -q '2375 is listening' <<<"$closed_port"; then
-    fail "port 22 was treated as Docker TCP 2375"
+grep -q '2375 and 2376 are closed' <<<"$closed_port"
+if grep -q 'is listening' <<<"$closed_port"; then
+    fail "port 22 was treated as a Docker TCP socket"
 fi
-echo "PASS: checklist fails an open Docker TCP 2375 listener and accepts a closed port"
+echo "PASS: checklist fails an open Docker TCP 2375 or 2376 listener and accepts a closed port"
 
 echo "ALL DOCKER CHECKS PASSED"
