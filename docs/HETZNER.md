@@ -13,6 +13,7 @@ This guide covers Ubuntu 24.04 on Hetzner, but VPSsetup uses the **same independ
 ```bash
 sudo cloud-init status --long
 sudo tail -n 100 /var/log/hetzner-firstboot.log
+sudo tail -n 100 /var/log/vps-bootstrap/latest.log
 sudo tail -n 100 /var/log/vps-bootstrap.log
 sudo /usr/local/sbin/VerifyChecklist.sh
 ```

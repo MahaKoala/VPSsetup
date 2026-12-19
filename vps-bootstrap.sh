@@ -68,8 +68,38 @@ supported_os || exit 1
 
 umask 022
 
-LOG=/var/log/vps-bootstrap.log
-exec > >(tee -a "$LOG") 2>&1
+# One file per run, plus the append-only cumulative log. latest.log points at
+# the file for this run so later workers and VerifyChecklist.sh can find it.
+# VPS_BOOTSTRAP_LOG and VPS_BOOTSTRAP_LOG_DIR override the default paths.
+vps_prepare_run_log() {
+    local stamp seq
+    LOG="${VPS_BOOTSTRAP_LOG:-${LOG:-/var/log/vps-bootstrap.log}}"
+    RUN_DIR="${VPS_BOOTSTRAP_LOG_DIR:-${RUN_DIR:-/var/log/vps-bootstrap}}"
+    RUN_LOG=""
+    if ! mkdir -p "$RUN_DIR" 2>/dev/null; then
+        return 0
+    fi
+    chmod 0755 "$RUN_DIR" || true
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    RUN_LOG="${RUN_DIR}/run-${stamp}.log"
+    if [[ -e "$RUN_LOG" ]]; then
+        RUN_LOG="${RUN_DIR}/run-${stamp}-$$.log"
+        seq=1
+        while [[ -e "$RUN_LOG" ]]; do
+            RUN_LOG="${RUN_DIR}/run-${stamp}-$$-${seq}.log"
+            seq=$((seq + 1))
+        done
+    fi
+    : >"$RUN_LOG"
+    ln -sfn "$(basename "$RUN_LOG")" "${RUN_DIR}/latest.log"
+}
+
+vps_prepare_run_log
+if [[ -n "${RUN_LOG:-}" ]]; then
+    exec > >(tee -a "$LOG" "$RUN_LOG") 2>&1
+else
+    exec > >(tee -a "$LOG") 2>&1
+fi
 trap 'echo "[ERROR] line $LINENO: $BASH_COMMAND" >&2' ERR
 echo "===== vps-bootstrap @ $(date -Is) ====="
 

@@ -31,7 +31,7 @@ sudo /usr/local/sbin/VerifyChecklist.sh
 | `vps-tools.sh` | Optional complete AI/dev suite; use `INSTALL_TOOLS=1` |
 | `vps-vibecode-crush.sh` | Optional Crush provider profiles, MCP/LSP setup, and slash commands; `INSTALL_VIBECODE_CRUSH=1` |
 | `vps-deepseek-superagent.sh` | Optional research source staging only; `STAGE_DEEPSEEK_SUPERAGENT=1`, never runs it |
-| `VerifyChecklist.sh` | Validates keys, SSH, password policy, swap, UFW, services, Tailscale and optional tooling |
+| `VerifyChecklist.sh` | Validates keys, SSH, password policy, swap, UFW, services, Tailscale and optional tooling. `--report` tallies the latest bootstrap run; `--list-runs` and `--log` inspect saved runs |
 
 Each worker reads the saved `/etc/vps/bootstrap.env`, and **none requires cloud-init**. For use on a completely fresh provider, generate/edit this config and download the necessary worker, or use the one-liner to do it.
 

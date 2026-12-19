@@ -587,8 +587,20 @@ Exit code is `0` for PASS / PASS-with-warnings, `1` for FAIL — usable in cron 
 ### Useful flags
 
 ```bash
-# Print only the install-time [STATUS] tally from /var/log/vps-bootstrap.log:
+# Latest run's [STATUS] tally, then a short summary of prior runs:
 sudo bash VerifyChecklist.sh --report
+
+# One saved run, or several:
+sudo bash VerifyChecklist.sh --report --log /var/log/vps-bootstrap/latest.log
+sudo bash VerifyChecklist.sh --report \
+  --log /var/log/vps-bootstrap/run-20261218-120000.log \
+  --log /var/log/vps-bootstrap/run-20261217-080000.log
+
+# Every saved run file (newest first) and the legacy segment count:
+sudo bash VerifyChecklist.sh --list-runs
+
+# Show only the two newest prior runs under the latest tally (default is 5; 0 hides them):
+sudo bash VerifyChecklist.sh --report --history 2
 
 # Suppress ok lines, only show warn/fail/summary (cron-friendly):
 sudo bash VerifyChecklist.sh --quiet
@@ -663,17 +675,20 @@ sudo /usr/local/sbin/vps-harden.sh
 
 ## When all else fails
 
-The full install log is at `/var/log/vps-bootstrap.log` — it captures every script run, every `[STATUS]` line, every error. Often the answer is in there.
+The latest install log is `/var/log/vps-bootstrap/latest.log`. Older runs are the other `run-*.log` files in that directory. `/var/log/vps-bootstrap.log` is still appended for tools that read the cumulative file. Often the answer is in the latest run.
 
 ```bash
-# Last 100 lines
-sudo tail -100 /var/log/vps-bootstrap.log
+# Last 100 lines of this run
+sudo tail -100 /var/log/vps-bootstrap/latest.log
 
 # Just the install-report-relevant lines
-sudo grep -E '^\[STATUS\]' /var/log/vps-bootstrap.log | tail -50
+sudo grep -E '^\[STATUS\]' /var/log/vps-bootstrap/latest.log
 
 # Errors and warnings only
-sudo grep -E '(ERROR|WARN|fail\|)' /var/log/vps-bootstrap.log | tail -30
+sudo grep -E '(ERROR|WARN|fail\|)' /var/log/vps-bootstrap/latest.log
+
+# Same views of the cumulative log
+sudo tail -100 /var/log/vps-bootstrap.log
 ```
 
 For Hetzner specifically: if you've completely locked yourself out, the **rescue console** (Hetzner Cloud panel → Rescue) boots a recovery image with full filesystem access. From there you can edit `/etc/ssh/sshd_config.d/99-vps-hardening.conf`, add a key to `/root/.ssh/authorized_keys`, or undo any UFW rule.
