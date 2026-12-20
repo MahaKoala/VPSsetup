@@ -6,6 +6,7 @@
 #   sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}/vps-init.sh)"
 # Noninteractive: VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 bash vps-init.sh
 # Skip the default TUI tools with INSTALL_TUI_TOOLS=0 or: bash vps-init.sh --no-tui-tools
+# Docker Engine is opt-in: INSTALL_DOCKER=1 or bash vps-init.sh --docker (--no-docker turns it off)
 # Every worker is a standalone, re-runnable script; no cloud-init required.
 # Official OS support is Ubuntu and Debian only. Tested Ubuntu releases are
 # 20.04, 22.04, 24.04, 26.04 LTS, and 26.10. Tested Debian releases are 12
@@ -405,13 +406,17 @@ install_staged_workers() {
 # then let a child read the rest of this script. The call is the last line.
 # cli-flags-begin
 # --no-tui-tools and --skip-tui-tools set INSTALL_TUI_TOOLS=0.
-# --tui-tools sets it back to 1. Other arguments are left for the caller.
+# --tui-tools sets it back to 1.
+# --docker sets INSTALL_DOCKER=1. --no-docker and --skip-docker set it to 0.
+# Other arguments are left for the caller.
 vps_apply_cli_flags() {
     local arg
     for arg in "$@"; do
         case "$arg" in
             --no-tui-tools|--skip-tui-tools) INSTALL_TUI_TOOLS=0 ;;
             --tui-tools) INSTALL_TUI_TOOLS=1 ;;
+            --docker) INSTALL_DOCKER=1 ;;
+            --no-docker|--skip-docker) INSTALL_DOCKER=0 ;;
         esac
     done
 }

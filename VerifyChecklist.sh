@@ -28,6 +28,9 @@ HISTORY=5
 SELECTED_LOGS=()
 VPS_BOOTSTRAP_LOG="${VPS_BOOTSTRAP_LOG:-/var/log/vps-bootstrap.log}"
 VPS_BOOTSTRAP_LOG_DIR="${VPS_BOOTSTRAP_LOG_DIR:-/var/log/vps-bootstrap}"
+# Summary text still names the cumulative log. Keep LOG/LOG_DIR bound under set -u.
+LOG="$VPS_BOOTSTRAP_LOG"
+LOG_DIR="$VPS_BOOTSTRAP_LOG_DIR"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -357,6 +360,79 @@ vps_verify_tui_tools() {
 }
 # verify-tui-end
 
+vps_tui_systemd_active() {
+    local run_dir="${VPS_SYSTEMD_RUN_DIR:-/run/systemd/system}" comm
+    command -v systemctl >/dev/null 2>&1 || return 1
+    [[ -d "$run_dir" ]] || return 1
+    comm="$(ps -p 1 -o comm= 2>/dev/null || true)"
+    comm="${comm//[[:space:]]/}"
+    [[ "$comm" == "systemd" ]]
+}
+
+vps_docker_check() {
+    local group=""
+    section "Docker"
+    if [[ "${INSTALL_DOCKER:-0}" != "1" ]]; then
+        ok "Docker intentionally disabled (INSTALL_DOCKER=0)"
+        return 0
+    fi
+    if command -v docker >/dev/null 2>&1; then
+        ok "docker present"
+    else
+        fail "docker missing"
+    fi
+    if command -v containerd >/dev/null 2>&1; then
+        ok "containerd present"
+    else
+        fail "containerd missing"
+    fi
+    if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+        ok "docker compose version works"
+    else
+        fail "docker compose version failed"
+    fi
+    if command -v docker >/dev/null 2>&1 && docker buildx version >/dev/null 2>&1; then
+        ok "docker buildx version works"
+    else
+        fail "docker buildx version failed"
+    fi
+    if vps_tui_systemd_active; then
+        if systemctl is-active --quiet containerd.service; then
+            ok "containerd.service active"
+        else
+            fail "containerd.service is not active"
+        fi
+        if systemctl is-active --quiet docker.service; then
+            ok "docker.service active"
+        else
+            fail "docker.service is not active"
+        fi
+    else
+        ok "docker services not checked (systemd is not active)"
+    fi
+    if [[ -z "${VPS_USER:-}" ]]; then
+        fail "VPS_USER is unset; cannot check the docker group"
+    elif ! id "$VPS_USER" >/dev/null 2>&1; then
+        fail "user ${VPS_USER} is missing; cannot check the docker group"
+    else
+        while IFS= read -r group || [[ -n "$group" ]]; do
+            [[ "$group" == "docker" ]] && break
+        done < <(id -nG "$VPS_USER" 2>/dev/null | tr ' ' '\n')
+        if [[ "$group" == "docker" ]]; then
+            ok "${VPS_USER} is in the docker group"
+        else
+            fail "${VPS_USER} is not in the docker group"
+        fi
+    fi
+    if command -v ss >/dev/null 2>&1; then
+        if ss -H -lnt 2>/dev/null | grep -Eq '[:.]237[56]([^0-9]|$)'; then
+            fail "Docker TCP port 2375 or 2376 is listening. Coolify and Dokploy connect over SSH; do not expose the Docker socket."
+        else
+            ok "Docker TCP ports 2375 and 2376 are closed"
+        fi
+    fi
+}
+
 CHK_OK=0
 CHK_WARN=0
 CHK_FAIL=0
@@ -374,6 +450,7 @@ INSTALL_BREW="${INSTALL_BREW:-0}"
 INSTALL_BREW_PACKAGES="${INSTALL_BREW_PACKAGES:-0}"
 INSTALL_TOOLS="${INSTALL_TOOLS:-0}"
 INSTALL_TUI_TOOLS="${INSTALL_TUI_TOOLS:-1}"
+INSTALL_DOCKER="${INSTALL_DOCKER:-0}"
 INSTALL_VIBECODE_CRUSH="${INSTALL_VIBECODE_CRUSH:-0}"
 BREW_PACKAGES="${BREW_PACKAGES:-}"
 
@@ -417,6 +494,8 @@ fi
 
 section "TUI tools"
 vps_verify_tui_tools
+
+vps_docker_check
 
 section "Admin password policy"
 if [[ -n "$VPS_USER" ]] && id "$VPS_USER" >/dev/null 2>&1; then
@@ -952,6 +1031,11 @@ elif (( CHK_WARN > 0 )); then
 else
     echo "$(c '1;32' 'Result: PASS')"
 fi
-echo "Full install log: $LOG"
+echo "Full install log: ${LOG:-$VPS_BOOTSTRAP_LOG}"
+if [[ -e "${LOG_DIR:-$VPS_BOOTSTRAP_LOG_DIR}/latest.log" || -L "${LOG_DIR:-$VPS_BOOTSTRAP_LOG_DIR}/latest.log" ]]; then
+    echo "Latest run log: ${LOG_DIR:-$VPS_BOOTSTRAP_LOG_DIR}/latest.log"
+elif [[ -d "${LOG_DIR:-$VPS_BOOTSTRAP_LOG_DIR}" ]]; then
+    echo "Per-run logs: ${LOG_DIR:-$VPS_BOOTSTRAP_LOG_DIR}"
+fi
 
 exit $(( CHK_FAIL > 0 ? 1 : 0 ))

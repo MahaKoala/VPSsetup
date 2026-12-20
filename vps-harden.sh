@@ -781,6 +781,142 @@ EOF
     sysctl --system >/dev/null
 fi
 
+# Refresh Tailscale's apt source after a release upgrade. Ubuntu's
+# do-release-upgrade comments out tailscale.list, saves tailscale.list.disabled,
+# and leaves the previous suite name. A re-run must not skip this just because
+# the tailscale binary is already installed, and it must not log the node out.
+vps_tailscale_apt_dir() {
+    printf '%s\n' "${VPS_TAILSCALE_APT_DIR:-/etc/apt/sources.list.d}"
+}
+
+vps_tailscale_keyring() {
+    printf '%s\n' "${VPS_TAILSCALE_KEYRING:-/usr/share/keyrings/tailscale-archive-keyring.gpg}"
+}
+
+vps_tailscale_os() {
+    local release="${OS_RELEASE_FILE:-/etc/os-release}"
+    local line key val
+    local os_id="" os_like="" os_codename="" ubuntu_codename=""
+    local family="" codename="" token=""
+    [[ -r "$release" ]] || return 1
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        case "$line" in
+            ''|\#*) continue ;;
+        esac
+        key="${line%%=*}"
+        val="${line#*=}"
+        val="${val%\"}"
+        val="${val#\"}"
+        val="${val%\'}"
+        val="${val#\'}"
+        case "$key" in
+            ID) os_id="$val" ;;
+            ID_LIKE) os_like="$val" ;;
+            VERSION_CODENAME) os_codename="$val" ;;
+            UBUNTU_CODENAME) ubuntu_codename="$val" ;;
+        esac
+    done < "$release"
+    case "$os_id" in
+        ubuntu) family=ubuntu ;;
+        debian) family=debian ;;
+        *)
+            # shellcheck disable=SC2086
+            for token in $os_like; do
+                case "$token" in
+                    ubuntu) family=ubuntu; break ;;
+                    debian) family=debian; break ;;
+                esac
+            done
+            ;;
+    esac
+    if [[ "$family" == "ubuntu" ]]; then
+        codename="${ubuntu_codename:-$os_codename}"
+    else
+        codename="$os_codename"
+    fi
+    [[ -n "$family" && -n "$codename" ]] || return 1
+    printf '%s %s\n' "$family" "$codename"
+}
+
+vps_tailscale_list_current() {
+    local file="$1" family="$2" codename="$3"
+    [[ -f "$file" ]] || return 1
+    grep -Eq "^[[:space:]]*deb[[:space:]].*https://pkgs\\.tailscale\\.com/stable/${family}[[:space:]]+${codename}([[:space:]]|$)" "$file"
+}
+
+vps_tailscale_sources_current() {
+    local file="$1" family="$2" codename="$3"
+    [[ -f "$file" ]] || return 1
+    if grep -Eqi '^[[:space:]]*Enabled:[[:space:]]*no[[:space:]]*$' "$file"; then
+        return 1
+    fi
+    grep -Eq "^[[:space:]]*URIs:[[:space:]]*https://pkgs\\.tailscale\\.com/stable/${family}[[:space:]]*$" "$file" || return 1
+    grep -Eq "^[[:space:]]*Suites:[[:space:]]*${codename}[[:space:]]*$" "$file" || return 1
+}
+
+vps_tailscale_source_current() {
+    local family="$1" codename="$2" dir
+    dir="$(vps_tailscale_apt_dir)"
+    if vps_tailscale_list_current "$dir/tailscale.list" "$family" "$codename"; then
+        return 0
+    fi
+    if vps_tailscale_sources_current "$dir/tailscale.sources" "$family" "$codename"; then
+        return 0
+    fi
+    return 1
+}
+
+vps_tailscale_fetch() {
+    local url="$1" dest="$2" tmp
+    tmp="$(mktemp)"
+    if curl -fsSL --retry 3 --connect-timeout 15 --max-time 120 "$url" -o "$tmp" </dev/null; then
+        install -m 0644 "$tmp" "$dest"
+        rm -f "$tmp"
+        return 0
+    fi
+    rm -f "$tmp"
+    return 1
+}
+
+vps_tailscale_repair_apt_source() {
+    local pair="" family="" codename="" dir="" key="" list="" sources="" disabled=""
+    if [[ "${INSTALL_TAILSCALE:-1}" != "1" && "${INSTALL_TAILSCALE:-}" != "true" && "${INSTALL_TAILSCALE:-}" != "yes" ]]; then
+        return 0
+    fi
+    pair="$(vps_tailscale_os)" || return 0
+    family="${pair%% *}"
+    codename="${pair#* }"
+    dir="$(vps_tailscale_apt_dir)"
+    key="$(vps_tailscale_keyring)"
+    list="$dir/tailscale.list"
+    sources="$dir/tailscale.sources"
+    disabled="$dir/tailscale.list.disabled"
+
+    if vps_tailscale_source_current "$family" "$codename"; then
+        rm -f "$disabled"
+        return 0
+    fi
+
+    mkdir -p "$dir" "$(dirname "$key")"
+    if ! vps_tailscale_fetch "https://pkgs.tailscale.com/stable/${family}/${codename}.noarmor.gpg" "$key"; then
+        echo "WARN: could not refresh the Tailscale apt keyring for ${family} ${codename}" >&2
+        return 1
+    fi
+    if ! vps_tailscale_fetch "https://pkgs.tailscale.com/stable/${family}/${codename}.tailscale-keyring.list" "$list"; then
+        echo "WARN: could not refresh the Tailscale apt source for ${family} ${codename}" >&2
+        return 1
+    fi
+    chmod 0644 "$list" "$key" 2>/dev/null || true
+    rm -f "$disabled"
+    if [[ -f "$sources" ]]; then
+        rm -f "$sources"
+    fi
+    if command -v apt-get >/dev/null 2>&1; then
+        apt-get update -y </dev/null || true
+    fi
+    echo "Tailscale apt source refreshed for ${family} ${codename}"
+}
+
 # ---------- 7. Tailscale ----------
 if bool "$INSTALL_TAILSCALE"; then
     echo "--- Tailscale ---"
@@ -794,6 +930,12 @@ if bool "$INSTALL_TAILSCALE"; then
         fi
     else
         printf '[STATUS] ok|tailscale install|already present\n'
+    fi
+
+    if vps_tailscale_repair_apt_source; then
+        printf '[STATUS] ok|tailscale apt source|ready for the current distro codename\n'
+    else
+        printf '[STATUS] warn|tailscale apt source|could not refresh the apt source; existing Tailscale session was left in place\n'
     fi
 
     if command -v tailscale >/dev/null; then
