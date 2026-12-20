@@ -759,7 +759,11 @@ sudo git -C "$ecc_pin" add README
 sudo git -C "$ecc_pin" commit -q -m pin
 sudo chown -R "$VPS_TEST_USER:$VPS_TEST_USER" /opt/vps/skillpacks
 sudo chmod 755 /opt/vps /opt/vps/skillpacks
-if sudo git -C "$ecc_pin" rev-parse HEAD >/dev/null 2>"$tmp/root-git.err"; then
+# GitHub Actions marks every directory safe, which hides the ownership
+# check a stock VPS applies. Isolate git config so this still fails there.
+mkdir -p "$tmp/root-git-home"
+if sudo env GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null HOME="$tmp/root-git-home" \
+    git -C "$ecc_pin" rev-parse HEAD >/dev/null 2>"$tmp/root-git.err"; then
     echo "FAIL: root git unexpectedly read a user-owned ECC checkout" >&2
     restore_opt_vps
     exit 1
