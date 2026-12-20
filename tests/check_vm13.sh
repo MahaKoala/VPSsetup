@@ -13,13 +13,20 @@ if ! id "$VPS_TEST_USER" >/dev/null 2>&1; then
     sudo useradd -m -s /bin/bash "$VPS_TEST_USER"
     VPS_TEST_USER_CREATED=1
 fi
+opt_save=""
 cleanup_vm13() {
     local rc=$?
+    if [[ -n "$opt_save" && -d "$opt_save/vps" ]]; then
+        sudo rm -rf /opt/vps
+        sudo mv "$opt_save/vps" /opt/vps || true
+        sudo rm -rf "$opt_save" || true
+    fi
     if [[ -n "$VPS_HIDDEN_NODE" && -d "$VPS_HIDDEN_NODE/node" ]]; then
         sudo rm -rf /opt/vps/node
         sudo mv "$VPS_HIDDEN_NODE/node" /opt/vps/node || true
     fi
     sudo rm -rf "$tmp" || true
+    sudo rm -f /tmp/optvps-ecc.log || true
     if [[ "$VPS_TEST_USER_CREATED" == 1 ]]; then
         sudo userdel -r "$VPS_TEST_USER" >/dev/null 2>&1 || true
     fi
@@ -624,6 +631,160 @@ set -e
 grep -q 'ECC target claude failed' /var/lib/vps/skillpack.warn
 grep -q 'ECC target opencode' "$tmp/fail-ecc.out"
 echo "PASS: a failed ECC target is a warning and the other targets still run"
+
+# vps-init.sh sets umask 077. mkdir -p then creates mode 700, and uutils
+# install -d on Ubuntu 26.04 applies that umask to parent directories.
+# The admin user clones ECC into /opt/vps/skillpacks and must traverse
+# /opt/vps. Re-runs must also reopen a prefix that is already mode 700.
+if [[ -e /opt/vps ]]; then
+    opt_save="$(sudo mktemp -d)"
+    sudo mv /opt/vps "$opt_save/vps"
+fi
+restore_opt_vps() {
+    sudo rm -rf /opt/vps
+    if [[ -n "$opt_save" && -d "$opt_save/vps" ]]; then
+        sudo mv "$opt_save/vps" /opt/vps
+        sudo rm -rf "$opt_save"
+        opt_save=""
+    fi
+}
+sudo mkdir -p /opt/vps/skillpacks /opt/vps/node/bin
+sudo chmod 700 /opt/vps /opt/vps/node /opt/vps/node/bin
+printf '#!/bin/sh\necho v20.19.2\n' | sudo tee /opt/vps/node/bin/node >/dev/null
+sudo chmod 700 /opt/vps/node/bin/node
+sudo chown -R root:root /opt/vps/node
+secret_dir="$tmp/secret-mode"
+mkdir -p "$secret_dir"
+chmod 700 "$secret_dir"
+if sudo -u "$VPS_TEST_USER" test -x /opt/vps; then
+    echo "FAIL: mode 700 /opt/vps was already traversable" >&2
+    restore_opt_vps
+    exit 1
+fi
+sudo bash -c "set -euo pipefail
+umask 077
+source '$ROOT/lib/vps-menu.sh'
+vps_prepare_opt_vps
+"
+[[ "$(stat -c %a /opt/vps)" == 755 ]]
+[[ "$(stat -c %a /opt/vps/node)" == 755 ]]
+[[ "$(stat -c %a "$secret_dir")" == 700 ]]
+sudo -u "$VPS_TEST_USER" test -x /opt/vps
+sudo -u "$VPS_TEST_USER" test -x /opt/vps/node/bin/node
+echo "PASS: a mode 700 /opt/vps prefix is reopened without loosening unrelated directories"
+
+# Fresh create under umask 077 must leave the prefix traversable, including
+# the Node directory that mkdir -p would otherwise leave at mode 700.
+sudo rm -rf /opt/vps
+sudo bash -c "set -euo pipefail
+umask 077
+source '$ROOT/lib/vps-menu.sh'
+vps_prepare_opt_vps
+mkdir -p /opt/vps/node/bin
+printf '%s\n' '#!/bin/sh' 'echo v20.19.2' > /opt/vps/node/bin/node
+chmod 700 /opt/vps/node /opt/vps/node/bin /opt/vps/node/bin/node
+vps_prepare_opt_vps
+"
+sudo -u "$VPS_TEST_USER" test -x /opt/vps/node/bin/node
+echo "PASS: Node under /opt/vps stays executable by the admin user after umask 077"
+
+# ECC clone path: existing mode 700 /opt/vps, checkout owned through skillpacks.
+# Node comes from /opt/vps/node, which this block already saves and restores.
+# Do not write /home/linuxbrew/.linuxbrew/bin: a host with real Homebrew
+# node/npm must keep those files.
+sudo rm -rf /opt/vps
+ecc_opt="/opt/vps/skillpacks/ecc@optvps-test"
+sudo mkdir -p "$ecc_opt/.git" "$ecc_opt/scripts" /opt/vps/node/bin
+sudo bash -c "cat > '$ecc_opt/install.sh'" <<'EOF'
+#!/bin/bash
+echo "INSTALL $*" >> /tmp/optvps-ecc.log
+exit 0
+EOF
+sudo chmod +x "$ecc_opt/install.sh"
+sudo git -C "$ecc_opt" init -q
+sudo git -C "$ecc_opt" config user.email optvps@example.test
+sudo git -C "$ecc_opt" config user.name optvps
+sudo git -C "$ecc_opt" add install.sh
+sudo git -C "$ecc_opt" commit -q -m init
+sudo tee /opt/vps/node/bin/node >/dev/null <<'EOF'
+#!/bin/bash
+if [[ "${1:-}" == -v ]]; then
+    echo v20.19.2
+    exit 0
+fi
+exit 0
+EOF
+sudo tee /opt/vps/node/bin/npm >/dev/null <<'EOF'
+#!/bin/bash
+exit 0
+EOF
+sudo chmod 755 /opt/vps/node /opt/vps/node/bin \
+    /opt/vps/node/bin/node /opt/vps/node/bin/npm
+sudo chown -R "$VPS_TEST_USER:$VPS_TEST_USER" /opt/vps/skillpacks
+sudo chmod 700 /opt/vps
+sudo rm -f /var/lib/vps/skillpack.warn
+sudo touch /tmp/optvps-ecc.log
+sudo chmod 666 /tmp/optvps-ecc.log
+: > /tmp/optvps-ecc.log
+set +e
+sudo env ENV_FILE="$tmp/ecc.env" VPS_LIB_DIR="$ROOT/lib" \
+    VPS_USER="$VPS_TEST_USER" SKILLPACK_ECC=1 SKILLPACK_MATTPOCOCK=0 \
+    INSTALL_OPENCODE=0 INSTALL_CLAUDE_CODE=1 ECC_REF=optvps-test \
+    ECC_CLAUDE_HOOKS=off ECC_SKIP_UNMAPPED=1 \
+    bash "$ROOT/vps-skillpacks.sh" >"$tmp/optvps-ecc.out" 2>"$tmp/optvps-ecc.err"
+optvps_rc=$?
+set -e
+if [[ "$optvps_rc" != 0 ]]; then
+    echo "FAIL: ECC skillpacks exited $optvps_rc with a mode 700 /opt/vps" >&2
+    cat "$tmp/optvps-ecc.out" "$tmp/optvps-ecc.err" >&2
+    restore_opt_vps
+    exit 1
+fi
+if [[ -f /var/lib/vps/skillpack.warn ]] && grep -q 'ECC' /var/lib/vps/skillpack.warn; then
+    echo "FAIL: ECC warned after /opt/vps was mode 700" >&2
+    cat /var/lib/vps/skillpack.warn "$tmp/optvps-ecc.out" "$tmp/optvps-ecc.err" >&2
+    restore_opt_vps
+    exit 1
+fi
+[[ "$(stat -c %a /opt/vps)" == 755 ]]
+sudo -u "$VPS_TEST_USER" git -C "$ecc_opt" rev-parse HEAD >/dev/null
+grep -q '^INSTALL ' /tmp/optvps-ecc.log
+sudo rm -f /tmp/optvps-ecc.log
+restore_opt_vps
+echo "PASS: ECC can use a checkout under a previously mode 700 /opt/vps"
+
+# VerifyChecklist runs as root. git refuses a $VPS_USER-owned checkout with
+# "detected dubious ownership", which used to look like a missing pin.
+if [[ -e /opt/vps ]]; then
+    opt_save="$(sudo mktemp -d)"
+    sudo mv /opt/vps "$opt_save/vps"
+fi
+ecc_pin="/opt/vps/skillpacks/ecc@v2.2.3"
+sudo mkdir -p "$ecc_pin"
+sudo git -C "$ecc_pin" init -q
+sudo git -C "$ecc_pin" config user.email optvps@example.test
+sudo git -C "$ecc_pin" config user.name optvps
+echo pin > "$tmp/ecc-pin-file"
+sudo cp "$tmp/ecc-pin-file" "$ecc_pin/README"
+sudo git -C "$ecc_pin" add README
+sudo git -C "$ecc_pin" commit -q -m pin
+sudo chown -R "$VPS_TEST_USER:$VPS_TEST_USER" /opt/vps/skillpacks
+sudo chmod 755 /opt/vps /opt/vps/skillpacks
+# GitHub Actions marks every directory safe, which hides the ownership
+# check a stock VPS applies. Isolate git config so this still fails there.
+mkdir -p "$tmp/root-git-home"
+if sudo env GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null HOME="$tmp/root-git-home" \
+    git -C "$ecc_pin" rev-parse HEAD >/dev/null 2>"$tmp/root-git.err"; then
+    echo "FAIL: root git unexpectedly read a user-owned ECC checkout" >&2
+    restore_opt_vps
+    exit 1
+fi
+grep -q 'dubious ownership' "$tmp/root-git.err"
+grep -q 'sudo -Hu "$VPS_USER" git -C "$ecc_dir" rev-parse HEAD' "$ROOT/VerifyChecklist.sh"
+ecc_head="$(sudo -Hu "$VPS_TEST_USER" git -C "$ecc_pin" rev-parse HEAD </dev/null)"
+[[ "$ecc_head" =~ ^[0-9a-f]{40}$ ]]
+restore_opt_vps
+echo "PASS: ECC pin check reads HEAD as the admin user, not as root"
 
 if ! grep -Eq 'npm i -g .*@google/gemini-cli' "$ROOT/vps-tools.sh"; then
     echo "FAIL: Gemini CLI is not installed" >&2

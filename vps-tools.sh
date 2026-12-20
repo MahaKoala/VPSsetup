@@ -127,6 +127,23 @@ if [[ -n "$_tools_home" && -f "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-third
     source "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-thirdparty-skills.sh"
     vps_repair_user_harness_dirs "$_tools_home"
 fi
+# The user-side install puts /opt/vps/node/bin on PATH. Reopen that prefix
+# when an earlier run left it mode 700.
+if [[ -e /opt/vps ]]; then
+    if [[ -f "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-menu.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-menu.sh"
+    elif [[ -f "$(dirname "$0")/../lib/vps-menu.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$0")/../lib/vps-menu.sh"
+    elif [[ -f "$(dirname "$0")/lib/vps-menu.sh" ]]; then
+        # shellcheck disable=SC1091
+        source "$(dirname "$0")/lib/vps-menu.sh"
+    fi
+    if declare -F vps_prepare_opt_vps >/dev/null 2>&1; then
+        vps_prepare_opt_vps
+    fi
+fi
 
 # Run the user-side install via stdin heredoc, NOT `bash -lc "$multi-line"`.
 # `bash -lc` round-trips the script through argv and collapses newlines on
