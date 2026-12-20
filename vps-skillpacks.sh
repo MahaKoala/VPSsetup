@@ -307,7 +307,13 @@ if [[ "${SKILLPACK_ECC}" == "1" ]]; then
     if [[ -n "$node_bin" ]]; then
         ecc_dir="${ECC_SRC:-/opt/vps/skillpacks/ecc@${ECC_REF}}"
         if [[ -z "${ECC_SRC:-}" ]]; then
-            install -d -o "$VPS_USER" -g "$(id -gn "$VPS_USER")" /opt/vps/skillpacks
+            if declare -F vps_prepare_opt_vps >/dev/null 2>&1; then
+                vps_prepare_opt_vps
+            else
+                install -d -m 755 /opt/vps
+                chmod 755 /opt/vps
+            fi
+            install -d -m 755 -o "$VPS_USER" -g "$(id -gn "$VPS_USER")" /opt/vps/skillpacks
             if [[ ! -d "$ecc_dir/.git" ]]; then
                 rm -rf "$ecc_dir"
                 if ! sudo -Hu "$VPS_USER" git clone --depth 1 --branch "$ECC_REF" \

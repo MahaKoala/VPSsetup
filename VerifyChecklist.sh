@@ -911,7 +911,15 @@ if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${
     if [[ "${SKILLPACK_ECC:-0}" == "1" ]]; then
         ecc_dir="/opt/vps/skillpacks/ecc@${ECC_REF:-v2.2.3}"
         if [[ -d "$ecc_dir/.git" ]]; then
-            ecc_head="$(git -C "$ecc_dir" rev-parse HEAD 2>/dev/null || true)"
+            # The checkout is owned by $VPS_USER. Root git refuses that with
+            # "detected dubious ownership", which made a good pin look missing.
+            # Read HEAD as the admin user, matching vps-skillpacks.sh.
+            ecc_head=""
+            if [[ -n "${VPS_USER:-}" ]] && id "$VPS_USER" >/dev/null 2>&1; then
+                ecc_head="$(sudo -Hu "$VPS_USER" git -C "$ecc_dir" rev-parse HEAD </dev/null 2>/dev/null || true)"
+            else
+                ecc_head="$(git -C "$ecc_dir" rev-parse HEAD </dev/null 2>/dev/null || true)"
+            fi
             if [[ "${ECC_REF:-v2.2.3}" == "v2.2.3" && "$ecc_head" == "c05b2d6614f62f6db0047669aa4eefb223d478f9" ]]; then
                 ok "ECC checkout matches v2.2.3"
             else
