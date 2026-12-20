@@ -452,6 +452,30 @@ vps_node_major_of() {
     printf '%s\n' "$major"
 }
 
+# /opt/vps holds the Node prefix and ECC checkouts. The admin user runs git,
+# npm, and node from those paths, so the directories must stay traversable.
+# vps-init.sh sets umask 077: mkdir -p then creates mode 700, and uutils
+# install -d on Ubuntu 26.04 applies that umask to parent directories.
+# GNU install -d does not reopen an existing parent. Sensitive files stay
+# outside this prefix (/etc/vps, SSH keys, home directories).
+vps_prepare_opt_vps() {
+    if [[ -L /opt/vps ]]; then
+        echo "ERROR: /opt/vps is a symlink; refusing to change it." >&2
+        return 1
+    fi
+    install -d -m 755 /opt/vps
+    chown root:root /opt/vps
+    chmod 755 /opt/vps
+    if [[ -d /opt/vps/node && ! -L /opt/vps/node ]]; then
+        chmod 755 /opt/vps/node
+        # tar applies umask, so a 077 extract can leave node/npm unreadable.
+        # Do not follow symlinks out of the prefix.
+        find -P /opt/vps/node -type d -exec chmod 755 {} +
+        find -P /opt/vps/node -type f -exec chmod a+r {} +
+        find -P /opt/vps/node -type f -perm -u+x -exec chmod a+x {} +
+    fi
+}
+
 vps_best_node_bin() {
     if [[ -x /opt/vps/node/bin/node ]]; then
         printf '%s\n' /opt/vps/node/bin/node
@@ -479,6 +503,10 @@ vps_ensure_node_18() {
         npm_beside="$(dirname "$bin")/npm"
         if [[ -x "$npm_beside" ]] || command -v npm >/dev/null 2>&1; then
             echo "Node $($bin -v) is new enough."
+            # A previous run may have left /opt/vps mode 700.
+            if [[ -e /opt/vps ]]; then
+                vps_prepare_opt_vps
+            fi
             return 0
         fi
         echo "Node $($bin -v) has no npm beside it."
@@ -507,8 +535,10 @@ EOF
         unset VPS_NODE_TMP
         return 1
     fi
+    vps_prepare_opt_vps
     mkdir -p "$dest"
     tar -xJf "$tmp/node.tar.xz" -C "$dest" --strip-components=1
+    vps_prepare_opt_vps
     rm -rf "$tmp"
     unset VPS_NODE_TMP
     cat > /etc/profile.d/vps-node.sh <<'EOF'
