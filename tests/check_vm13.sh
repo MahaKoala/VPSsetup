@@ -678,9 +678,12 @@ sudo -u "$VPS_TEST_USER" test -x /opt/vps/node/bin/node
 echo "PASS: Node under /opt/vps stays executable by the admin user after umask 077"
 
 # ECC clone path: existing mode 700 /opt/vps, checkout owned through skillpacks.
+# Node comes from /opt/vps/node, which this block already saves and restores.
+# Do not write /home/linuxbrew/.linuxbrew/bin: a host with real Homebrew
+# node/npm must keep those files.
 sudo rm -rf /opt/vps
 ecc_opt="/opt/vps/skillpacks/ecc@optvps-test"
-sudo mkdir -p "$ecc_opt/.git" "$ecc_opt/scripts"
+sudo mkdir -p "$ecc_opt/.git" "$ecc_opt/scripts" /opt/vps/node/bin
 sudo bash -c "cat > '$ecc_opt/install.sh'" <<'EOF'
 #!/bin/bash
 echo "INSTALL $*" >> /tmp/optvps-ecc.log
@@ -692,10 +695,7 @@ sudo git -C "$ecc_opt" config user.email optvps@example.test
 sudo git -C "$ecc_opt" config user.name optvps
 sudo git -C "$ecc_opt" add install.sh
 sudo git -C "$ecc_opt" commit -q -m init
-sudo chown -R "$VPS_TEST_USER:$VPS_TEST_USER" /opt/vps/skillpacks
-sudo chmod 700 /opt/vps
-sudo mkdir -p /home/linuxbrew/.linuxbrew/bin
-sudo tee /home/linuxbrew/.linuxbrew/bin/node >/dev/null <<'EOF'
+sudo tee /opt/vps/node/bin/node >/dev/null <<'EOF'
 #!/bin/bash
 if [[ "${1:-}" == -v ]]; then
     echo v20.19.2
@@ -703,12 +703,14 @@ if [[ "${1:-}" == -v ]]; then
 fi
 exit 0
 EOF
-sudo tee /home/linuxbrew/.linuxbrew/bin/npm >/dev/null <<'EOF'
+sudo tee /opt/vps/node/bin/npm >/dev/null <<'EOF'
 #!/bin/bash
 exit 0
 EOF
-sudo chmod 755 /home/linuxbrew /home/linuxbrew/.linuxbrew /home/linuxbrew/.linuxbrew/bin \
-    /home/linuxbrew/.linuxbrew/bin/node /home/linuxbrew/.linuxbrew/bin/npm
+sudo chmod 755 /opt/vps/node /opt/vps/node/bin \
+    /opt/vps/node/bin/node /opt/vps/node/bin/npm
+sudo chown -R "$VPS_TEST_USER:$VPS_TEST_USER" /opt/vps/skillpacks
+sudo chmod 700 /opt/vps
 sudo rm -f /var/lib/vps/skillpack.warn
 sudo touch /tmp/optvps-ecc.log
 sudo chmod 666 /tmp/optvps-ecc.log
@@ -721,7 +723,6 @@ sudo env ENV_FILE="$tmp/ecc.env" VPS_LIB_DIR="$ROOT/lib" \
     bash "$ROOT/vps-skillpacks.sh" >"$tmp/optvps-ecc.out" 2>"$tmp/optvps-ecc.err"
 optvps_rc=$?
 set -e
-sudo rm -f /home/linuxbrew/.linuxbrew/bin/node /home/linuxbrew/.linuxbrew/bin/npm
 if [[ "$optvps_rc" != 0 ]]; then
     echo "FAIL: ECC skillpacks exited $optvps_rc with a mode 700 /opt/vps" >&2
     cat "$tmp/optvps-ecc.out" "$tmp/optvps-ecc.err" >&2
@@ -740,6 +741,35 @@ grep -q '^INSTALL ' /tmp/optvps-ecc.log
 sudo rm -f /tmp/optvps-ecc.log
 restore_opt_vps
 echo "PASS: ECC can use a checkout under a previously mode 700 /opt/vps"
+
+# VerifyChecklist runs as root. git refuses a $VPS_USER-owned checkout with
+# "detected dubious ownership", which used to look like a missing pin.
+if [[ -e /opt/vps ]]; then
+    opt_save="$(sudo mktemp -d)"
+    sudo mv /opt/vps "$opt_save/vps"
+fi
+ecc_pin="/opt/vps/skillpacks/ecc@v2.2.3"
+sudo mkdir -p "$ecc_pin"
+sudo git -C "$ecc_pin" init -q
+sudo git -C "$ecc_pin" config user.email optvps@example.test
+sudo git -C "$ecc_pin" config user.name optvps
+echo pin > "$tmp/ecc-pin-file"
+sudo cp "$tmp/ecc-pin-file" "$ecc_pin/README"
+sudo git -C "$ecc_pin" add README
+sudo git -C "$ecc_pin" commit -q -m pin
+sudo chown -R "$VPS_TEST_USER:$VPS_TEST_USER" /opt/vps/skillpacks
+sudo chmod 755 /opt/vps /opt/vps/skillpacks
+if sudo git -C "$ecc_pin" rev-parse HEAD >/dev/null 2>"$tmp/root-git.err"; then
+    echo "FAIL: root git unexpectedly read a user-owned ECC checkout" >&2
+    restore_opt_vps
+    exit 1
+fi
+grep -q 'dubious ownership' "$tmp/root-git.err"
+grep -q 'sudo -Hu "$VPS_USER" git -C "$ecc_dir" rev-parse HEAD' "$ROOT/VerifyChecklist.sh"
+ecc_head="$(sudo -Hu "$VPS_TEST_USER" git -C "$ecc_pin" rev-parse HEAD </dev/null)"
+[[ "$ecc_head" =~ ^[0-9a-f]{40}$ ]]
+restore_opt_vps
+echo "PASS: ECC pin check reads HEAD as the admin user, not as root"
 
 if ! grep -Eq 'npm i -g .*@google/gemini-cli' "$ROOT/vps-tools.sh"; then
     echo "FAIL: Gemini CLI is not installed" >&2
