@@ -1171,3 +1171,80 @@ EOF
     rm -f "$manifest" "$copy_log" "$copy_sh"
     [[ "$fails" == "0" ]]
 }
+
+# Vendored upstream packs copied into this repository. Install reads the
+# local skillpacks tree, never an unpinned GitHub clone.
+vps_vendored_upstream_packs() {
+    printf '%s\n' agent-skills security-audit obsidian-skills elephant-goldfish pstack
+}
+
+vps_vendored_upstream_flag() {
+    case "$1" in
+        agent-skills) printf '%s\n' SKILLPACK_AGENT_SKILLS ;;
+        security-audit) printf '%s\n' SKILLPACK_SECURITY_AUDIT ;;
+        obsidian-skills) printf '%s\n' SKILLPACK_OBSIDIAN ;;
+        elephant-goldfish) printf '%s\n' SKILLPACK_EGM ;;
+        pstack) printf '%s\n' SKILLPACK_PSTACK ;;
+        *) return 1 ;;
+    esac
+}
+
+vps_vendored_upstream_enabled() {
+    local pack="$1" flag=""
+    flag="$(vps_vendored_upstream_flag "$pack")" || return 1
+    [[ "${!flag:-0}" == "1" ]] && return 0
+    case " ${INSTALL_SKILLPACKS:-} " in
+        *" $pack "*) return 0 ;;
+    esac
+    return 1
+}
+
+# Turn each enabled vendored-upstream flag into an INSTALL_SKILLPACKS entry
+# so the existing local-share copy path installs it.
+vps_apply_vendored_upstream_flags() {
+    local pack
+    while IFS= read -r pack; do
+        [[ -n "$pack" ]] || continue
+        if vps_vendored_upstream_enabled "$pack"; then
+            case " ${INSTALL_SKILLPACKS:-} " in
+                *" $pack "*) ;;
+                *) INSTALL_SKILLPACKS="${INSTALL_SKILLPACKS:+$INSTALL_SKILLPACKS }$pack" ;;
+            esac
+        fi
+    done < <(vps_vendored_upstream_packs)
+}
+
+# Skill directories inside a vendored pack. Full upstream trees stay in the
+# share directory. Harness skill folders receive only these lean skill dirs.
+# Benchmark, test, container, site, eval, and fixture SKILL.md files stay in
+# the pack share and are not copied into agent harnesses.
+vps_vendored_skill_dirs() {
+    local pack_dir="$1" skill_md skill_dir rel parent nested name
+    [[ -d "$pack_dir" ]] || return 0
+    while IFS= read -r skill_md; do
+        [[ -n "$skill_md" ]] || continue
+        skill_dir="$(dirname "$skill_md")"
+        rel="${skill_dir#"$pack_dir"/}"
+        case "/$rel/" in
+            */bench/*|*/tests/*|*/test/*|*/containers/*|*/site/*|*/evals/*|*/fixtures/*)
+                continue
+                ;;
+        esac
+        nested=0
+        parent="$(dirname "$skill_dir")"
+        while [[ "$parent" != "$pack_dir" && "$parent" != "/" && "$parent" != "." ]]; do
+            if [[ -f "$parent/SKILL.md" ]]; then
+                nested=1
+                break
+            fi
+            parent="$(dirname "$parent")"
+        done
+        [[ "$nested" == 1 ]] && continue
+        name="$(basename "$skill_dir")"
+        if ! vps_skill_name_ok "$name"; then
+            echo "WARN: skipping invalid skill name $name" >&2
+            continue
+        fi
+        printf '%s\n' "$skill_dir"
+    done < <(find "$pack_dir" -type f -name SKILL.md | sort)
+}
