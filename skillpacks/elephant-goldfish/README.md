@@ -7,4 +7,4 @@ Vendored copy of [google/elephant-goldfish-model](https://github.com/google/elep
 - Skills: 10
 - Toggle: `SKILLPACK_EGM=1` or `elephant-goldfish` in `INSTALL_SKILLPACKS`
 
-Skills are flattened to the pack root. `agents/`, `resources/`, `docs/`, and `scripts/` stay beside them because the skills read those plugin-root files. Upstream `site/` and image assets are omitted. After install, harness skill directories contain the skill folders; the supporting files remain in this repository pack and in `/usr/local/share/vpssetup/skillpacks/elephant-goldfish`. See [README_Skillpacks.md](../../README_Skillpacks.md) for bump steps.
+The full upstream tree is in [`upstream/`](upstream/), including `site/`, `docs/`, `resources/`, `agents/`, and `scripts/`, excluding only `.git`. [`UPSTREAM_FILES.txt`](UPSTREAM_FILES.txt) lists every vendored path. `vps-skillpacks.sh` copies only directories that contain `SKILL.md` into harness skill directories. Plugin-root files stay in this pack and in `/usr/local/share/vpssetup/skillpacks/elephant-goldfish`. See [README_Skillpacks.md](../../README_Skillpacks.md) for bump steps.

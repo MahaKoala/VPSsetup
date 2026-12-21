@@ -7,4 +7,4 @@ Vendored copy of [cursor/plugins pstack](https://github.com/cursor/plugins/tree/
 - Skills: 63
 - Toggle: `SKILLPACK_PSTACK=1` or `pstack` in `INSTALL_SKILLPACKS`
 
-Skills from `pstack/skills` and `pstack/automations/benny/skills` are flattened to the pack root. `agents/`, `automations/`, and `docs/` are kept. Guide images and `assets/logo.png` are omitted. See [README_Skillpacks.md](../../README_Skillpacks.md) for bump steps.
+The full `pstack` subdirectory is in [`upstream/`](upstream/), including `docs/`, `assets/`, and guide images, excluding only `.git`. [`UPSTREAM_FILES.txt`](UPSTREAM_FILES.txt) lists every vendored path. `vps-skillpacks.sh` copies only directories that contain `SKILL.md` into harness skill directories. Other upstream files stay in this pack and in `/usr/local/share/vpssetup/skillpacks/pstack`. See [README_Skillpacks.md](../../README_Skillpacks.md) for bump steps.

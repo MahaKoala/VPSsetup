@@ -146,21 +146,22 @@ These five packs are copied into this repository and installed from that copy. `
 | Pack | Upstream | Pin | License | Skills | Flag |
 |---|---|---|---|---|---|
 | `agent-skills` | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) | tag `0.6.20`, `6d9652ef3c1d10676d2bd61284e66c86cd3c6b41` | MIT | 26 | `SKILLPACK_AGENT_SKILLS=1` |
-| `security-audit` | [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) | commit `ff8913ca900023b4b50b7d0db54fb9c321d7d29f` | MIT | 1 | `SKILLPACK_SECURITY_AUDIT=1` |
+| `security-audit` | [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) | commit `ff8913ca900023b4b50b7d0db54fb9c321d7d29f` | MIT | 2 | `SKILLPACK_SECURITY_AUDIT=1` |
 | `obsidian-skills` | [obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills) | commit `43d0e1faa2c671b07264cfd5e2406d6f5745eba5` | MIT | 7 | `SKILLPACK_OBSIDIAN=1` |
 | `elephant-goldfish` | [google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model) | commit `636786c9706f999006deaf9d729e50580b3ae885`, plugin `0.2.0` | Apache-2.0 | 10 | `SKILLPACK_EGM=1` |
 | `pstack` | [cursor/plugins `pstack`](https://github.com/cursor/plugins/tree/main/pstack) | commit `6e5454d3122958dd6a90e7299668a37cf2440ec3`, plugin `0.15.51` | MIT | 63 | `SKILLPACK_PSTACK=1` |
 
-Each pack keeps the upstream `LICENSE`, a short `README.md`, and `UPSTREAM.json`. Skill directories are flattened to the pack root so the installer copies them the same way as `icsds-core` and `vps-ops`. Supporting files that the skills read (`references/`, `agents/`, `commands/`, `resources/`, `docs/`, `scripts/`) stay beside those skill directories in the pack. Guide images and other media are omitted.
+Each pack keeps the upstream `LICENSE`, a short `README.md`, `UPSTREAM.json`, and `UPSTREAM_FILES.txt`. The full upstream tree lives in `skillpacks/<pack>/upstream/`, excluding only `.git`. That includes non-skill files such as `bench/`, `containers/`, `site/`, docs, and images. `vps-init.sh` copies the whole `skillpacks/` tree to `/usr/local/share/vpssetup/skillpacks`, so those reference files stay in the share. `vps-skillpacks.sh` copies only directories that contain `SKILL.md`, and the files inside those skill directories, into the selected harness skill directories. `bench/`, `containers/`, `site/`, guide images, and other non-skill files are not copied into `.claude/skills`, `.cursor/skills`, `.codex/skills`, or the other harness skill directories.
 
-`security-audit` vendors only `skills/security-audit`. Upstream `bench/` and `containers/` are not part of the pack. `obsidian-skills` vendors `plugins/obsidian/skills`. `pstack` vendors `pstack/skills` plus the three Benny automation skills. `elephant-goldfish` also vendors `openai/skills/egm-in-chat`. After install, harness skill directories contain the skill folders. Elephant-Goldfish skills that look up plugin-root `docs/` and `resources/` can read those files from `/usr/local/share/vpssetup/skillpacks/elephant-goldfish`.
+`security-audit` keeps the full Cloudflare repository, including `bench/` and `containers/`. That tree has two `SKILL.md` files: `skills/security-audit` and `bench/audit-variants/lean`. `obsidian-skills` keeps the full repository; its skills live at `plugins/obsidian/skills`. `pstack` keeps the full `pstack` subdirectory of `cursor/plugins`, including guide images and `assets/logo.png`. `elephant-goldfish` keeps `site/`, `docs/`, `resources/`, `agents/`, and `scripts/`. Elephant-Goldfish skills that look up plugin-root `docs/` and `resources/` can read those files from `/usr/local/share/vpssetup/skillpacks/elephant-goldfish/upstream`.
 
 ### Bump a vendored pack
 
 1. Clone the upstream repository, or the `pstack` subdirectory of `cursor/plugins`, at the new tag or commit.
-2. Replace the skill directories and supporting files under `skillpacks/<pack>/`. Keep `LICENSE` (and `NOTICE` if upstream adds one). Skip `.git`, `node_modules`, build output, and media.
-3. Update `skillpacks/<pack>/UPSTREAM.json`, `skillpacks/VERSIONS.tsv`, and the matching row in `skillpacks/manifest.tsv` with the new commit, tag or version, license, skill count, and vendored date.
-4. Run `bash tests/check_vendored_skillpacks.sh` and the other checks in [README.md](README.md).
+2. Replace `skillpacks/<pack>/upstream/` with the full upstream tree. Exclude only `.git`. Keep `LICENSE` (and `NOTICE` if upstream adds one) at the pack root as well as inside `upstream/`.
+3. Rewrite `skillpacks/<pack>/UPSTREAM_FILES.txt` with every file and symlink path under `upstream/`.
+4. Update `skillpacks/<pack>/UPSTREAM.json`, `skillpacks/VERSIONS.tsv`, and the matching row in `skillpacks/manifest.tsv` with the new commit, tag or version, license, skill count, and vendored date.
+5. Run `bash tests/check_vendored_skillpacks.sh` and the other checks in [README.md](README.md).
 
 `/opt/vps` stays mode `755` so the admin user can traverse the Node prefix and ECC checkouts. See [README_ICSDS.md](README_ICSDS.md) for the vendored agent context that is copied with the starter packs.
 

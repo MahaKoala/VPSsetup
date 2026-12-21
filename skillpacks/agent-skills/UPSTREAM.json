@@ -7,5 +7,8 @@
   "upstream_tag": "0.6.20",
   "license": "MIT",
   "skill_count": 26,
-  "vendored_date": "2026-12-21"
+  "vendored_date": "2026-12-21",
+  "layout": "upstream",
+  "parity": "full",
+  "notes": "Full upstream tree is under upstream/, excluding only .git. Install copies only directories that contain SKILL.md into harness skill directories. Non-skill files stay in the pack share."
 }

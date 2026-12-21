@@ -433,7 +433,7 @@ install_vendored_skillpacks() {
             for dir in "${dirs[@]}"; do
                 vps_install_owned_skill "$pack" "$skill" "$dir" vendored || true
             done
-        done < <(find "$share/$pack" -mindepth 2 -maxdepth 2 -type f -name SKILL.md -printf '%h\n' | sort)
+        done < <(vps_vendored_pack_skill_dirs "$share/$pack")
     done
 }
 

@@ -130,7 +130,7 @@ flowchart TB
     SK --> VER[skillpacks/VERSIONS.tsv]
 ```
 
-Vendored upstream skillpacks install from this repository. Pins are in [`skillpacks/VERSIONS.tsv`](skillpacks/VERSIONS.tsv).
+Vendored upstream skillpacks install from this repository. Pins are in [`skillpacks/VERSIONS.tsv`](skillpacks/VERSIONS.tsv). Each pack keeps the full upstream tree under `skillpacks/<pack>/upstream/`. The installer copies only skill directories into the selected harness skill directories.
 
 ```mermaid
 flowchart LR

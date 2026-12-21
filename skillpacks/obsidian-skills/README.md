@@ -7,4 +7,4 @@ Vendored copy of [obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsi
 - Skills: 7
 - Toggle: `SKILLPACK_OBSIDIAN=1` or `obsidian-skills` in `INSTALL_SKILLPACKS`
 
-Skills come from `plugins/obsidian/skills`. Plugin marketplace manifests are not copied. See [README_Skillpacks.md](../../README_Skillpacks.md) for bump steps.
+The full upstream tree is in [`upstream/`](upstream/), excluding only `.git`. Skills live at `plugins/obsidian/skills`. [`UPSTREAM_FILES.txt`](UPSTREAM_FILES.txt) lists every vendored path. `vps-skillpacks.sh` copies only directories that contain `SKILL.md` into harness skill directories. Other upstream files stay in this pack and in `/usr/local/share/vpssetup/skillpacks/obsidian-skills`. See [README_Skillpacks.md](../../README_Skillpacks.md) for bump steps.

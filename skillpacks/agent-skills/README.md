@@ -7,4 +7,4 @@ Vendored copy of [addyosmani/agent-skills](https://github.com/addyosmani/agent-s
 - Skills: 26
 - Toggle: `SKILLPACK_AGENT_SKILLS=1` or `agent-skills` in `INSTALL_SKILLPACKS`
 
-Skill directories sit at the pack root so `vps-skillpacks.sh` can copy them the same way as `icsds-core`. Shared `references/`, `agents/`, and `commands/` are kept beside the skills. See [README_Skillpacks.md](../../README_Skillpacks.md) for bump steps.
+The full upstream tree is in [`upstream/`](upstream/), excluding only `.git`. [`UPSTREAM_FILES.txt`](UPSTREAM_FILES.txt) lists every vendored path. `vps-skillpacks.sh` copies only directories that contain `SKILL.md` into harness skill directories. Other upstream files stay in this pack and in `/usr/local/share/vpssetup/skillpacks/agent-skills`. See [README_Skillpacks.md](../../README_Skillpacks.md) for bump steps.
