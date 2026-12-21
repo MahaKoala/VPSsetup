@@ -7,10 +7,27 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "#")
+# Upstream skill copies keep example links and plugin-root placeholders.
+# Pack README.md files written for this repository are still checked.
+VENDORED_UPSTREAM_PACKS = {
+    "agent-skills",
+    "security-audit",
+    "obsidian-skills",
+    "elephant-goldfish",
+    "pstack",
+}
 
 missing = []
 for path in sorted(ROOT.rglob("*.md")):
-    if any(part.startswith(".") for part in path.relative_to(ROOT).parts):
+    rel = path.relative_to(ROOT)
+    if any(part.startswith(".") for part in rel.parts):
+        continue
+    if (
+        len(rel.parts) >= 2
+        and rel.parts[0] == "skillpacks"
+        and rel.parts[1] in VENDORED_UPSTREAM_PACKS
+        and not (len(rel.parts) == 3 and rel.parts[2] == "README.md")
+    ):
         continue
     text = path.read_text(encoding="utf-8")
     for raw in LINK.findall(text):

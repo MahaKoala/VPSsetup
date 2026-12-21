@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Install third-party skillpacks for the harnesses the operator selected.
 # mattpocock/skills (MIT), affaan-m/ecc (MIT), and msitarzewski/agency-agents (MIT).
-# Off unless the flag, INSTALL_SKILLPACKS, or a preset enables them.
+# Vendored packs, including the pinned upstream copies under skillpacks/, install
+# from this repository. Off unless the flag, INSTALL_SKILLPACKS, or a preset enables them.
 set -Eeuo pipefail
 
 [[ $EUID -eq 0 ]] || { echo "Must run as root" >&2; exit 1; }
@@ -12,6 +13,8 @@ skill_flag_names=(
     ECC_REF ECC_CLAUDE_HOOKS SKILLPACK_AGENCY AGENCY_AGENTS_REF
     SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS
     SKILLPACK_DESIGN VPS_DESIGN_SKILLS
+    SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN
+    SKILLPACK_EGM SKILLPACK_PSTACK
     INSTALL_CLAUDE_CODE INSTALL_CODEX INSTALL_GEMINI_CLI
     INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_VIBECODE_CRUSH INSTALL_TMUXAI
     TMUXAI_SKILLS_ENABLED
@@ -62,6 +65,11 @@ fi
 : "${WSHOBSON_PLUGINS:=starter}"
 : "${SKILLPACK_DESIGN:=0}"
 : "${VPS_DESIGN_SKILLS:=none}"
+: "${SKILLPACK_AGENT_SKILLS:=0}"
+: "${SKILLPACK_SECURITY_AUDIT:=0}"
+: "${SKILLPACK_OBSIDIAN:=0}"
+: "${SKILLPACK_EGM:=0}"
+: "${SKILLPACK_PSTACK:=0}"
 : "${MATTPOCOCK_SKILLS_REF:=v1.3.2}"
 : "${ECC_REF:=v2.2.3}"
 : "${ECC_PROFILE:=core}"
@@ -425,9 +433,13 @@ install_vendored_skillpacks() {
             for dir in "${dirs[@]}"; do
                 vps_install_owned_skill "$pack" "$skill" "$dir" vendored || true
             done
-        done < <(find "$share/$pack" -mindepth 2 -maxdepth 2 -type f -name SKILL.md -printf '%h\n')
+        done < <(vps_vendored_pack_skill_dirs "$share/$pack")
     done
 }
+
+if declare -F vps_apply_vendored_upstream_flags >/dev/null 2>&1; then
+    vps_apply_vendored_upstream_flags
+fi
 
 if [[ -n "${INSTALL_SKILLPACKS:-}" ]]; then
     echo "=== vendored skillpacks: ${INSTALL_SKILLPACKS} ==="
