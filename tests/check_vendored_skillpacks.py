@@ -74,27 +74,30 @@ def fail(message: str) -> None:
 
 
 def tree_digest(pack_dir: Path) -> tuple[str, int]:
+    # Sort the finished rows. os.walk follows filesystem listing order, which
+    # differs between machines and made the recorded digest fail in CI.
     rows = []
     files = 0
     for dirpath, dirnames, filenames in os.walk(pack_dir, followlinks=False):
-        dirnames[:] = [name for name in dirnames if name != ".git"]
+        dirnames[:] = sorted(name for name in dirnames if name != ".git")
         base = Path(dirpath)
-        for name in sorted(dirnames):
+        for name in dirnames:
             path = base / name
             if path.is_symlink():
-                rel = str(path.relative_to(pack_dir))
+                rel = path.relative_to(pack_dir).as_posix()
                 rows.append(f"link {rel} {os.readlink(path)}")
         for name in sorted(filenames):
             if name == "UPSTREAM.json" and base == pack_dir:
                 continue
             path = base / name
-            rel = str(path.relative_to(pack_dir))
+            rel = path.relative_to(pack_dir).as_posix()
             if path.is_symlink():
                 rows.append(f"link {rel} {os.readlink(path)}")
             elif path.is_file():
                 digest = hashlib.sha256(path.read_bytes()).hexdigest()
                 rows.append(f"file {rel} {digest}")
                 files += 1
+    rows.sort()
     tree = hashlib.sha256(("\n".join(rows) + "\n").encode()).hexdigest()
     return tree, files
 
@@ -141,7 +144,10 @@ def main() -> int:
                 fail(f"{pack} is missing upstream path {marker}")
         digest, files = tree_digest(pack_dir)
         if digest != meta.get("tree_sha256"):
-            fail(f"{pack} tree_sha256 does not match the vendored files")
+            fail(
+                f"{pack} tree_sha256 does not match the vendored files "
+                f"(recorded {meta.get('tree_sha256')}, computed {digest})"
+            )
         if files != meta.get("file_count"):
             fail(f"{pack} file_count is {meta.get('file_count')}, found {files}")
         skills = list(pack_dir.rglob("SKILL.md"))
