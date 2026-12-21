@@ -88,10 +88,11 @@ in
 
     fail2ban.ignoreHosts = lib.mkOption {
       type = lib.types.listOf hostname;
-      default = [ ];
+      default = [ "jump.mahakoala.net" ];
       description = ''
         DNS names whose current A/AAAA addresses fail2ban ignores.
         A PTR match also has to forward-resolve to the same address.
+        Defaults to jump.mahakoala.net. Set the list empty to clear it.
       '';
     };
 

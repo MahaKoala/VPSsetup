@@ -10,13 +10,19 @@ let
   validKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA test";
   eval = extra: (flake.nixosConfigurations.vps.extendModules { modules = extra; }).config;
   base = flake.nixosConfigurations.vps.config;
-  withLogin = hash: keys: eval [{
-    services.tailscale.enable = lib.mkForce false;
-    services.cloudflared.enable = lib.mkForce false;
-    custom.networking.access = lib.mkForce "public";
-    users.users.admin.hashedPassword = lib.mkForce hash;
-    users.users.admin.openssh.authorizedKeys.keys = lib.mkForce keys;
-  }];
+  adminUser = base.custom.vps.adminUser;
+  publicLogin = user: hash: keys: [
+    {
+      services.tailscale.enable = lib.mkForce false;
+      services.cloudflared.enable = lib.mkForce false;
+      custom.networking.access = lib.mkForce "public";
+      users.users.${user} = {
+        hashedPassword = lib.mkForce hash;
+        openssh.authorizedKeys.keys = lib.mkForce keys;
+      };
+    }
+  ];
+  withLogin = hash: keys: eval (publicLogin adminUser hash keys);
   failed = cfg: lib.any (item: !item.assertion) cfg.assertions;
   names = map lib.getName base.environment.systemPackages;
   expect = [
@@ -24,14 +30,9 @@ let
     "gh" "lazygit" "jq" "python3" "nodejs"
   ];
   tuiTools = [ "bmon" "iftop" "vnstat" "bottom" "gping" "lsd" ];
-  tuiOff = eval [{
-    services.tailscale.enable = lib.mkForce false;
-    services.cloudflared.enable = lib.mkForce false;
-    custom.networking.access = lib.mkForce "public";
-    users.users.admin.hashedPassword = lib.mkForce validHash;
-    users.users.admin.openssh.authorizedKeys.keys = lib.mkForce [ validKey ];
+  tuiOff = eval (publicLogin adminUser validHash [ validKey ] ++ [{
     custom.vps.tuiTools.enable = lib.mkForce false;
-  }];
+  }]);
   tuiOffNames = map lib.getName tuiOff.environment.systemPackages;
   locked = eval [{ custom.vps.ssh.mode = lib.mkForce "locked"; }];
   tailnet = eval [{
@@ -55,9 +56,13 @@ let
       until = "2027-03-15";
     }];
   }];
+  optedOut = eval (publicLogin adminUser validHash [ validKey ] ++ [{
+    services.tailscale.enable = lib.mkForce false;
+    custom.vps.fail2ban.ignoreHosts = lib.mkForce [ ];
+  }]);
   valid = withLogin validHash [ validKey ];
   results = {
-    adminTrusted = builtins.elem "admin" base.nix.settings.trusted-users;
+    adminTrusted = builtins.elem adminUser base.nix.settings.trusted-users;
     rootTrusted = builtins.elem "root" base.nix.settings.trusted-users;
     signaturesRequired = base.nix.settings.require-sigs or true;
     configured = (builtins.tryEval valid.system.build.toplevel.drvPath).success;
@@ -78,9 +83,13 @@ let
     firewallOn = base.networking.firewall.enable;
     sshPortOpen = builtins.elem 22 base.networking.firewall.allowedTCPPorts;
     fail2banOn = base.services.fail2ban.enable;
+    tailscaleDefault = base.services.tailscale.enable;
     tailnetIgnored = builtins.elem "100.64.0.0/10" tailnet.services.fail2ban.ignoreIP
       && builtins.elem "fd7a:115c:a1e0::/48" tailnet.services.fail2ban.ignoreIP;
-    publicOmitsTailnet = !(builtins.elem "100.64.0.0/10" base.services.fail2ban.ignoreIP);
+    defaultTailnetIgnored = builtins.elem "100.64.0.0/10" base.services.fail2ban.ignoreIP
+      && builtins.elem "fd7a:115c:a1e0::/48" base.services.fail2ban.ignoreIP;
+    publicOmitsTailnet = !(builtins.elem "100.64.0.0/10" optedOut.services.fail2ban.ignoreIP)
+      && !(builtins.elem "fd7a:115c:a1e0::/48" optedOut.services.fail2ban.ignoreIP);
     tailnetFirewall = tailnet.networking.firewall.allowedTCPPorts == [ ]
       && builtins.elem "tailscale0" tailnet.networking.firewall.trustedInterfaces;
     tailnetAccessRequiresService = failed tailnetOnlyAccess;
@@ -89,10 +98,17 @@ let
       && upgrades.system.autoUpgrade.allowReboot == false;
     icsdsInstalled = icsds.environment.etc ? "vps/icsds";
     icsdsOffByDefault = !(base.environment.etc ? "vps/icsds");
+    defaultJumpHost = base.environment.etc."vps/fail2ban-ignore-hosts".text
+      == "jump.mahakoala.net\n";
     jumpHostRecorded = jump.environment.etc."vps/fail2ban-ignore-hosts".text
       == "jump.mahakoala.net\n";
     temporaryRecorded = lib.hasInfix "203.0.113.50 2027-03-15"
       temporary.environment.etc."vps/fail2ban-temporary.txt".text;
+    tailscaleOptOut = optedOut.services.tailscale.enable == false;
+    ignoreHostsOptOut = optedOut.environment.etc."vps/fail2ban-ignore-hosts".text == ""
+      && !(optedOut.services.fail2ban.jails.sshd.settings ? ignorecommand);
+    optOutBuilds = (builtins.tryEval optedOut.system.build.toplevel.drvPath).success;
+    configuredAdminAllowed = builtins.elem adminUser base.services.openssh.settings.AllowUsers;
     shellInit = lib.hasInfix "starship init bash" base.programs.bash.interactiveShellInit;
     packages = lib.all (name: builtins.elem name names) expect;
     tuiToolsDefault = lib.all (name: builtins.elem name names) tuiTools;

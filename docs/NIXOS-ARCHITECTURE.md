@@ -81,7 +81,7 @@ The admin user is in `wheel` and in `nix.settings.trusted-users`, together with 
 `networking.firewall` is default-deny on inbound traffic.
 
 - Public access opens the SSH port plus `firewall.allowedTCPPorts`.
-- With Tailscale enabled, the tailnet interface is trusted and UDP `41641` is open.
+- Tailscale is enabled by default (`tailscale.enable = true` in `settings.nix`). Set `tailscale.enable = false` to opt out. With Tailscale enabled, the tailnet interface is trusted and UDP `41641` is open. Deploying with Tailscale on requires `just bootstrap` and a `tailscale-auth-key` in `secrets/<hostname>.json`.
 - `access = "tailscale"` refuses to evaluate unless Tailscale is enabled, closes SSH on public interfaces, and trusts only `lo` and the Tailscale interface.
 
 ## fail2ban
@@ -92,7 +92,7 @@ The admin user is in `wheel` and in `nix.settings.trusted-users`, together with 
 
 `fail2ban.temporaryIgnoreIP` is a list of `{ address, until }`. `until` is a UTC `YYYY-MM-DD`. The address is ignored while today's date is strictly earlier than `until`. A daily timer rewrites `/etc/fail2ban/jail.d/99-vps-temporary.conf` with the permanent list plus any address that is still active, because a later jail file replaces `ignoreip` instead of appending. When every temporary address has expired, the file is removed and the declarative list remains.
 
-`fail2ban.ignoreHosts` is a list of DNS names. fail2ban's own hostname support resolves once at load, so this uses `ignorecommand` instead. An address is ignored only when it is a current A/AAAA record of one of those names, or its PTR is one of those names and that name forward-resolves back to the same address. DNS failures are not ignored. The list is empty in `settings.nix`. The Ubuntu installer on the other track defaults to `jump.mahakoala.net`; set `ignoreHosts` to that name, or to your own jump host, when you want the same behavior.
+`fail2ban.ignoreHosts` is a list of DNS names. fail2ban's own hostname support resolves once at load, so this uses `ignorecommand` instead. An address is ignored only when it is a current A/AAAA record of one of those names, or its PTR is one of those names and that name forward-resolves back to the same address. DNS failures are not ignored. The default list is `[ "jump.mahakoala.net" ]`, matching the Ubuntu installer. Replace that name, add more hosts, or set `ignoreHosts = [ ]` in `settings.nix` to clear the allow-list.
 
 ## Upgrades
 
