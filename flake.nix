@@ -48,7 +48,7 @@
             custom.vps.fail2ban.enable = lib.mkDefault (pick fail2ban "enable" true);
             custom.vps.fail2ban.ignoreIP = lib.mkDefault (pick fail2ban "ignoreIP" [ ]);
             custom.vps.fail2ban.temporaryIgnoreIP = lib.mkDefault (pick fail2ban "temporaryIgnoreIP" [ ]);
-            custom.vps.fail2ban.ignoreHosts = lib.mkDefault (pick fail2ban "ignoreHosts" [ ]);
+            custom.vps.fail2ban.ignoreHosts = lib.mkDefault (pick fail2ban "ignoreHosts" [ "jump.mahakoala.net" ]);
             custom.vps.autoUpgrade.enable = lib.mkDefault (pick autoUpgrade "enable" false);
             custom.vps.autoUpgrade.allowReboot = lib.mkDefault (pick autoUpgrade "allowReboot" false);
             custom.vps.autoUpgrade.dates = lib.mkDefault (pick autoUpgrade "dates" "04:15");
@@ -57,7 +57,7 @@
             custom.vps.devtools.enable = lib.mkDefault (pick devtools "enable" true);
             custom.vps.tuiTools.enable = lib.mkDefault (pick tuiTools "enable" true);
             custom.vps.icsds.enable = lib.mkDefault (pick icsds "enable" false);
-            services.tailscale.enable = lib.mkDefault (pick tailscale "enable" false);
+            services.tailscale.enable = lib.mkDefault (pick tailscale "enable" true);
             services.cloudflared.enable = lib.mkDefault (pick cloudflared "enable" false);
             services.cloudflared.tunnelId = lib.mkDefault (pick cloudflared "tunnelId" "");
             users.users.${adminUser} = {

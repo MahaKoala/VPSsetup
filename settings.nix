@@ -34,7 +34,10 @@
   # often /dev/vda. OVH may be /dev/sda or /dev/nvme0n1.
   diskDevice = "/dev/sda";
 
-  tailscale.enable = false;
+  # Tailscale is on by default. Set false to opt out.
+  # Enabling Tailscale requires `just bootstrap` and a tailscale-auth-key
+  # in secrets/<hostname>.json before deploy.
+  tailscale.enable = true;
 
   cloudflared = {
     enable = false;
@@ -59,9 +62,10 @@
     ];
     # Hostnames whose current A/AAAA addresses are ignored. A PTR counts
     # only when that name also forward-resolves to the same address.
-    # Example: [ "jump.example.net" ]
-    # The shell installer on the Ubuntu track defaults to jump.mahakoala.net.
+    # Default matches the Ubuntu installer jump host. Replace the name,
+    # add more hosts, or set ignoreHosts = [ ] to clear the allow-list.
     ignoreHosts = [
+      "jump.mahakoala.net"
     ];
   };
 
