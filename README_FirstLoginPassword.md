@@ -1,5 +1,7 @@
 # SSH-key-only accounts and optional first-login password prompt
 
+**Docs:** [Home](README.md) · [SSH keys](README_SSHIDscript.md) · [Troubleshooting](README_Troubleshooting.md)
+
 VPSsetup creates `$VPS_USER` with `useradd -m`. New accounts do **not** get a default password. A password-locked Linux account can still authenticate with authorized SSH public keys when OpenSSH is configured appropriately.
 
 ## Recommended default: SSH-key-only
@@ -29,3 +31,7 @@ sudo /usr/local/sbin/VerifyChecklist.sh
 ```
 
 The installer never generates or prints a default password. Keep Hetzner's console or another verified root session open until a new SSH-key login has been tested.
+
+---
+
+**Docs:** [Home](README.md) · [SSH keys](README_SSHIDscript.md) · [Sample run](README_SampleExperience.md) · [Troubleshooting](README_Troubleshooting.md)

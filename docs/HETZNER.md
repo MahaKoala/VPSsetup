@@ -1,10 +1,12 @@
 # Hetzner Cloud deployment and recovery
 
-This guide covers Ubuntu 24.04 on Hetzner, but VPSsetup uses the **same independent workers** on providers without cloud-init. Neither individual workers nor the one-line installer require cloud-init.
+**Docs:** [Home](../README.md) · [Installer](../README_SingleFileVPSinit.md) · [Troubleshooting](../README_Troubleshooting.md)
+
+This guide covers Hetzner, and VPSsetup uses the **same independent workers** on providers without cloud-init. Supported images are Ubuntu 20.04, 22.04, 24.04, 26.04 LTS and Debian 12, 13. Debian 11 is refused. Neither individual workers nor the one-line installer require cloud-init.
 
 ## Cloud-init installation
 
-1. Create the server with Ubuntu 24.04 and pre-register your public SSH key in Hetzner's SSH Keys section. Keep Hetzner's console available as a recovery path.
+1. Create the server with a supported Ubuntu or Debian image and pre-register your public SSH key in Hetzner's SSH Keys section. Keep Hetzner's console available as a recovery path.
 2. Open [cloud-init.yaml](../cloud-init.yaml). Set `VPS_USER`, `VPS_HOSTNAME`, `SSH_ID` and, if desired, `VPS_SETUP_REF` (a pinned Git SHA or reviewed tag is recommended).
 3. Copy the **entire file**, starting with `#cloud-config`, into Hetzner's Cloud config field. It must be smaller than **32 KiB**.
 4. Boot the VPS. Cloud-init writes `/etc/vps/bootstrap.env` and starts `/usr/local/sbin/hetzner-firstboot.sh`. That script fetches **the exact same** `vps-init.sh` used by the one-line installer.
@@ -22,14 +24,14 @@ Defaults: new admin user with **no password**, SSH public keys fetched and valid
 ## Generic provider without cloud-init
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh | sudo bash
+sudo env VPS_SETUP_REF=main bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh)"
 ```
 
 For unattended operation, specify at least one key source:
 
 ```bash
-sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 \
-  bash -c 'curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh | bash'
+sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 VPS_SETUP_REF=main \
+  bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh)"
 ```
 
 The installer downloads scripts to `/usr/local/sbin`. Each script can also be downloaded or rerun separately with `ENV_FILE=/etc/vps/bootstrap.env`.
@@ -105,3 +107,7 @@ The workers are intended to be re-runnable; review any custom UFW rules, SSH dro
 - Run `VerifyChecklist.sh` and review warnings.
 - Ensure DNS `A` / `AAAA` records for your chosen hostname are configured separately.
 - Never include long-lived auth keys in cloud-init; user-data is persisted on the server by cloud-init.
+
+---
+
+**Docs:** [Home](../README.md) · [Installer](../README_SingleFileVPSinit.md) · [Sample run](../README_SampleExperience.md) · [Troubleshooting](../README_Troubleshooting.md)

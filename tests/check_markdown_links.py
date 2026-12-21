@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Fail if a relative Markdown file link does not resolve."""
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+SKIP_PREFIXES = ("http://", "https://", "mailto:", "#")
+
+missing = []
+for path in sorted(ROOT.rglob("*.md")):
+    if any(part.startswith(".") for part in path.relative_to(ROOT).parts):
+        continue
+    text = path.read_text(encoding="utf-8")
+    for raw in LINK.findall(text):
+        target = raw.strip().split()[0].strip("<>")
+        if not target or target.startswith(SKIP_PREFIXES):
+            continue
+        file_part = target.split("#", 1)[0]
+        if not file_part:
+            continue
+        resolved = (path.parent / file_part).resolve()
+        try:
+            resolved.relative_to(ROOT.resolve())
+        except ValueError:
+            missing.append(f"{path.relative_to(ROOT)} -> {target} (escapes repo)")
+            continue
+        if not resolved.exists():
+            missing.append(f"{path.relative_to(ROOT)} -> {target}")
+
+if missing:
+    print("Broken relative Markdown links:", file=sys.stderr)
+    for item in missing:
+        print(f"  {item}", file=sys.stderr)
+    sys.exit(1)
+
+print("PASS: every relative Markdown file link resolves")

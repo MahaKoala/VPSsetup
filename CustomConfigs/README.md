@@ -1,4 +1,6 @@
-# Claude Code statusline (Ava's setup)
+# Claude Code statusline
+
+**Docs:** [Home](../README.md) · [Scripts](../README_VPSscripts.md) · [Troubleshooting](../README_Troubleshooting.md)
 
 Custom statusline for Claude Code showing:
 
@@ -73,3 +75,7 @@ The script honours `$CLAUDE_CONFIG_DIR` if set (otherwise uses `~/.claude`).
 
 - Designed for Claude Pro / Max plans (reads `rate_limits` from the statusline JSON).
 - The script's `budget`, `usage`, and `sync` subcommands use BSD/macOS `sed -i ''` syntax and won't work on Linux without modification — but those are only used for API-plan budget tracking and aren't relevant for Pro/Max users.
+
+---
+
+**Docs:** [Home](../README.md) · [Scripts](../README_VPSscripts.md) · [Troubleshooting](../README_Troubleshooting.md)

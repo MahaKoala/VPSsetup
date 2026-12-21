@@ -1,6 +1,25 @@
 # Third-party skillpacks
 
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Menu](README_InstallerMenu.md) · [ICSDS](README_ICSDS.md)
+
 Matt Pocock, ECC, The Agency, and wshobson/agents are off unless you turn them on in the installer menu, export the flag, or use a preset. `dev` enables Matt Pocock, The Agency, and wshobson with `WSHOBSON_PLUGINS=starter`. `full-ai` enables those plus ECC. Minimal, and a run with no preset, leave The Agency and wshobson off. `v1.3.0` is the current stable release and includes these packs.
+
+```mermaid
+flowchart LR
+    MENU[Installer menu or flags] --> PACK[vps-skillpacks.sh]
+    PACK --> MP[Matt Pocock]
+    PACK --> ECC[ECC checkout in /opt/vps]
+    PACK --> AG[The Agency]
+    PACK --> WS[wshobson/agents]
+    PACK --> DS[Design skills]
+    PACK --> CORE[icsds-core and vps-ops]
+    CORE --> HARNESS[Selected harness skill dirs]
+    MP --> HARNESS
+    ECC --> HARNESS
+    AG --> HARNESS
+    WS --> HARNESS
+    DS --> HARNESS
+```
 
 ```bash
 TAG=v1.3.0
@@ -117,3 +136,9 @@ Each included repo is pinned to a tag or a commit. The installer downloads that 
 |---|---|
 | Claude Code, Codex, Gemini, opencode, Crush | `design-<id>/` in that harness's skills directory. Codex and Gemini share `~/.agents/skills`. opencode uses its own skills directory only when those two are not selected. |
 | tmuxai | The same skill directory when tmuxai skills are enabled. Otherwise `SKILL.md` is knowledge-base context at `~/.config/tmuxai/kb/design-skills/<id>.md`. |
+
+`/opt/vps` stays mode `755` so the admin user can traverse the Node prefix and ECC checkouts. See [README_ICSDS.md](README_ICSDS.md) for the vendored agent context that is copied with the starter packs.
+
+---
+
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Menu](README_InstallerMenu.md) · [ICSDS](README_ICSDS.md) · [Scripts](README_VPSscripts.md)

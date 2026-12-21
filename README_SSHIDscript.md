@@ -1,5 +1,7 @@
 # SSHID public-key installation and rotation
 
+**Docs:** [Home](README.md) · [Passwords](README_FirstLoginPassword.md) · [Hetzner](docs/HETZNER.md)
+
 VPSsetup supports both the base `sshid.io/<id>` response and type-specific endpoints. SSH public keys are never passwords; the server cannot authenticate a client unless that client has the matching private key.
 
 ## Automatic bootstrap
@@ -63,3 +65,7 @@ Get-ChildItem "$env:USERPROFILE\.ssh\*.pub" | ForEach-Object { ssh-keygen -lf $_
 ```
 
 Compare fingerprints, not just key comments. A hardware-backed `ECDSA-SK` private-key stub and physical security key may be needed on the connecting workstation. See [Hetzner recovery](docs/HETZNER.md).
+
+---
+
+**Docs:** [Home](README.md) · [Passwords](README_FirstLoginPassword.md) · [Scripts](README_VPSscripts.md) · [Troubleshooting](README_Troubleshooting.md)

@@ -9,7 +9,8 @@
 *From bare root SSH to fully hardened, Tailscale-meshed, AI-tooled — in one command.*
 
 <img src="https://img.shields.io/github/last-commit/MahaKoala/VPSsetup?style=flat&logo=git&logoColor=white&color=0080ff" alt="last-commit">
-<img src="https://img.shields.io/badge/Ubuntu-24.04-E95420?style=flat&logo=ubuntu&logoColor=white" alt="Ubuntu 24.04">
+<img src="https://img.shields.io/badge/Ubuntu-20.04%20%7C%2022.04%20%7C%2024.04%20%7C%2026.04-E95420?style=flat&logo=ubuntu&logoColor=white" alt="Ubuntu LTS">
+<img src="https://img.shields.io/badge/Debian-12%20%7C%2013-A81D33?style=flat&logo=debian&logoColor=white" alt="Debian 12 and 13">
 <img src="https://img.shields.io/badge/Shell-Bash-4EAA25?style=flat&logo=gnu-bash&logoColor=white" alt="Bash">
 <img src="https://img.shields.io/badge/Tailscale-meshed-blueviolet?style=flat&logo=tailscale&logoColor=white" alt="Tailscale">
 <img src="https://img.shields.io/badge/Idempotent-yes-success?style=flat" alt="Idempotent">
@@ -20,31 +21,121 @@
 
 ---
 
+## One-command quickstart
+
+Supported hosts: **Ubuntu 20.04, 22.04, 24.04, 26.04 LTS** and **Debian 12, 13**. Debian 11 is refused.
+
+Interactive wizard (recommended on a TTY):
+
+```bash
+sudo env VPS_SETUP_REF=main bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh)"
+```
+
+Non-interactive one-liner (supply a public-key source first):
+
+```bash
+sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 VPS_SETUP_REF=main \
+  bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh)"
+```
+
+After the run, inspect saved bootstrap logs:
+
+```bash
+sudo /usr/local/sbin/vps-init.sh --report
+sudo /usr/local/sbin/vps-init.sh --list-runs
+sudo /usr/local/sbin/vps-init.sh --log /var/log/vps-bootstrap/latest.log
+```
+
+`vps-init.sh --report`, `--list-runs`, and `--log` call `VerifyChecklist.sh`. Colors honor `NO_COLOR`, `TERM=dumb`, non-TTY stdout, `FORCE_COLOR=1`, and `--no-color`. Pin production installs to a release tag; see [Path A](#path-a--one-line-installer-ubuntu-or-debian-cloud-init-not-required).
+
 ## 🗺️ At a glance
+
+### Repository and script dependency graph
+
+```mermaid
+flowchart TD
+    subgraph entry [Entrypoints]
+        INIT[vps-init.sh]
+        CI[cloud-init.yaml]
+        FR[firstrun.sh]
+    end
+    CI --> INIT
+    FR --> INIT
+    INIT --> LIB["lib/*.sh + bootstrap.env"]
+    LIB --> SWAP[vps-swap.sh]
+    SWAP --> BOOT[vps-bootstrap.sh]
+    BOOT --> HARD[vps-harden.sh]
+    HARD --> TOOLS[vps-tools.sh]
+    HARD --> SKILL[vps-skillpacks.sh]
+    HARD --> ICSDS[vps-icsds.sh]
+    HARD --> CRUSH[vps-vibecode-crush.sh]
+    HARD --> DS[vps-deepseek-superagent.sh]
+    HARD --> KEYS["addnew-sshid-key.sh and addupdate-sshid-key.sh"]
+    HARD --> LOCK[vps-finalize-lockdown.sh]
+    TOOLS --> VERIFY[VerifyChecklist.sh]
+    SKILL --> VERIFY
+    ICSDS --> VERIFY
+    CRUSH --> VERIFY
+    LOCK --> VERIFY
+```
+
+Workers stay standalone and idempotent. `vps-init.sh` downloads them; it does not embed copies.
+
+### Security and hardening lifecycle
 
 ```mermaid
 flowchart LR
-    A[Bare VPS<br/>provider gives you root] --> B{Deploy method}
-    B -->|cloud-init.yaml| C[Auto-runs on first boot]
-    B -->|firstrun.sh| D[Manual paste as root]
-    B -->|vps-init.sh| E[Interactive wizard]
-    C --> F
-    D --> F
-    E --> F
-    F["🧱 vps-bootstrap.sh<br/>user · SSH keys<br/>Homebrew · base tools"] --> G
-    G["🔒 vps-harden.sh<br/>UFW · fail2ban<br/>SSH lockdown · Tailscale"] --> H
-    H["🤖 vps-tools.sh<br/>Claude Code + statusline<br/>opencode · crush · ollama"] --> I
-    I["✅ VerifyChecklist.sh<br/>SSH · UFW · Tailscale<br/>per-tool PATH audit"]
+    A[Bare root SSH] --> B[Bootstrap user and keys]
+    B --> C[UFW default-deny + fail2ban + Tailscale]
+    C --> D[Confirm admin key login]
+    D --> E[Root SSH lockdown]
 ```
 
-The three worker scripts run sequentially and idempotently. Each step is independently re-runnable, and the whole pipeline is designed so a misconfigured run still leaves you with a working SSH session.
+The first harden pass keeps root key-login. `vps-finalize-lockdown.sh` sets `PermitRootLogin no` only after sshd records a public-key login for the admin user.
+
+### Branch and track comparison
+
+```mermaid
+flowchart TB
+    REPO[MahaKoala/VPSsetup]
+    REPO --> MAIN["main: Ubuntu and Debian installer"]
+    REPO --> PQC["main-pqc: post-quantum readiness"]
+    REPO --> NIX["main-nixos: declarative NixOS, no containers"]
+```
+
+| Track | Branch | What it is |
+|---|---|---|
+| Ubuntu / Debian | [`main`](https://github.com/MahaKoala/VPSsetup/tree/main) | This installer: swap, bootstrap, harden, optional tools |
+| Post-quantum readiness | [`main-pqc`](https://github.com/MahaKoala/VPSsetup/tree/main-pqc) | Same Ubuntu/Debian pipeline plus a read-only PQC checklist and [docs/PQC-ROADMAP.md](https://github.com/MahaKoala/VPSsetup/blob/main-pqc/docs/PQC-ROADMAP.md) |
+| Declarative NixOS | [`main-nixos`](https://github.com/MahaKoala/VPSsetup/tree/main-nixos) | Native NixOS modules and systemd units, no container runtime; see [docs/NIXOS-ARCHITECTURE.md](https://github.com/MahaKoala/VPSsetup/blob/main-nixos/docs/NIXOS-ARCHITECTURE.md) |
+
+### Documentation map
+
+```mermaid
+flowchart TB
+    HOME[README.md]
+    HOME --> INST[README_SingleFileVPSinit.md]
+    HOME --> SCR[README_VPSscripts.md]
+    HOME --> MENU[README_InstallerMenu.md]
+    HOME --> SAMP[README_SampleExperience.md]
+    HOME --> TRB[README_Troubleshooting.md]
+    HOME --> SK[README_Skillpacks.md]
+    HOME --> IC[README_ICSDS.md]
+    HOME --> CR[README_VibecodeCrush.md]
+    HOME --> SSH[README_SSHIDscript.md]
+    HOME --> PW[README_FirstLoginPassword.md]
+    HOME --> HZ[docs/HETZNER.md]
+    HOME --> SL[CustomConfigs/README.md]
+    HOME --> ICS[icsds/README.md]
+```
 
 ---
 
 ## 📑 Table of Contents
 
+- [One-command quickstart](#one-command-quickstart)
 - [Quickstart](#-quickstart)
-  - [Path A — vps-init wizard (recommended)](#path-a--vps-init-wizard-recommended)
+  - [Path A — vps-init wizard (recommended)](#path-a--one-line-installer-ubuntu-or-debian-cloud-init-not-required)
   - [Path B — Manual / split files](#path-b--manual--split-files)
   - [Path C — Cloud-init providers](#path-c--cloud-init-providers)
   - [End-of-install report](#end-of-install-report-path-a-only)
@@ -66,9 +157,9 @@ The three worker scripts run sequentially and idempotently. Each step is indepen
 
 ## 🚀 Quickstart
 
-Operator guide for a brand-new Ubuntu 24.04 VPS where you can SSH in as `root` (the default state on Hetzner, DigitalOcean, Vultr, Linode, Contabo, OVH, RackNerd, Scaleway, etc.).
+Operator guide for a brand-new Ubuntu or Debian VPS where you can SSH in as `root` (the default state on Hetzner, DigitalOcean, Vultr, Linode, Contabo, OVH, RackNerd, Scaleway, etc.).
 
-Supported operating systems: **Ubuntu and Debian only.** A host is accepted when `ID` or `ID_LIKE` in `/etc/os-release` contains `ubuntu` or `debian`. Tested versions: Ubuntu 20.04, 22.04, and 24.04; Debian 12 and 13. Debian 11 is end of life (its package repositories return 404) and is not supported. Every other distribution is refused by the bootstrap OS check.
+Supported operating systems: **Ubuntu and Debian only.** A host is accepted when `ID` or `ID_LIKE` in `/etc/os-release` contains `ubuntu` or `debian`. Tested versions: Ubuntu 20.04, 22.04, 24.04, and 26.04 LTS; Debian 12 and 13. Debian 11 is end of life (its package repositories return 404) and is not supported. Every other distribution is refused by the bootstrap OS check. Official Docker Engine packages are installed only on Ubuntu 22.04, 24.04, and 26.04 and on Debian 12 and 13.
 
 > 💡 **First-time installer?** Read [README_SampleExperience.md](README_SampleExperience.md) alongside this — it walks through every wizard prompt with the actual output you should see, so you know what's normal vs. what indicates a problem. Failure paths are catalogued in [README_Troubleshooting.md](README_Troubleshooting.md).
 
@@ -86,7 +177,7 @@ You will want these in hand:
 
 `SSH_ID` defaults to `mahakoala` and `SSH_ID_TYPED_KEYS` defaults to `ED25519 ECDSA RSA` (a typed URL that 404s is only a warning). Bootstrap always installs the built-in `mahakoala-vps-access` public key and **adds** any `SSH_AUTHORIZED_KEYS` you set. Every line is checked with `ssh-keygen -lf`.
 
-`FAIL2BAN_IGNOREIP` defaults to `108.227.210.79` and `FAIL2BAN_IGNOREIP_UNTIL` defaults to `2027-03-15`. This repository is public, so that address is visible on purpose. Before the until date, fail2ban ignores it (plus localhost). On that date a daily job deletes that allow-list, reloads fail2ban, and removes itself. `FAIL2BAN_IGNORE_TAILNET` defaults to `1`: while Tailscale is enabled (`INSTALL_TAILSCALE`), fail2ban also permanently ignores the Tailscale ranges `100.64.0.0/10` and `fd7a:115c:a1e0::/48`. That file does not expire. Because a later `jail.d` file replaces `ignoreip` instead of appending, each file that sets it carries the full union, so the owner address is not dropped while both files exist, and the Tailscale ranges remain after the owner list expires. Set `FAIL2BAN_IGNORE_TAILNET=0` or `INSTALL_TAILSCALE=0` to remove the Tailscale file. `FAIL2BAN_IGNORE_HOSTS` defaults to `jump.mahakoala.net` (space-separated; empty disables). It is permanent and is not removed when the owner list expires. fail2ban resolves a hostname in `ignoreip` only once at load, so this uses `ignorecommand` (`/usr/local/sbin/vps-fail2ban-ignore-jump`) instead: the IP is ignored only when it is a current A/AAAA address of one of those names, or its PTR is one of those names and that name forward-resolves back to the same IP. DNS errors are not ignored. `VerifyChecklist.sh` prints `fail2ban-client get sshd ignoreip` and `ignorecommand`.
+`FAIL2BAN_IGNOREIP` is a temporary operator allow-list. `FAIL2BAN_IGNOREIP_UNTIL` is the expiry date (about 90 days from the default window). Before that date, fail2ban ignores the configured operator address plus localhost. On that date a daily job deletes that allow-list, reloads fail2ban, and removes itself. Override both values in `/etc/vps/bootstrap.env` for your own operator address. `FAIL2BAN_IGNORE_TAILNET` defaults to `1`: while Tailscale is enabled (`INSTALL_TAILSCALE`), fail2ban also permanently ignores the Tailscale ranges `100.64.0.0/10` and `fd7a:115c:a1e0::/48`. That file does not expire. Because a later `jail.d` file replaces `ignoreip` instead of appending, each file that sets it carries the full union, so the operator address is not dropped while both files exist, and the Tailscale ranges remain after the operator list expires. Set `FAIL2BAN_IGNORE_TAILNET=0` or `INSTALL_TAILSCALE=0` to remove the Tailscale file. `FAIL2BAN_IGNORE_HOSTS` defaults to `jump.mahakoala.net` (space-separated; empty disables). It is permanent and is not removed when the operator list expires. fail2ban resolves a hostname in `ignoreip` only once at load, so this uses `ignorecommand` (`/usr/local/sbin/vps-fail2ban-ignore-jump`) instead: the IP is ignored only when it is a current A/AAAA address of one of those names, or its PTR is one of those names and that name forward-resolves back to the same IP. DNS errors are not ignored. `VerifyChecklist.sh` prints `fail2ban-client get sshd ignoreip` and `ignorecommand`.
 
 ### Path A — one-line installer (Ubuntu or Debian, cloud-init not required)
 
@@ -175,16 +266,17 @@ See [Hetzner-specific setup and recovery instructions](docs/HETZNER.md).
 
 ### Logs and verification for all installation methods
 
-Workers append every run to `/var/log/vps-bootstrap.log`. `vps-bootstrap.sh` also writes `/var/log/vps-bootstrap/run-YYYYMMDD-HHMMSS.log` and points `/var/log/vps-bootstrap/latest.log` at that file. The Hetzner cloud-init wrapper also writes `/var/log/hetzner-firstboot.log`. The small portable installer prints stage markers and runs `VerifyChecklist.sh` interactively or when `RUN_VERIFY=1`; it does **not** embed or reproduce the worker scripts.
+Workers append every run to `/var/log/vps-bootstrap.log`. `vps-bootstrap.sh` also writes `/var/log/vps-bootstrap/run-YYYYMMDD-HHMMSS.log` and points `/var/log/vps-bootstrap/latest.log` at that file. Those run logs stay free of raw ANSI codes because workers write plain text and the installer disables color when stdout is not a TTY. The Hetzner cloud-init wrapper also writes `/var/log/hetzner-firstboot.log`. The small portable installer prints colorized stage markers on a TTY and runs `VerifyChecklist.sh` interactively or when `RUN_VERIFY=1`; it does **not** embed or reproduce the worker scripts.
 
 ```bash
 sudo /usr/local/sbin/VerifyChecklist.sh
-sudo /usr/local/sbin/VerifyChecklist.sh --report
-sudo /usr/local/sbin/VerifyChecklist.sh --list-runs
+sudo /usr/local/sbin/vps-init.sh --report
+sudo /usr/local/sbin/vps-init.sh --list-runs
+sudo /usr/local/sbin/vps-init.sh --log /var/log/vps-bootstrap/latest.log
 sudo tail -n 100 /var/log/vps-bootstrap/latest.log
 ```
 
-`VerifyChecklist.sh` reports separately on swap, SSH-key validity, password policy, SSH, UFW, Fail2Ban, Tailscale and optional developer tools. Read warnings carefully; a successful script exit is not proof that a client can actually connect through its private key.
+`VerifyChecklist.sh` reports separately on swap, SSH-key validity, password policy, SSH, UFW, Fail2Ban, Tailscale, TUI tools, optional Docker, `/opt/vps` Node/skillpack paths, and optional developer tools. When `INSTALL_TUI_TOOLS=0` or `INSTALL_DOCKER=0`, those sets are reported as intentionally disabled. `/opt/vps` is kept mode `755` and owned by root so the admin user can traverse Node and ECC checkouts. Read warnings carefully; a successful script exit is not proof that a client can actually connect through its private key.
 
 ---
 
@@ -374,15 +466,19 @@ For deeper coverage of failure modes, recovery commands, and how to read `Verify
 
 | File | Responsibility |
 |---|---|
-| [`vps-bootstrap.sh`](vps-bootstrap.sh) | Apt packages, default TUI tools, hostname, dynamic user, validated SSH public keys, optional Homebrew and opt-in password hook |
-| [`vps-harden.sh`](vps-harden.sh) | OpenSSH, UFW without reset, Fail2Ban, updates, sysctl and Tailscale installation/join; access policies are managed separately |
+| [`vps-bootstrap.sh`](vps-bootstrap.sh) | Apt packages, default TUI tools, optional Docker Engine, hostname, dynamic user, validated SSH public keys, optional Homebrew and opt-in password hook |
+| [`vps-harden.sh`](vps-harden.sh) | OpenSSH, UFW default-deny without reset, Fail2Ban, updates, sysctl and Tailscale installation/join; access policies are managed separately |
+| [`vps-finalize-lockdown.sh`](vps-finalize-lockdown.sh) | After a confirmed admin key login, sets `PermitRootLogin no` and drops root from `AllowUsers` |
 | [`vps-tools.sh`](vps-tools.sh) | Optional full AI tool suite (Claude, OpenCode, Crush, Codex, tmuxai, Ollama) |
+| [`vps-skillpacks.sh`](vps-skillpacks.sh) | Optional skillpacks; see [README_Skillpacks.md](README_Skillpacks.md) |
+| [`vps-icsds.sh`](vps-icsds.sh) | Optional ICSDS agent context; see [README_ICSDS.md](README_ICSDS.md) |
 | [`vps-vibecode-crush.sh`](vps-vibecode-crush.sh) | **Optional standalone Crush setup:** providers, MCP/LSP profiles and slash commands |
 | [`vps-deepseek-superagent.sh`](vps-deepseek-superagent.sh) | **Experimental, explicit opt-in:** stage the research prototype source; never run it automatically |
-| [`VerifyChecklist.sh`](VerifyChecklist.sh) | Post-install audit. `--quiet` for cron, `--report` for the latest run tally plus prior runs, `--log` to select a run, `--list-runs` to list saved runs |
+| [`VerifyChecklist.sh`](VerifyChecklist.sh) | Post-install audit. `--quiet` for cron, `--report` for the latest run tally plus prior runs, `--log` to select a run, `--list-runs` to list saved runs, `--no-color` to disable ANSI |
 | [`vps-swap.sh`](vps-swap.sh) | RAM-aware swap setup, independent of cloud-init |
 | [`firstrun.sh`](firstrun.sh) | Compatibility launcher for the portable one-line installer |
-| [`vps-init.sh`](vps-init.sh) | Small provider-neutral installer: saves config, downloads the standalone workers and runs them |
+| [`vps-init.sh`](vps-init.sh) | Small provider-neutral installer: saves config, downloads the standalone workers and runs them. `--report`, `--list-runs`, and `--log` forward to the checklist |
+| [`lib/vps-ui.sh`](lib/vps-ui.sh) | Shared ANSI helpers. `vps-init.sh` also carries an inline fallback for the first lines of a `curl` install |
 
 ### Helper scripts
 
@@ -411,6 +507,8 @@ For deeper coverage of failure modes, recovery commands, and how to read `Verify
 /var/log/vps-bootstrap.log         # cumulative log, append-only
 /var/log/vps-bootstrap/latest.log  # symlink to the current bootstrap run
 /var/log/vps-bootstrap/run-*.log   # one file per bootstrap run
+/opt/vps                           # mode 755; Node prefix and ECC checkouts
+/usr/local/lib/vpssetup/           # menu, skillpack, and UI helpers
 /home/<user>/.vps-shell.sh         # sentinel: aliases, tool init, hook source
 /home/<user>/.firstlogin-passwd.sh # one-shot password prompt
 /home/<user>/.password_set         # appears once user has set a password
@@ -491,14 +589,20 @@ These are deliberately *not* automated in the scripts above because they require
 
 | Doc | What it covers |
 |---|---|
-| [README_SampleExperience.md](README_SampleExperience.md) | Walkthrough of every interactive `vps-init.sh` prompt with expected output. Read alongside Quickstart on first install |
+| [README_SampleExperience.md](README_SampleExperience.md) | Walkthrough of every interactive `vps-init.sh` prompt with expected output |
 | [README_Troubleshooting.md](README_Troubleshooting.md) | Deep-dive failure modes, recovery commands, expected `VerifyChecklist.sh` output |
-| [README_VPSscripts.md](README_VPSscripts.md) | Per-script overview of `vps-bootstrap.sh` / `vps-harden.sh` / `vps-tools.sh` and design constraints |
+| [README_VPSscripts.md](README_VPSscripts.md) | Per-script overview and design constraints |
 | [README_SingleFileVPSinit.md](README_SingleFileVPSinit.md) | One-line installation and standalone worker usage |
-| [README_SSHIDscript.md](README_SSHIDscript.md) | `addnew-sshid-key.sh` / `addupdate-sshid-key.sh` — adding sshid.io keys post-bootstrap |
+| [README_InstallerMenu.md](README_InstallerMenu.md) | whiptail / numbered installer menu and presets |
+| [README_Skillpacks.md](README_Skillpacks.md) | Optional Matt Pocock, ECC, Agency, wshobson, and design skillpacks |
+| [README_ICSDS.md](README_ICSDS.md) | ICSDS agent context install and harness adapters |
+| [README_SSHIDscript.md](README_SSHIDscript.md) | `addnew-sshid-key.sh` / `addupdate-sshid-key.sh` |
 | [README_FirstLoginPassword.md](README_FirstLoginPassword.md) | SSH-key-only default and optional password prompt |
-| [README_VibecodeCrush.md](README_VibecodeCrush.md) | ✨ Optional Crush worker, provider matrix, MCP and LSP profiles |
-| [CustomConfigs/README.md](CustomConfigs/README.md) | Claude Code statusline bundle — install script, customization, deps |
+| [README_VibecodeCrush.md](README_VibecodeCrush.md) | Optional Crush worker, provider matrix, MCP and LSP profiles |
+| [CustomConfigs/README.md](CustomConfigs/README.md) | Claude Code statusline bundle |
+| [docs/HETZNER.md](docs/HETZNER.md) | Hetzner cloud-init and recovery |
+| [icsds/README.md](icsds/README.md) | Vendored ICSDS tree |
+| [icsds/AGENTS.md](icsds/AGENTS.md) | Generic VPS agent guide installed to `/etc/vps/icsds` |
 
 ---
 
@@ -513,6 +617,8 @@ Issues and pull requests welcome at <https://github.com/MahaKoala/VPSsetup>.
 <div align="center">
 
 <sub>Built for self-hosted infrastructure. Lockout-safe. Idempotent. Designed to be re-run.</sub>
+
+**Docs:** [Installer](README_SingleFileVPSinit.md) · [Scripts](README_VPSscripts.md) · [Menu](README_InstallerMenu.md) · [Sample run](README_SampleExperience.md) · [Skillpacks](README_Skillpacks.md) · [ICSDS](README_ICSDS.md) · [Crush](README_VibecodeCrush.md) · [SSH keys](README_SSHIDscript.md) · [Passwords](README_FirstLoginPassword.md) · [Troubleshooting](README_Troubleshooting.md) · [Hetzner](docs/HETZNER.md) · [Statusline](CustomConfigs/README.md)
 
 <br>
 

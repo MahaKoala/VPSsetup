@@ -1,17 +1,20 @@
 # Sample Experience — portable VPSsetup (current)
 
-This walkthrough illustrates the **current shared-worker installer** rather than the previous embedded 70 KB wizard. Command output is illustrative; the exact hostname and keys depend on your configuration.
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Troubleshooting](README_Troubleshooting.md)
+
+This walkthrough illustrates the **current shared-worker installer** rather than the previous embedded 70 KB wizard. Command output is illustrative; the exact hostname and keys depend on your configuration. Supported hosts are Ubuntu 20.04, 22.04, 24.04, 26.04 LTS and Debian 12, 13.
 
 ## Entry point A — Hetzner cloud-init
 
-1. Create a Hetzner Ubuntu 24.04 VPS, selecting a known-good public SSH key.
+1. Create a Hetzner VPS on a supported Ubuntu or Debian image, selecting a known-good public SSH key.
 2. Open [cloud-init.yaml](cloud-init.yaml) and set `VPS_USER`, `VPS_HOSTNAME` and `SSH_ID`.
 3. Copy the whole file (starting `#cloud-config`) into Hetzner's Cloud config field.
 4. Boot; the wrapper downloads `vps-init.sh` and the shared workers.
 
 ```text
+======== VPSsetup installer ========
 === VPSsetup: main ===
-Downloading shared standalone worker scripts
+[INFO] Downloading shared standalone worker scripts
 === Stage 1: dynamic swap ===
 [swap] RAM=3806MB; creating 1903MB at /swapfile
 === Stage 2: OS packages, user, SSH keys ===
@@ -19,8 +22,10 @@ Downloading shared standalone worker scripts
   + valid key from sshid.io/mahakoala
 === Stage 3: SSH, UFW, Tailscale, security ===
 === Stage 5: verification ===
-=== VPSsetup finished ===
+[OK] VPSsetup finished
 ```
+
+On a TTY the installer colorizes those banners. Logs and non-TTY output stay plain.
 
 The exact RAM number is read from `/proc/meminfo`; it is **not hardcoded**. If an endpoint such as `sshid.io/mahakoala/RSA` returns non-key data, the bootstrap ignores invalid content and retains existing valid keys.
 
@@ -29,7 +34,7 @@ The exact RAM number is read from `/proc/meminfo`; it is **not hardcoded**. If a
 Log in as root in the provider console, then:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh | sudo bash
+sudo env VPS_SETUP_REF=main bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh)"
 ```
 
 The installer asks for an admin username, SSH key source, optional hostname, Tailscale authentication, and optional Homebrew/AI packages. It creates `/etc/vps/bootstrap.env` and downloads the same workers used by Hetzner.
@@ -37,8 +42,8 @@ The installer asks for an admin username, SSH key source, optional hostname, Tai
 For noninteractive operation:
 
 ```bash
-sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 \
-  bash -c 'curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh | bash'
+sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 VPS_SETUP_REF=main \
+  bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh)"
 ```
 
 ## Validate SSH-key-only login
@@ -83,6 +88,10 @@ sudo /usr/local/sbin/vps-tools.sh
 sudo /usr/local/sbin/VerifyChecklist.sh
 ```
 
-There is no cloud-init requirement for those commands. Logs append to `/var/log/vps-bootstrap.log`, and each bootstrap run also has a file under `/var/log/vps-bootstrap/` with `latest.log` pointing at the current one. Hetzner's cloud-init wrapper also logs to `/var/log/hetzner-firstboot.log`.
+There is no cloud-init requirement for those commands. Logs append to `/var/log/vps-bootstrap.log`, and each bootstrap run also has a file under `/var/log/vps-bootstrap/` with `latest.log` pointing at the current one. After install, run `sudo /usr/local/sbin/vps-init.sh --report` or `--list-runs`. Hetzner's cloud-init wrapper also logs to `/var/log/hetzner-firstboot.log`. Default TUI tools are `bmon`, `iftop`, `vnstat`, `btm`, `gping`, and `lsd` unless `INSTALL_TUI_TOOLS=0`.
 
 For troubleshooting and recovery, see [the Hetzner deployment guide](docs/HETZNER.md) and [README_Troubleshooting.md](README_Troubleshooting.md).
+
+---
+
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Menu](README_InstallerMenu.md) · [Troubleshooting](README_Troubleshooting.md) · [Hetzner](docs/HETZNER.md)

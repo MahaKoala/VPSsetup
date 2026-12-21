@@ -1,6 +1,22 @@
 # VPSsetup scripts and architecture
 
-**One pipeline, three entry points** for Ubuntu and Debian only. Tested: Ubuntu 20.04, 22.04, and 24.04; Debian 12 and 13. Debian 11 is end of life (its package repositories return 404) and is not supported. Other distributions are refused.
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Menu](README_InstallerMenu.md) · [Troubleshooting](README_Troubleshooting.md)
+
+**One pipeline, three entry points** for Ubuntu and Debian only. Tested: Ubuntu 20.04, 22.04, 24.04, and 26.04 LTS; Debian 12 and 13. Debian 11 is end of life (its package repositories return 404) and is not supported. Other distributions are refused.
+
+```mermaid
+flowchart TD
+    INIT[vps-init.sh] --> LIB["lib/*.sh and bootstrap.env"]
+    CI[cloud-init.yaml] --> INIT
+    FR[firstrun.sh] --> INIT
+    LIB --> SWAP[vps-swap.sh]
+    SWAP --> BOOT[vps-bootstrap.sh]
+    BOOT --> HARD[vps-harden.sh]
+    HARD --> OPT[optional workers]
+    OPT --> VERIFY[VerifyChecklist.sh]
+    HARD --> LOCK[vps-finalize-lockdown.sh]
+    LOCK --> VERIFY
+```
 
 | Entry point | Purpose |
 |---|---|
@@ -25,7 +41,7 @@ sudo /usr/local/sbin/VerifyChecklist.sh
 | Worker | Responsibility |
 |---|---|
 | `vps-swap.sh` | 50% of detected RAM by default; bounded, disk-space-aware, preserves existing swap |
-| `vps-bootstrap.sh` | Installs base packages, creates configurable user, fetches and validates keys, optional Homebrew |
+| `vps-bootstrap.sh` | Installs base packages, default TUI tools, optional Docker Engine, creates configurable user, fetches and validates keys, optional Homebrew |
 | `vps-harden.sh` | Enforces effective OpenSSH configuration, keeps root key-login until the new user has logged in, manages project UFW rules without resetting unrelated ones, Fail2Ban, updates, sysctl, Tailscale |
 | `vps-finalize-lockdown.sh` | After sshd records a key login for the new user, sets `PermitRootLogin no`, drops root from `AllowUsers`, checks `sshd -t`, reloads ssh, and disables its timer |
 | `vps-tools.sh` | Optional complete AI/dev suite; use `INSTALL_TOOLS=1` |
@@ -41,7 +57,7 @@ All defaults are defined in [`bootstrap.env`](bootstrap.env). Particularly impor
 
 - `VPS_USER` and `VPS_HOSTNAME` set user and optional explicit FQDN.
 - `SSH_ID` defaults to `mahakoala`. `SSH_ID_TYPED_KEYS` defaults to `ED25519 ECDSA RSA` (typed fetches warn on 404). `SSH_GH_USER` is optional. `SSH_AUTHORIZED_KEYS` adds extra keys; bootstrap always also installs the built-in `mahakoala-vps-access` key and validates every line with `ssh-keygen -lf`.
-- `FAIL2BAN_IGNOREIP` defaults to `108.227.210.79` (this repository is public, so that address is visible on purpose). `FAIL2BAN_IGNOREIP_UNTIL` defaults to `2027-03-15`. Before that date, harden writes a fail2ban `ignoreip` jail that also keeps localhost. On that date a daily timer or cron job deletes that jail, reloads fail2ban, and removes itself. `FAIL2BAN_IGNORE_TAILNET` defaults to `1` and, while `INSTALL_TAILSCALE` is on, writes a separate non-expiring jail for `100.64.0.0/10` and `fd7a:115c:a1e0::/48`. Later `jail.d` files replace `ignoreip`, so each file carries the full union. After the owner date, the Tailscale ranges stay. `FAIL2BAN_IGNORE_TAILNET=0` or `INSTALL_TAILSCALE=0` removes the Tailscale file. `FAIL2BAN_IGNORE_HOSTS` defaults to `jump.mahakoala.net` (space-separated; empty disables) and is also permanent. It is an `ignorecommand`, not an `ignoreip` hostname: the helper ignores an IP only when it is a current A/AAAA record, or the PTR name is one of those hosts and forward-confirms back to that IP.
+- `FAIL2BAN_IGNOREIP` is a temporary operator allow-list. `FAIL2BAN_IGNOREIP_UNTIL` expires that list after about 90 days. Before that date, harden writes a fail2ban `ignoreip` jail that also keeps localhost. On that date a daily timer or cron job deletes that jail, reloads fail2ban, and removes itself. Override both values for your own operator address. `FAIL2BAN_IGNORE_TAILNET` defaults to `1` and, while `INSTALL_TAILSCALE` is on, writes a separate non-expiring jail for `100.64.0.0/10` and `fd7a:115c:a1e0::/48`. Later `jail.d` files replace `ignoreip`, so each file carries the full union. After the operator date, the Tailscale ranges stay. `FAIL2BAN_IGNORE_TAILNET=0` or `INSTALL_TAILSCALE=0` removes the Tailscale file. `FAIL2BAN_IGNORE_HOSTS` defaults to `jump.mahakoala.net` (space-separated; empty disables) and is also permanent. It is an `ignorecommand`, not an `ignoreip` hostname: the helper ignores an IP only when it is a current A/AAAA record, or the PTR name is one of those hosts and forward-confirms back to that IP.
 - `FIRST_LOGIN_PASSWORD_PROMPT=0` means a **new** admin has no preset password and no first-login prompt. Password auth over SSH is disabled separately.
 - `SWAP_MODE=auto`, `SWAP_PERCENT=50`, `SWAP_MIN_MB=512`, `SWAP_MAX_MB=4096` and disk reserve control swap on any RAM size.
 - `INSTALL_BREW=0`, `INSTALL_TOOLS=0`, `INSTALL_VIBECODE_CRUSH=0`: optional AI tool installations are opt-in.
@@ -62,11 +78,21 @@ All defaults are defined in [`bootstrap.env`](bootstrap.env). Particularly impor
 5. **Secrets:** Cloud-init user-data is persisted in `/var/lib/cloud`. Do not commit or paste persistent auth keys, private keys, API tokens, or registry credentials.
 6. **Tailscale permissions:** [`tailscale.json`](tailscale.json) is an *example*. It requires a `tag:vps` device and network TCP/22 grant plus SSH authorization. It must be applied in the Tailscale admin console separately.
 
+`/opt/vps` is mode `755` so the admin user can run Node and ECC from that prefix. Per-run logs live in `/var/log/vps-bootstrap/run-*.log` with `latest.log` pointing at the current run. `vps-init.sh --report`, `--list-runs`, and `--log` forward to `VerifyChecklist.sh`.
+
 ## Related guides
 
+- [Home](README.md)
 - [One-line installer](README_SingleFileVPSinit.md)
+- [Installer menu](README_InstallerMenu.md)
+- [Skillpacks](README_Skillpacks.md)
+- [ICSDS](README_ICSDS.md)
 - [Modular Crush providers and profiles](README_VibecodeCrush.md)
 - [Hetzner setup and recovery](docs/HETZNER.md)
 - [SSHID helper scripts](README_SSHIDscript.md)
 - [Password policy](README_FirstLoginPassword.md)
 - [Troubleshooting](README_Troubleshooting.md)
+
+---
+
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Menu](README_InstallerMenu.md) · [Skillpacks](README_Skillpacks.md) · [Troubleshooting](README_Troubleshooting.md)
