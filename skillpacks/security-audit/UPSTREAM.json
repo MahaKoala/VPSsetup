@@ -1,0 +1,11 @@
+{
+  "pack": "security-audit",
+  "pack_version": "v1.0.0",
+  "upstream_url": "https://github.com/cloudflare/security-audit-skill",
+  "upstream_subdir": "",
+  "upstream_commit": "ff8913ca900023b4b50b7d0db54fb9c321d7d29f",
+  "upstream_tag": "",
+  "license": "MIT",
+  "skill_count": 1,
+  "vendored_date": "2026-12-21"
+}

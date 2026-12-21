@@ -1,0 +1,11 @@
+{
+  "pack": "pstack",
+  "pack_version": "0.15.51",
+  "upstream_url": "https://github.com/cursor/plugins",
+  "upstream_subdir": "pstack",
+  "upstream_commit": "6e5454d3122958dd6a90e7299668a37cf2440ec3",
+  "upstream_tag": "",
+  "license": "MIT",
+  "skill_count": 63,
+  "vendored_date": "2026-12-21"
+}

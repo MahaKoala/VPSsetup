@@ -127,7 +127,33 @@ flowchart TB
     HOME --> HZ[docs/HETZNER.md]
     HOME --> SL[CustomConfigs/README.md]
     HOME --> ICS[icsds/README.md]
+    SK --> VER[skillpacks/VERSIONS.tsv]
 ```
+
+Vendored upstream skillpacks install from this repository. Pins are in [`skillpacks/VERSIONS.tsv`](skillpacks/VERSIONS.tsv).
+
+```mermaid
+flowchart LR
+    SHARE[skillpacks vendored trees] --> INSTALL[vps-skillpacks.sh]
+    INSTALL --> AS[agent-skills]
+    INSTALL --> SA[security-audit]
+    INSTALL --> OB[obsidian-skills]
+    INSTALL --> EG[elephant-goldfish]
+    INSTALL --> PS[pstack]
+    AS --> HARNESS[Selected harness skill dirs]
+    SA --> HARNESS
+    OB --> HARNESS
+    EG --> HARNESS
+    PS --> HARNESS
+```
+
+| Pack | Flag | Pin |
+|---|---|---|
+| `agent-skills` | `SKILLPACK_AGENT_SKILLS=1` | addyosmani/agent-skills `0.6.20` `6d9652ef3c1d10676d2bd61284e66c86cd3c6b41` |
+| `security-audit` | `SKILLPACK_SECURITY_AUDIT=1` | cloudflare/security-audit-skill `ff8913ca900023b4b50b7d0db54fb9c321d7d29f` |
+| `obsidian-skills` | `SKILLPACK_OBSIDIAN=1` | obsidianmd/obsidian-skills `43d0e1faa2c671b07264cfd5e2406d6f5745eba5` |
+| `elephant-goldfish` | `SKILLPACK_EGM=1` | google/elephant-goldfish-model `636786c9706f999006deaf9d729e50580b3ae885` |
+| `pstack` | `SKILLPACK_PSTACK=1` | cursor/plugins `pstack` `6e5454d3122958dd6a90e7299668a37cf2440ec3` |
 
 ---
 
@@ -183,7 +209,7 @@ You will want these in hand:
 
 The one-line installer downloads the **shared** worker scripts, then runs swap, bootstrap, hardening, and optional tools. Unlike the old design, `vps-init.sh` does **not** embed separate worker copies.
 
-Releases are semver tags. Pin installs to a tag instead of `main`. `v1.3.0` is the current stable release. It includes the installer menu, ICSDS agent context, the Matt Pocock and ECC skillpacks, and optional skillpacks that stay off until you select them: The Agency (`msitarzewski/agency-agents`, MIT), the wshobson/agents plugin marketplace (MIT, starter plugins by default), and a design-skills pack whose individual skills start unchecked. See [skillpacks](README_Skillpacks.md).
+Releases are semver tags. Pin installs to a tag instead of `main`. `v1.3.0` is the current stable release. It includes the installer menu, ICSDS agent context, the Matt Pocock and ECC skillpacks, and optional skillpacks that stay off until you select them: The Agency (`msitarzewski/agency-agents`, MIT), the wshobson/agents plugin marketplace (MIT, starter plugins by default), a design-skills pack whose individual skills start unchecked, and five vendored upstream packs (`agent-skills`, `security-audit`, `obsidian-skills`, `elephant-goldfish`, and `pstack`) pinned in `skillpacks/VERSIONS.tsv`. See [skillpacks](README_Skillpacks.md).
 
 ```bash
 TAG=v1.3.0
@@ -470,7 +496,7 @@ For deeper coverage of failure modes, recovery commands, and how to read `Verify
 | [`vps-harden.sh`](vps-harden.sh) | OpenSSH, UFW default-deny without reset, Fail2Ban, updates, sysctl and Tailscale installation/join; access policies are managed separately |
 | [`vps-finalize-lockdown.sh`](vps-finalize-lockdown.sh) | After a confirmed admin key login, sets `PermitRootLogin no` and drops root from `AllowUsers` |
 | [`vps-tools.sh`](vps-tools.sh) | Optional full AI tool suite (Claude, OpenCode, Crush, Codex, tmuxai, Ollama) |
-| [`vps-skillpacks.sh`](vps-skillpacks.sh) | Optional skillpacks; see [README_Skillpacks.md](README_Skillpacks.md) |
+| [`vps-skillpacks.sh`](vps-skillpacks.sh) | Optional skillpacks, including vendored upstream copies; see [README_Skillpacks.md](README_Skillpacks.md) |
 | [`vps-icsds.sh`](vps-icsds.sh) | Optional ICSDS agent context; see [README_ICSDS.md](README_ICSDS.md) |
 | [`vps-vibecode-crush.sh`](vps-vibecode-crush.sh) | **Optional standalone Crush setup:** providers, MCP/LSP profiles and slash commands |
 | [`vps-deepseek-superagent.sh`](vps-deepseek-superagent.sh) | **Experimental, explicit opt-in:** stage the research prototype source; never run it automatically |
@@ -594,7 +620,7 @@ These are deliberately *not* automated in the scripts above because they require
 | [README_VPSscripts.md](README_VPSscripts.md) | Per-script overview and design constraints |
 | [README_SingleFileVPSinit.md](README_SingleFileVPSinit.md) | One-line installation and standalone worker usage |
 | [README_InstallerMenu.md](README_InstallerMenu.md) | whiptail / numbered installer menu and presets |
-| [README_Skillpacks.md](README_Skillpacks.md) | Optional Matt Pocock, ECC, Agency, wshobson, and design skillpacks |
+| [README_Skillpacks.md](README_Skillpacks.md) | Optional Matt Pocock, ECC, Agency, wshobson, design, and vendored upstream skillpacks |
 | [README_ICSDS.md](README_ICSDS.md) | ICSDS agent context install and harness adapters |
 | [README_SSHIDscript.md](README_SSHIDscript.md) | `addnew-sshid-key.sh` / `addupdate-sshid-key.sh` |
 | [README_FirstLoginPassword.md](README_FirstLoginPassword.md) | SSH-key-only default and optional password prompt |

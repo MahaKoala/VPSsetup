@@ -926,7 +926,7 @@ vps_pack_files_present() {
     return 0
 }
 
-if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agency-agents "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" wshobson "* ]] || [[ -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ]]; then
+if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" || "${SKILLPACK_AGENT_SKILLS:-0}" == "1" || "${SKILLPACK_SECURITY_AUDIT:-0}" == "1" || "${SKILLPACK_OBSIDIAN:-0}" == "1" || "${SKILLPACK_EGM:-0}" == "1" || "${SKILLPACK_PSTACK:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agency-agents "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" wshobson "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agent-skills "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" security-audit "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" obsidian-skills "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" elephant-goldfish "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" pstack "* ]] || [[ -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ]]; then
     section "Third-party skillpacks"
     state_file="${VPS_SKILLPACK_STATE:-/var/lib/vps/skillpacks/installed.tsv}"
     if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" ]]; then
@@ -988,6 +988,24 @@ if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${
             warn "WSHOBSON_PLUGINS=all installs the full local catalog"
         fi
     fi
+    for vendored_pack in agent-skills security-audit obsidian-skills elephant-goldfish pstack; do
+        vendored_on=0
+        case "$vendored_pack" in
+            agent-skills) [[ "${SKILLPACK_AGENT_SKILLS:-0}" == "1" ]] && vendored_on=1 ;;
+            security-audit) [[ "${SKILLPACK_SECURITY_AUDIT:-0}" == "1" ]] && vendored_on=1 ;;
+            obsidian-skills) [[ "${SKILLPACK_OBSIDIAN:-0}" == "1" ]] && vendored_on=1 ;;
+            elephant-goldfish) [[ "${SKILLPACK_EGM:-0}" == "1" ]] && vendored_on=1 ;;
+            pstack) [[ "${SKILLPACK_PSTACK:-0}" == "1" ]] && vendored_on=1 ;;
+        esac
+        [[ " ${INSTALL_SKILLPACKS:-} " == *" $vendored_pack "* ]] && vendored_on=1
+        [[ "$vendored_on" == 1 ]] || continue
+        vps_pack_files_present "$vendored_pack"
+        case "$?" in
+            0) ok "$vendored_pack vendored files are present" ;;
+            2) warn "$vendored_pack selected but not recorded in $state_file" ;;
+        esac
+    done
+    unset vendored_pack vendored_on
     if [[ "${SKILLPACK_DESIGN:-0}" == "1" ]] || [[ "${VPS_DESIGN_SKILLS:-none}" != "none" && -n "${VPS_DESIGN_SKILLS:-}" ]]; then
         vps_pack_files_present design-skills
         case "$?" in

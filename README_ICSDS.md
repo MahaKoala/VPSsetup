@@ -19,7 +19,7 @@ A private template uses `ICSDS_REPO` and `ICSDS_REF`. The token comes from `ICSD
 
 `sudo /usr/local/sbin/vps-icsds.sh --remove` deletes managed files and blocks. `--remove --purge` also deletes `/etc/vps/icsds`.
 
-Starter packs in the manifest are `icsds-core` and `vps-ops`. Third-party packs are documented in [README_Skillpacks.md](README_Skillpacks.md).
+Starter packs in the manifest are `icsds-core` and `vps-ops`. Vendored upstream packs and third-party packs are documented in [README_Skillpacks.md](README_Skillpacks.md).
 
 ---
 

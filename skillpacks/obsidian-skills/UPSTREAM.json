@@ -1,0 +1,11 @@
+{
+  "pack": "obsidian-skills",
+  "pack_version": "v1.0.0",
+  "upstream_url": "https://github.com/obsidianmd/obsidian-skills",
+  "upstream_subdir": "plugins/obsidian/skills",
+  "upstream_commit": "43d0e1faa2c671b07264cfd5e2406d6f5745eba5",
+  "upstream_tag": "",
+  "license": "MIT",
+  "skill_count": 7,
+  "vendored_date": "2026-12-21"
+}

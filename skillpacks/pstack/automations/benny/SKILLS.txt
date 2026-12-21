@@ -1,0 +1,1 @@
+Benny automation skills are flattened to the pack root: setup-benny, triage-issue-reports, and reproduce-and-fix-issues.

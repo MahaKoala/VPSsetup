@@ -1170,3 +1170,45 @@ EOF
     rm -f "$manifest" "$copy_log" "$copy_sh"
     [[ "$fails" == "0" ]]
 }
+
+# Vendored upstream packs copied into this repository. Install reads the
+# local skillpacks tree, never an unpinned GitHub clone.
+vps_vendored_upstream_packs() {
+    printf '%s\n' agent-skills security-audit obsidian-skills elephant-goldfish pstack
+}
+
+vps_vendored_upstream_flag() {
+    case "$1" in
+        agent-skills) printf '%s\n' SKILLPACK_AGENT_SKILLS ;;
+        security-audit) printf '%s\n' SKILLPACK_SECURITY_AUDIT ;;
+        obsidian-skills) printf '%s\n' SKILLPACK_OBSIDIAN ;;
+        elephant-goldfish) printf '%s\n' SKILLPACK_EGM ;;
+        pstack) printf '%s\n' SKILLPACK_PSTACK ;;
+        *) return 1 ;;
+    esac
+}
+
+vps_vendored_upstream_enabled() {
+    local pack="$1" flag=""
+    flag="$(vps_vendored_upstream_flag "$pack")" || return 1
+    [[ "${!flag:-0}" == "1" ]] && return 0
+    case " ${INSTALL_SKILLPACKS:-} " in
+        *" $pack "*) return 0 ;;
+    esac
+    return 1
+}
+
+# Turn each enabled vendored-upstream flag into an INSTALL_SKILLPACKS entry
+# so the existing local-share copy path installs it.
+vps_apply_vendored_upstream_flags() {
+    local pack
+    while IFS= read -r pack; do
+        [[ -n "$pack" ]] || continue
+        if vps_vendored_upstream_enabled "$pack"; then
+            case " ${INSTALL_SKILLPACKS:-} " in
+                *" $pack "*) ;;
+                *) INSTALL_SKILLPACKS="${INSTALL_SKILLPACKS:+$INSTALL_SKILLPACKS }$pack" ;;
+            esac
+        fi
+    done < <(vps_vendored_upstream_packs)
+}
