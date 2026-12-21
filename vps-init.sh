@@ -55,6 +55,11 @@ OPTION_FLAG_NAMES=(
     WSHOBSON_PLUGINS
     SKILLPACK_DESIGN
     VPS_DESIGN_SKILLS
+    SKILLPACK_AGENT_SKILLS
+    SKILLPACK_SECURITY_AUDIT
+    SKILLPACK_OBSIDIAN
+    SKILLPACK_EGM
+    SKILLPACK_PSTACK
     VPS_MENU
     VPS_MENU_UI
     INSTALL_GEMINI_CLI
@@ -502,7 +507,9 @@ mkdir -p "$_vps_lib_dir"
 _script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
 if [[ -f "$_script_dir/lib/vps-menu.sh" ]]; then
     cp -f "$_script_dir/lib/vps-menu.sh" "$_script_dir/lib/vps-thirdparty-skills.sh" \
-        "$_script_dir/lib/vps-design-skills.sh" "$_vps_lib_dir/" 2>/dev/null || true
+        "$_script_dir/lib/vps-design-skills.sh" \
+        "$_script_dir/lib/vps-vendored-skillpacks.sh" \
+        "$_script_dir/lib/vps-nixos-skillpacks.sh" "$_vps_lib_dir/" 2>/dev/null || true
     if [[ -d "$_script_dir/icsds" ]]; then
         mkdir -p /usr/local/share/vpssetup
         rm -rf /usr/local/share/vpssetup/icsds /usr/local/share/vpssetup/skillpacks
@@ -604,6 +611,8 @@ for _persist_name in SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC \
     ECC_PROFILE ECC_REF ECC_CLAUDE_HOOKS SKILLPACK_AGENCY AGENCY_AGENTS_REF \
     SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS \
     SKILLPACK_DESIGN VPS_DESIGN_SKILLS \
+    SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN \
+    SKILLPACK_EGM SKILLPACK_PSTACK \
     INSTALL_BREW INSTALL_GEMINI_CLI \
     INSTALL_ICSDS ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF ICSDS_TOKEN_FILE \
     INSTALL_SKILLPACKS VPS_MENU_UI; do
@@ -646,7 +655,7 @@ if [[ "${STAGE_DEEPSEEK_SUPERAGENT:-0}" == "1" ]]; then
     echo "=== Optional stage: DeepSeek Super-Agent source only ==="
     "$SBIN_DIR/vps-deepseek-superagent.sh"
 fi
-if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" || ( -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ) ]]; then
+if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" || "${SKILLPACK_AGENT_SKILLS:-0}" == "1" || "${SKILLPACK_SECURITY_AUDIT:-0}" == "1" || "${SKILLPACK_OBSIDIAN:-0}" == "1" || "${SKILLPACK_EGM:-0}" == "1" || "${SKILLPACK_PSTACK:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" || ( -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ) ]]; then
     echo "=== Skillpacks ==="
     # A skillpack or one ECC target must not skip ICSDS, the checklist, or
     # the rest of the install. Failures are warnings in VerifyChecklist.

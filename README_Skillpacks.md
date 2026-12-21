@@ -1,5 +1,25 @@
 # Third-party skillpacks
 
+## NixOS vendored upstream packs
+
+On the NixOS track, five upstream skill repositories are vendored in full under `skillpacks/`. Pins, versions, and licenses are recorded in `skillpacks/VERSIONS.tsv` and in each pack's `UPSTREAM.json`. The copies keep the complete upstream tree except `.git/`, including reference files such as `bench/`, `containers/`, `site/`, `docs/`, images, `agents/`, `scripts/`, and `LICENSE`.
+
+All five packs are optional and default to off in `settings.nix`:
+
+| Pack | `settings.nix` | Upstream pin | License |
+|---|---|---|---|
+| `agent-skills` | `skillpacks.agent-skills.enable` | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) tag `0.6.20`, `6d9652ef3c1d10676d2bd61284e66c86cd3c6b41` | MIT |
+| `security-audit` | `skillpacks.security-audit.enable` | [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) `ff8913ca900023b4b50b7d0db54fb9c321d7d29f` | MIT |
+| `obsidian-skills` | `skillpacks.obsidian-skills.enable` | [obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills) `43d0e1faa2c671b07264cfd5e2406d6f5745eba5` | MIT |
+| `elephant-goldfish` | `skillpacks.elephant-goldfish.enable` | [google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model) plugin `0.2.0`, `636786c9706f999006deaf9d729e50580b3ae885` | Apache-2.0 |
+| `pstack` | `skillpacks.pstack.enable` | [cursor/plugins `pstack`](https://github.com/cursor/plugins/tree/main/pstack) plugin `0.15.51`, `6e5454d3122958dd6a90e7299668a37cf2440ec3` | MIT |
+
+When a pack is enabled, NixOS copies the full tree to `/etc/vpssetup/skillpacks/<pack>`. Activation then installs only lean skill directories — folders under a `skills/` path that contain `SKILL.md` and their local skill files — into the admin harness skill folders (`~/.claude/skills`, `~/.agents/skills`, `~/.config/opencode/skills`, and `~/.config/crush/skills`). Reference trees stay in the share path so agent context windows are not loaded with `bench/`, `site/`, guide images, or unrelated repository files.
+
+The Ubuntu and Debian installer on this branch can select the same packs with `SKILLPACK_AGENT_SKILLS=1`, `SKILLPACK_SECURITY_AUDIT=1`, `SKILLPACK_OBSIDIAN=1`, `SKILLPACK_EGM=1`, `SKILLPACK_PSTACK=1`, the installer menu, or `INSTALL_SKILLPACKS`. Those flags stay off in every preset. The installer copies from the local `skillpacks/` tree. It does not clone the upstream URLs at install time.
+
+## Ubuntu and Debian installer packs
+
 Matt Pocock, ECC, The Agency, and wshobson/agents are off unless you turn them on in the installer menu, export the flag, or use a preset. `dev` enables Matt Pocock, The Agency, and wshobson with `WSHOBSON_PLUGINS=starter`. `full-ai` enables those plus ECC. Minimal, and a run with no preset, leave The Agency and wshobson off. `v1.3.0` is the current stable release and includes these packs.
 
 ```bash

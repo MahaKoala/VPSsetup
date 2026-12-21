@@ -13,7 +13,8 @@ The directory layout, module discovery, sops wiring, Tailscale and Cloudflare Tu
 | `configuration.nix` | Imports the machine profile, `modules/`, and `services/`. Asserts an admin password hash and at least one SSH key before a system derivation is built. |
 | `vps_configuration.nix` | Hybrid BIOS/UEFI boot, DHCP, and a single-disk disko layout for nixos-anywhere. |
 | `lib/import-directory.nix` | Loads every `*.nix` sibling and every subdirectory with a `default.nix`, in filename order. |
-| `modules/` | Firewall, SSH lockdown, fail2ban, sops, developer tooling, and TUI tools. |
+| `modules/` | Firewall, SSH lockdown, fail2ban, sops, developer tooling, TUI tools, and optional skillpacks. |
+| `skillpacks/` | Vendored first-party skills plus five optional full-parity upstream trees. Pins are in `skillpacks/VERSIONS.tsv`. |
 | `services/` | Native Tailscale and Cloudflare Tunnel. |
 | `scripts/deploy.sh` | First install with nixos-anywhere, later updates with `nixos-rebuild`. |
 | `scripts/bootstrap-secrets.sh` | Creates `secrets/<hostname>.json` for the operator age key and the VPS host key. |
@@ -106,6 +107,20 @@ With `devtools.enable` (the default), the system profile includes git, tmux, sta
 
 `icsds.enable` installs the vendored `icsds/` tree at `/etc/vps/icsds` and links it to `/home/<admin>/icsds`. It is off until you set it.
 
+## Skillpacks
+
+Five upstream skillpacks are vendored in full under `skillpacks/` and stay off until you enable them in `settings.nix`:
+
+| Pack | Setting | Pin |
+| --- | --- | --- |
+| `agent-skills` | `skillpacks.agent-skills.enable` | tag `0.6.20`, `6d9652ef3c1d10676d2bd61284e66c86cd3c6b41` |
+| `security-audit` | `skillpacks.security-audit.enable` | `ff8913ca900023b4b50b7d0db54fb9c321d7d29f` |
+| `obsidian-skills` | `skillpacks.obsidian-skills.enable` | `43d0e1faa2c671b07264cfd5e2406d6f5745eba5` |
+| `elephant-goldfish` | `skillpacks.elephant-goldfish.enable` | plugin `0.2.0`, `636786c9706f999006deaf9d729e50580b3ae885` |
+| `pstack` | `skillpacks.pstack.enable` | plugin `0.15.51`, `6e5454d3122958dd6a90e7299668a37cf2440ec3` |
+
+An enabled pack copies the complete upstream tree to `/etc/vpssetup/skillpacks/<pack>`. Activation then copies only lean skill directories (folders under a `skills/` path that contain `SKILL.md`) into the admin harness skill folders. Reference trees such as `bench/`, `site/`, `docs/`, and images stay in the share path and are not loaded into agent context. See [README_Skillpacks.md](../README_Skillpacks.md).
+
 ## TUI tools
 
 `tuiTools.enable` defaults to true and is independent of `devtools.enable`. The profile then includes these native packages:
@@ -133,6 +148,8 @@ Tailscale reads `tailscale-auth-key` from `secrets/<hostname>.json`. Cloudflare 
 python3 tests/check_no_containers.py
 python3 tests/check_ssh_lockdown.py
 python3 tests/check_fail2ban_policy.py
+python3 tests/check_vendored_skillpacks.py
+bash tests/check_vendored_skillpacks.sh
 python3 tests/deploy.py
 python3 tests/bootstrap-secrets.py
 python3 tests/module-discovery.py

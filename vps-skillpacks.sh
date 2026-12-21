@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install third-party skillpacks for the harnesses the operator selected.
 # mattpocock/skills (MIT), affaan-m/ecc (MIT), and msitarzewski/agency-agents (MIT).
+# Vendored upstream packs stay off unless a flag or INSTALL_SKILLPACKS selects them.
 # Off unless the flag, INSTALL_SKILLPACKS, or a preset enables them.
 set -Eeuo pipefail
 
@@ -12,6 +13,8 @@ skill_flag_names=(
     ECC_REF ECC_CLAUDE_HOOKS SKILLPACK_AGENCY AGENCY_AGENTS_REF
     SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS
     SKILLPACK_DESIGN VPS_DESIGN_SKILLS
+    SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN
+    SKILLPACK_EGM SKILLPACK_PSTACK
     INSTALL_CLAUDE_CODE INSTALL_CODEX INSTALL_GEMINI_CLI
     INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_VIBECODE_CRUSH INSTALL_TMUXAI
     TMUXAI_SKILLS_ENABLED
@@ -51,6 +54,13 @@ elif [[ -f "$(dirname "$0")/../lib/vps-design-skills.sh" ]]; then
     # shellcheck disable=SC1091
     source "$(dirname "$0")/../lib/vps-design-skills.sh"
 fi
+if [[ -f "$LIB_DIR/vps-vendored-skillpacks.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$LIB_DIR/vps-vendored-skillpacks.sh"
+elif [[ -f "$(dirname "$0")/../lib/vps-vendored-skillpacks.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$(dirname "$0")/../lib/vps-vendored-skillpacks.sh"
+fi
 
 : "${VPS_USER:=maha}"
 : "${SKILLPACK_MATTPOCOCK:=0}"
@@ -62,6 +72,11 @@ fi
 : "${WSHOBSON_PLUGINS:=starter}"
 : "${SKILLPACK_DESIGN:=0}"
 : "${VPS_DESIGN_SKILLS:=none}"
+: "${SKILLPACK_AGENT_SKILLS:=0}"
+: "${SKILLPACK_SECURITY_AUDIT:=0}"
+: "${SKILLPACK_OBSIDIAN:=0}"
+: "${SKILLPACK_EGM:=0}"
+: "${SKILLPACK_PSTACK:=0}"
 : "${MATTPOCOCK_SKILLS_REF:=v1.3.2}"
 : "${ECC_REF:=v2.2.3}"
 : "${ECC_PROFILE:=core}"
@@ -390,7 +405,10 @@ fi
 install_vendored_skillpacks() {
     local share pack skill dir
     local -a dirs=()
-    if [[ -n "${VPS_SKILLPACK_SHARE:-}" ]]; then
+    local -a packs=()
+    if declare -F vps_skillpack_share >/dev/null 2>&1; then
+        share="$(vps_skillpack_share)"
+    elif [[ -n "${VPS_SKILLPACK_SHARE:-}" ]]; then
         share="$VPS_SKILLPACK_SHARE"
     elif [[ -d /usr/local/share/vpssetup/skillpacks ]]; then
         share=/usr/local/share/vpssetup/skillpacks
@@ -408,6 +426,16 @@ install_vendored_skillpacks() {
         vps_prepare_user_dir "$dir"
     done
     for pack in ${INSTALL_SKILLPACKS:-}; do
+        packs+=("$pack")
+    done
+    if declare -F vps_upstream_skillpack_enabled >/dev/null 2>&1; then
+        for pack in "${VPS_UPSTREAM_SKILLPACKS[@]}"; do
+            if vps_upstream_skillpack_enabled "$pack"; then
+                packs+=("$pack")
+            fi
+        done
+    fi
+    for pack in "${packs[@]}"; do
         # agency-agents is fetched from GitHub, not the vendored share.
         [[ "$pack" == "agency-agents" || "$pack" == "wshobson" || "$pack" == "design-skills" ]] && continue
         [[ -d "$share/$pack" ]] || {
@@ -419,9 +447,27 @@ install_vendored_skillpacks() {
             for dir in "${dirs[@]}"; do
                 vps_install_owned_skill "$pack" "$skill" "$dir" vendored || true
             done
-        done < <(find "$share/$pack" -mindepth 2 -maxdepth 2 -type f -name SKILL.md -printf '%h\n')
+        done < <(
+            if declare -F vps_pack_skill_dirs >/dev/null 2>&1; then
+                vps_pack_skill_dirs "$share/$pack"
+            else
+                find "$share/$pack" -mindepth 2 -maxdepth 2 -type f -name SKILL.md -printf '%h\n'
+            fi
+        )
     done
 }
+
+if declare -F vps_any_upstream_skillpack_enabled >/dev/null 2>&1 && vps_any_upstream_skillpack_enabled; then
+    for _pack in "${VPS_UPSTREAM_SKILLPACKS[@]}"; do
+        if vps_upstream_skillpack_enabled "$_pack"; then
+            case " ${INSTALL_SKILLPACKS:-} " in
+                *" $_pack "*) ;;
+                *) INSTALL_SKILLPACKS="${INSTALL_SKILLPACKS:+$INSTALL_SKILLPACKS }$_pack" ;;
+            esac
+        fi
+    done
+    unset _pack
+fi
 
 if [[ -n "${INSTALL_SKILLPACKS:-}" ]]; then
     echo "=== vendored skillpacks: ${INSTALL_SKILLPACKS} ==="

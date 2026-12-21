@@ -54,6 +54,10 @@ class ModuleDiscoveryTests(unittest.TestCase):
                 destination = root / "scripts" / script.name
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(script, destination)
+            for script in (ROOT / "lib").glob("*.sh"):
+                destination = root / "lib" / script.name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(script, destination)
             (root / "settings.nix").write_text('''{
               hostname = "vps";
               sshKeys = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA test"];

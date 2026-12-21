@@ -493,7 +493,7 @@ vps_pack_files_present() {
     return 0
 }
 
-if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agency-agents "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" wshobson "* ]] || [[ -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ]]; then
+if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" || "${SKILLPACK_AGENT_SKILLS:-0}" == "1" || "${SKILLPACK_SECURITY_AUDIT:-0}" == "1" || "${SKILLPACK_OBSIDIAN:-0}" == "1" || "${SKILLPACK_EGM:-0}" == "1" || "${SKILLPACK_PSTACK:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agency-agents "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" wshobson "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agent-skills "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" security-audit "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" obsidian-skills "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" elephant-goldfish "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" pstack "* ]] || [[ -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ]]; then
     section "Third-party skillpacks"
     state_file="${VPS_SKILLPACK_STATE:-/var/lib/vps/skillpacks/installed.tsv}"
     if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" ]]; then
@@ -554,6 +554,23 @@ if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${
             2) warn "design skills selected (${VPS_DESIGN_SKILLS:-none}) but not recorded in $state_file" ;;
         esac
     fi
+    for _pack in agent-skills security-audit obsidian-skills elephant-goldfish pstack; do
+        case "$_pack" in
+            agent-skills) _on="${SKILLPACK_AGENT_SKILLS:-0}" ;;
+            security-audit) _on="${SKILLPACK_SECURITY_AUDIT:-0}" ;;
+            obsidian-skills) _on="${SKILLPACK_OBSIDIAN:-0}" ;;
+            elephant-goldfish) _on="${SKILLPACK_EGM:-0}" ;;
+            pstack) _on="${SKILLPACK_PSTACK:-0}" ;;
+        esac
+        if [[ "$_on" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" $_pack "* ]]; then
+            vps_pack_files_present "$_pack"
+            case "$?" in
+                0) ok "$_pack lean skills are present" ;;
+                2) warn "$_pack selected but not recorded in $state_file" ;;
+            esac
+        fi
+    done
+    unset _pack _on
 fi
 if [[ -s /var/lib/vps/skillpack.warn ]]; then
     section "Skillpack warnings"

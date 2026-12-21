@@ -56,6 +56,8 @@ jobs:
           python3 tests/check_no_containers.py
           python3 tests/check_ssh_lockdown.py
           python3 tests/check_fail2ban_policy.py
+          python3 tests/check_vendored_skillpacks.py
+          bash tests/check_vendored_skillpacks.sh
       - name: Deploy and secrets checks
         run: |
           python3 tests/deploy.py

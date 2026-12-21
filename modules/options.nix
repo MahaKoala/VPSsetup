@@ -146,5 +146,55 @@ in
       default = false;
       description = "Install the vendored ICSDS context under /etc/vps/icsds.";
     };
+
+    skillpacks.agent-skills.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Install the vendored addyosmani/agent-skills tree. Off by default.
+        The full upstream copy lands in /etc/vpssetup/skillpacks/agent-skills.
+        Only skill directories are copied into the admin harness skill folders.
+      '';
+    };
+
+    skillpacks.security-audit.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Install the vendored cloudflare/security-audit-skill tree. Off by default.
+        The full upstream copy lands in /etc/vpssetup/skillpacks/security-audit.
+        Only skill directories are copied into the admin harness skill folders.
+      '';
+    };
+
+    skillpacks.obsidian-skills.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Install the vendored obsidianmd/obsidian-skills tree. Off by default.
+        The full upstream copy lands in /etc/vpssetup/skillpacks/obsidian-skills.
+        Only skill directories are copied into the admin harness skill folders.
+      '';
+    };
+
+    skillpacks.elephant-goldfish.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Install the vendored google/elephant-goldfish-model tree. Off by default.
+        The full upstream copy lands in /etc/vpssetup/skillpacks/elephant-goldfish.
+        Only skill directories are copied into the admin harness skill folders.
+      '';
+    };
+
+    skillpacks.pstack.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Install the vendored cursor/plugins pstack tree. Off by default.
+        The full upstream copy lands in /etc/vpssetup/skillpacks/pstack.
+        Only skill directories are copied into the admin harness skill folders.
+      '';
+    };
   };
 }

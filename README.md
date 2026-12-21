@@ -52,7 +52,7 @@ just deploy admin@203.0.113.10 vps
 
 `203.0.113.10` is a documentation address, not a host you should deploy to.
 
-TUI tools are installed by default from nixpkgs: `bmon` (bandwidth graphs), `iftop` (traffic by connection), `vnstat` (with `services.vnstat` collecting statistics), `bottom` (`btm`), `gping`, and `lsd`. Set `tuiTools.enable = false` in `settings.nix` to omit those packages and leave vnStat off. Tailscale is enabled by default; set `tailscale.enable = false` to opt out. fail2ban ignores the Tailscale ranges while Tailscale is on, and `fail2ban.ignoreHosts` defaults to `jump.mahakoala.net`. See [docs/NIXOS-ARCHITECTURE.md](docs/NIXOS-ARCHITECTURE.md).
+TUI tools are installed by default from nixpkgs: `bmon` (bandwidth graphs), `iftop` (traffic by connection), `vnstat` (with `services.vnstat` collecting statistics), `bottom` (`btm`), `gping`, and `lsd`. Set `tuiTools.enable = false` in `settings.nix` to omit those packages and leave vnStat off. Tailscale is enabled by default; set `tailscale.enable = false` to opt out. fail2ban ignores the Tailscale ranges while Tailscale is on, and `fail2ban.ignoreHosts` defaults to `jump.mahakoala.net`. Five vendored upstream skillpacks stay off until you set `skillpacks.<pack>.enable = true` in `settings.nix`. See [docs/NIXOS-ARCHITECTURE.md](docs/NIXOS-ARCHITECTURE.md) and [skillpacks](README_Skillpacks.md).
 
 ---
 

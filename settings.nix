@@ -87,4 +87,16 @@
 
   # Copy the vendored icsds/ tree to /etc/vps/icsds and ~/icsds.
   icsds.enable = false;
+
+  # Optional vendored skillpacks. All five stay off until you enable one.
+  # Pins match skillpacks/VERSIONS.tsv. Enabling a pack copies the full
+  # upstream tree to /etc/vpssetup/skillpacks/<pack> and installs only
+  # lean skill directories into the admin harness skill folders.
+  skillpacks = {
+    agent-skills.enable = false;
+    security-audit.enable = false;
+    obsidian-skills.enable = false;
+    elephant-goldfish.enable = false;
+    pstack.enable = false;
+  };
 }

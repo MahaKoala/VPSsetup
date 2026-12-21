@@ -80,6 +80,11 @@ vps_apply_preset() {
             WSHOBSON_PLUGINS=starter
             SKILLPACK_DESIGN=0
             VPS_DESIGN_SKILLS=none
+            SKILLPACK_AGENT_SKILLS=0
+            SKILLPACK_SECURITY_AUDIT=0
+            SKILLPACK_OBSIDIAN=0
+            SKILLPACK_EGM=0
+            SKILLPACK_PSTACK=0
             ECC_CLAUDE_HOOKS=off
             ;;
         dev)
@@ -106,6 +111,11 @@ vps_apply_preset() {
             WSHOBSON_PLUGINS=starter
             SKILLPACK_DESIGN=0
             VPS_DESIGN_SKILLS=none
+            SKILLPACK_AGENT_SKILLS=0
+            SKILLPACK_SECURITY_AUDIT=0
+            SKILLPACK_OBSIDIAN=0
+            SKILLPACK_EGM=0
+            SKILLPACK_PSTACK=0
             ;;
         full-ai)
             INSTALL_BREW=1
@@ -128,6 +138,11 @@ vps_apply_preset() {
             WSHOBSON_PLUGINS=starter
             SKILLPACK_DESIGN=0
             VPS_DESIGN_SKILLS=none
+            SKILLPACK_AGENT_SKILLS=0
+            SKILLPACK_SECURITY_AUDIT=0
+            SKILLPACK_OBSIDIAN=0
+            SKILLPACK_EGM=0
+            SKILLPACK_PSTACK=0
             ECC_PROFILE="${ECC_PROFILE:-core}"
             ECC_CLAUDE_HOOKS="${ECC_CLAUDE_HOOKS:-off}"
             INSTALL_GEMINI_CLI=0
@@ -440,7 +455,9 @@ vps_menu_managed_names() {
         SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC \
         ECC_PROFILE ECC_REF ECC_CLAUDE_HOOKS SKILLPACK_AGENCY AGENCY_AGENTS_REF \
         SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS \
-        SKILLPACK_DESIGN VPS_DESIGN_SKILLS
+        SKILLPACK_DESIGN VPS_DESIGN_SKILLS \
+        SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN \
+        SKILLPACK_EGM SKILLPACK_PSTACK
 }
 
 vps_node_major_of() {
@@ -604,6 +621,11 @@ vps_menu_sync_from_selection() {
             SKILLPACK_AGENCY=0
             SKILLPACK_WSHOBSON=0
             SKILLPACK_DESIGN=0
+            SKILLPACK_AGENT_SKILLS=0
+            SKILLPACK_SECURITY_AUDIT=0
+            SKILLPACK_OBSIDIAN=0
+            SKILLPACK_EGM=0
+            SKILLPACK_PSTACK=0
             for id in $selected; do
                 case "$id" in
                     icsds-core|vps-ops) INSTALL_SKILLPACKS+="$id " ;;
@@ -612,6 +634,11 @@ vps_menu_sync_from_selection() {
                     agency-agents) SKILLPACK_AGENCY=1 ;;
                     wshobson) SKILLPACK_WSHOBSON=1 ;;
                     design-skills) SKILLPACK_DESIGN=1 ;;
+                    agent-skills) SKILLPACK_AGENT_SKILLS=1; INSTALL_SKILLPACKS+="$id " ;;
+                    security-audit) SKILLPACK_SECURITY_AUDIT=1; INSTALL_SKILLPACKS+="$id " ;;
+                    obsidian-skills) SKILLPACK_OBSIDIAN=1; INSTALL_SKILLPACKS+="$id " ;;
+                    elephant-goldfish) SKILLPACK_EGM=1; INSTALL_SKILLPACKS+="$id " ;;
+                    pstack) SKILLPACK_PSTACK=1; INSTALL_SKILLPACKS+="$id " ;;
                 esac
             done
             INSTALL_SKILLPACKS="${INSTALL_SKILLPACKS% }"
@@ -675,6 +702,26 @@ vps_menu_state_for() {
             if [[ "${SKILLPACK_DESIGN:-0}" == 1 ]] || [[ -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ]]; then
                 state+="design-skills "
             fi
+            [[ "${SKILLPACK_AGENT_SKILLS:-0}" == 1 ]] && state+="agent-skills "
+            [[ "${SKILLPACK_SECURITY_AUDIT:-0}" == 1 ]] && state+="security-audit "
+            [[ "${SKILLPACK_OBSIDIAN:-0}" == 1 ]] && state+="obsidian-skills "
+            [[ "${SKILLPACK_EGM:-0}" == 1 ]] && state+="elephant-goldfish "
+            [[ "${SKILLPACK_PSTACK:-0}" == 1 ]] && state+="pstack "
+            case " ${INSTALL_SKILLPACKS:-} " in
+                *" agent-skills "*) state+="agent-skills " ;;
+            esac
+            case " ${INSTALL_SKILLPACKS:-} " in
+                *" security-audit "*) state+="security-audit " ;;
+            esac
+            case " ${INSTALL_SKILLPACKS:-} " in
+                *" obsidian-skills "*) state+="obsidian-skills " ;;
+            esac
+            case " ${INSTALL_SKILLPACKS:-} " in
+                *" elephant-goldfish "*) state+="elephant-goldfish " ;;
+            esac
+            case " ${INSTALL_SKILLPACKS:-} " in
+                *" pstack "*) state+="pstack " ;;
+            esac
             ;;
         extras)
             [[ "${INSTALL_DOCKER:-0}" == 1 ]] && state+="docker "
@@ -931,7 +978,12 @@ vps_menu_plain_screen() {
                 "ecc|Everything Claude Code MIT v2.2.3" \
                 "agency-agents|The Agency agents MIT pinned commit" \
                 "wshobson|wshobson/agents MIT starter plugins" \
-                "design-skills|Design skills, pick which, off by default")"
+                "design-skills|Design skills, pick which, off by default" \
+                "agent-skills|addyosmani/agent-skills MIT 0.6.20" \
+                "security-audit|cloudflare/security-audit-skill MIT pinned commit" \
+                "obsidian-skills|obsidianmd/obsidian-skills MIT pinned commit" \
+                "elephant-goldfish|google/elephant-goldfish-model Apache-2.0 0.2.0" \
+                "pstack|cursor pstack MIT 0.15.51")"
             if [[ "$result" == __BACK__ ]]; then VPS_MENU_NEXT=5; return 0; fi
             vps_menu_sync_from_selection packs "$result"
             if [[ "${SKILLPACK_ECC:-0}" == "1" ]]; then

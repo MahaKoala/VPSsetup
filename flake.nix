@@ -29,6 +29,12 @@
         devtools = pick settings "devtools" { };
         tuiTools = pick settings "tuiTools" { };
         icsds = pick settings "icsds" { };
+        skillpacks = pick settings "skillpacks" { };
+        agentSkills = pick skillpacks "agent-skills" { };
+        securityAudit = pick skillpacks "security-audit" { };
+        obsidianSkills = pick skillpacks "obsidian-skills" { };
+        elephantGoldfish = pick skillpacks "elephant-goldfish" { };
+        pstack = pick skillpacks "pstack" { };
         adminUser = pick settings "adminUser" "admin";
       in
       nixpkgs.lib.nixosSystem {
@@ -57,6 +63,11 @@
             custom.vps.devtools.enable = lib.mkDefault (pick devtools "enable" true);
             custom.vps.tuiTools.enable = lib.mkDefault (pick tuiTools "enable" true);
             custom.vps.icsds.enable = lib.mkDefault (pick icsds "enable" false);
+            custom.vps.skillpacks.agent-skills.enable = lib.mkDefault (pick agentSkills "enable" false);
+            custom.vps.skillpacks.security-audit.enable = lib.mkDefault (pick securityAudit "enable" false);
+            custom.vps.skillpacks.obsidian-skills.enable = lib.mkDefault (pick obsidianSkills "enable" false);
+            custom.vps.skillpacks.elephant-goldfish.enable = lib.mkDefault (pick elephantGoldfish "enable" false);
+            custom.vps.skillpacks.pstack.enable = lib.mkDefault (pick pstack "enable" false);
             services.tailscale.enable = lib.mkDefault (pick tailscale "enable" true);
             services.cloudflared.enable = lib.mkDefault (pick cloudflared "enable" false);
             services.cloudflared.tunnelId = lib.mkDefault (pick cloudflared "tunnelId" "");

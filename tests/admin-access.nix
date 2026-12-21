@@ -49,6 +49,13 @@ let
     custom.vps.autoUpgrade.allowReboot = lib.mkForce false;
   }];
   icsds = eval [{ custom.vps.icsds.enable = lib.mkForce true; }];
+  skillpacks = eval [{
+    custom.vps.skillpacks.agent-skills.enable = lib.mkForce true;
+    custom.vps.skillpacks.security-audit.enable = lib.mkForce true;
+    custom.vps.skillpacks.obsidian-skills.enable = lib.mkForce true;
+    custom.vps.skillpacks.elephant-goldfish.enable = lib.mkForce true;
+    custom.vps.skillpacks.pstack.enable = lib.mkForce true;
+  }];
   jump = eval [{ custom.vps.fail2ban.ignoreHosts = [ "jump.mahakoala.net" ]; }];
   temporary = eval [{
     custom.vps.fail2ban.temporaryIgnoreIP = [{
@@ -98,6 +105,17 @@ let
       && upgrades.system.autoUpgrade.allowReboot == false;
     icsdsInstalled = icsds.environment.etc ? "vps/icsds";
     icsdsOffByDefault = !(base.environment.etc ? "vps/icsds");
+    skillpacksOffByDefault = !(base.environment.etc ? "vpssetup/skillpacks/agent-skills")
+      && !(base.environment.etc ? "vpssetup/skillpacks/security-audit")
+      && !(base.environment.etc ? "vpssetup/skillpacks/obsidian-skills")
+      && !(base.environment.etc ? "vpssetup/skillpacks/elephant-goldfish")
+      && !(base.environment.etc ? "vpssetup/skillpacks/pstack");
+    skillpacksInstalled = skillpacks.environment.etc ? "vpssetup/skillpacks/agent-skills"
+      && skillpacks.environment.etc ? "vpssetup/skillpacks/security-audit"
+      && skillpacks.environment.etc ? "vpssetup/skillpacks/obsidian-skills"
+      && skillpacks.environment.etc ? "vpssetup/skillpacks/elephant-goldfish"
+      && skillpacks.environment.etc ? "vpssetup/skillpacks/pstack"
+      && skillpacks.environment.etc ? "vpssetup/skillpacks/VERSIONS.tsv";
     defaultJumpHost = base.environment.etc."vps/fail2ban-ignore-hosts".text
       == "jump.mahakoala.net\n";
     jumpHostRecorded = jump.environment.etc."vps/fail2ban-ignore-hosts".text
