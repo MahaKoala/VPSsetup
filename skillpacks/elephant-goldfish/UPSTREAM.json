@@ -1,0 +1,15 @@
+{
+  "pack": "elephant-goldfish",
+  "pack_version": "0.2.0",
+  "upstream_url": "https://github.com/google/elephant-goldfish-model",
+  "upstream_subdir": "",
+  "upstream_commit": "636786c9706f999006deaf9d729e50580b3ae885",
+  "upstream_tag": "",
+  "license": "Apache-2.0",
+  "skill_count": 10,
+  "lean_skill_count": 10,
+  "file_count": 356,
+  "vendored_date": "2026-12-21",
+  "full_parity": true,
+  "tree_sha256": "e1a1e4ac4d3350bc666bec24deda99aac28d4f0ba325e0fc4f917af4bf8b2e3e"
+}

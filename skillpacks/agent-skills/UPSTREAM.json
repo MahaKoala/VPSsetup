@@ -1,0 +1,15 @@
+{
+  "pack": "agent-skills",
+  "pack_version": "0.6.20",
+  "upstream_url": "https://github.com/addyosmani/agent-skills",
+  "upstream_subdir": "",
+  "upstream_commit": "6d9652ef3c1d10676d2bd61284e66c86cd3c6b41",
+  "upstream_tag": "0.6.20",
+  "license": "MIT",
+  "skill_count": 26,
+  "lean_skill_count": 26,
+  "file_count": 292,
+  "vendored_date": "2026-12-21",
+  "full_parity": true,
+  "tree_sha256": "87a21eda20f284ba68f8ec94adaaff37ad7b7f24553d1357aff7953772791ee4"
+}

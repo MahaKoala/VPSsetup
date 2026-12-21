@@ -1,0 +1,15 @@
+{
+  "pack": "obsidian-skills",
+  "pack_version": "1.2.4",
+  "upstream_url": "https://github.com/obsidianmd/obsidian-skills",
+  "upstream_subdir": "",
+  "upstream_commit": "43d0e1faa2c671b07264cfd5e2406d6f5745eba5",
+  "upstream_tag": "",
+  "license": "MIT",
+  "skill_count": 7,
+  "lean_skill_count": 7,
+  "file_count": 30,
+  "vendored_date": "2026-12-21",
+  "full_parity": true,
+  "tree_sha256": "f360a1675fb209d9574026474dc7c3be9d9807a464da68ec65a849527ad05278"
+}
