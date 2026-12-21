@@ -1,6 +1,6 @@
 # Third-party skillpacks
 
-Matt Pocock, ECC, The Agency, and wshobson/agents are off unless you turn them on in the installer menu, export the flag, or use a preset. `dev` enables Matt Pocock, The Agency, and wshobson with `WSHOBSON_PLUGINS=starter`. `full-ai` enables those plus ECC. Minimal, and a run with no preset, leave The Agency and wshobson off. The post-quantum checklist is off in every preset, including `dev` and `full-ai`, until you check it or export `SKILLPACK_PQC=1`. An explicit environment flag wins over the preset. `v1.3.0` is the current stable release and includes the packs above. The post-quantum checklist is on later commits.
+Matt Pocock, ECC, The Agency, and wshobson/agents are off unless you turn them on in the installer menu, export the flag, or use a preset. `dev` enables Matt Pocock, The Agency, and wshobson with `WSHOBSON_PLUGINS=starter`. `full-ai` enables those plus ECC. Minimal, and a run with no preset, leave The Agency and wshobson off. The post-quantum checklist is off in every preset, including `dev` and `full-ai`, until you check it or export `SKILLPACK_PQC=1`. The five vendored upstream packs (`agent-skills`, `security-audit`, `obsidian-skills`, `elephant-goldfish`, and `pstack`) stay off in every preset, including PQC presets. An explicit environment flag wins over the preset. `v1.3.0` is the current stable release and includes the packs above. The post-quantum checklist is on later commits.
 
 ```bash
 TAG=v1.3.0
@@ -143,3 +143,26 @@ Later phases, including drift audits and fleet aggregation, are written up in [d
 | opencode | Both skills in `~/.config/opencode/skills/` when Codex and Gemini are not selected; otherwise the shared agents directory |
 | Crush | Both skills in `~/.config/crush/skills/` |
 | tmuxai | Both skill directories when tmuxai skills are enabled. Otherwise the checklist, the PQR guide, and the pq-migrate skill text at `~/.config/tmuxai/kb/pqc/` |
+
+## Vendored upstream packs
+
+These five packs are copied into this repository as complete upstream trees and installed from that copy. `vps-skillpacks.sh` reads `/usr/local/share/vpssetup/skillpacks` or the local `skillpacks/` tree. It does not clone the upstream GitHub URLs at install time. Pins, licenses, file counts, and tree hashes are in [`skillpacks/VERSIONS.tsv`](skillpacks/VERSIONS.tsv) and in each pack's `UPSTREAM.json`. Every pack stays off until the menu, `INSTALL_SKILLPACKS`, or its flag selects it.
+
+The share directory keeps the full upstream tree, including non-skill files such as `bench/`, `containers/`, `site/`, images, `docs/`, `resources/`, `agents/`, `scripts/`, and `LICENSE`. Harness skill directories receive only the lean skill folders: directories that contain `SKILL.md` and that skill's own local files. Benchmark, test, container, site, eval, and fixture `SKILL.md` files stay in the pack share.
+
+| Pack | Upstream | Pin | License | Skills | Flag |
+|---|---|---|---|---|---|
+| `agent-skills` | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) | tag `0.6.20`, `6d9652ef3c1d10676d2bd61284e66c86cd3c6b41` | MIT | 26 | `SKILLPACK_AGENT_SKILLS=1` |
+| `security-audit` | [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) | commit `ff8913ca900023b4b50b7d0db54fb9c321d7d29f` | MIT | 1 | `SKILLPACK_SECURITY_AUDIT=1` |
+| `obsidian-skills` | [obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills) | commit `43d0e1faa2c671b07264cfd5e2406d6f5745eba5` | MIT | 7 | `SKILLPACK_OBSIDIAN=1` |
+| `elephant-goldfish` | [google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model) | commit `636786c9706f999006deaf9d729e50580b3ae885`, plugin `0.2.0` | Apache-2.0 | 10 | `SKILLPACK_EGM=1` |
+| `pstack` | [cursor/plugins `pstack`](https://github.com/cursor/plugins/tree/main/pstack) | commit `6e5454d3122958dd6a90e7299668a37cf2440ec3`, plugin `0.15.51` | MIT | 63 | `SKILLPACK_PSTACK=1` |
+
+Each pack keeps the upstream `LICENSE` and `UPSTREAM.json`. `security-audit` vendors the complete repository, including `bench/` and `containers/`. `obsidian-skills` vendors the complete repository; install copies `plugins/obsidian/skills/*`. `elephant-goldfish` vendors the complete repository, including `site/`, `docs/`, `resources/`, `agents/`, and `openai/skills/egm-in-chat`. `pstack` vendors the complete `pstack/` subtree, including guide images, `assets/logo.png`, `docs/`, and the three Benny automation skills. After install, harness skill directories contain the skill folders. Skills that look up plugin-root `docs/` and `resources/` can read those files from `/usr/local/share/vpssetup/skillpacks/<pack>`.
+
+### Bump a vendored pack
+
+1. Clone the upstream repository, or the `pstack` subdirectory of `cursor/plugins`, at the new tag or commit.
+2. Replace `skillpacks/<pack>/` with the complete upstream tree. Keep `LICENSE` (and `NOTICE` if upstream adds one). Exclude only `.git/`.
+3. Write `skillpacks/<pack>/UPSTREAM.json` and update `skillpacks/VERSIONS.tsv` and the matching row in `skillpacks/manifest.tsv` with the new commit, tag or version, license, skill count, file count, tree hash, and vendored date.
+4. Run `bash tests/check_vendored_skillpacks.sh` and the other checks in [README.md](README.md).

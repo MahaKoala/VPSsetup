@@ -64,6 +64,11 @@ OPTION_FLAG_NAMES=(
     VPS_DESIGN_SKILLS
     SKILLPACK_PQC
     PQ_MIGRATE_REF
+    SKILLPACK_AGENT_SKILLS
+    SKILLPACK_SECURITY_AUDIT
+    SKILLPACK_OBSIDIAN
+    SKILLPACK_EGM
+    SKILLPACK_PSTACK
     VPS_MENU
     VPS_MENU_UI
     INSTALL_GEMINI_CLI
@@ -636,6 +641,8 @@ for _persist_name in SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC \
     SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS \
     SKILLPACK_DESIGN VPS_DESIGN_SKILLS \
     SKILLPACK_PQC PQ_MIGRATE_REF \
+    SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN \
+    SKILLPACK_EGM SKILLPACK_PSTACK \
     INSTALL_BREW INSTALL_GEMINI_CLI \
     INSTALL_ICSDS ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF ICSDS_TOKEN_FILE \
     INSTALL_SKILLPACKS VPS_MENU_UI INSTALL_TUI_TOOLS; do
@@ -683,7 +690,7 @@ _pqc_recorded=0
 if [[ -f "${VPS_SKILLPACK_STATE:-/var/lib/vps/skillpacks/installed.tsv}" ]] && grep -q $'^pqc\t' "${VPS_SKILLPACK_STATE:-/var/lib/vps/skillpacks/installed.tsv}"; then
     _pqc_recorded=1
 fi
-if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" || "${SKILLPACK_PQC:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" || ( -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ) || "$_pqc_recorded" == "1" ]]; then
+if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" || "${SKILLPACK_PQC:-0}" == "1" || "${SKILLPACK_AGENT_SKILLS:-0}" == "1" || "${SKILLPACK_SECURITY_AUDIT:-0}" == "1" || "${SKILLPACK_OBSIDIAN:-0}" == "1" || "${SKILLPACK_EGM:-0}" == "1" || "${SKILLPACK_PSTACK:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" || ( -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ) || "$_pqc_recorded" == "1" ]]; then
     echo "=== Skillpacks ==="
     # A skillpack or one ECC target must not skip ICSDS, the checklist, or
     # the rest of the install. Failures are warnings in VerifyChecklist.

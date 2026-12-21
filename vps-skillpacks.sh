@@ -13,6 +13,8 @@ skill_flag_names=(
     SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS
     SKILLPACK_DESIGN VPS_DESIGN_SKILLS
     SKILLPACK_PQC PQ_MIGRATE_REF
+    SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN
+    SKILLPACK_EGM SKILLPACK_PSTACK
     INSTALL_CLAUDE_CODE INSTALL_CODEX INSTALL_GEMINI_CLI
     INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_VIBECODE_CRUSH INSTALL_TMUXAI
     TMUXAI_SKILLS_ENABLED
@@ -75,6 +77,11 @@ fi
 : "${VPS_DESIGN_SKILLS:=none}"
 : "${SKILLPACK_PQC:=0}"
 : "${PQ_MIGRATE_REF:=9236dc11456f13b3392793523f11b7da3cb77d6c}"
+: "${SKILLPACK_AGENT_SKILLS:=0}"
+: "${SKILLPACK_SECURITY_AUDIT:=0}"
+: "${SKILLPACK_OBSIDIAN:=0}"
+: "${SKILLPACK_EGM:=0}"
+: "${SKILLPACK_PSTACK:=0}"
 : "${MATTPOCOCK_SKILLS_REF:=v1.3.2}"
 : "${ECC_REF:=v2.2.3}"
 : "${ECC_PROFILE:=core}"
@@ -446,14 +453,20 @@ install_vendored_skillpacks() {
             echo "WARN: skillpack $pack is not in $share" >&2
             continue
         }
+        # Full upstream trees stay in $share. Copy only lean skill directories
+        # into the selected harness skill folders.
         while IFS= read -r skill; do
             [[ -n "$skill" ]] || continue
             for dir in "${dirs[@]}"; do
                 vps_install_owned_skill "$pack" "$skill" "$dir" vendored || true
             done
-        done < <(find "$share/$pack" -mindepth 2 -maxdepth 2 -type f -name SKILL.md -printf '%h\n')
+        done < <(vps_vendored_skill_dirs "$share/$pack")
     done
 }
+
+if declare -F vps_apply_vendored_upstream_flags >/dev/null 2>&1; then
+    vps_apply_vendored_upstream_flags
+fi
 
 if [[ -n "${INSTALL_SKILLPACKS:-}" ]]; then
     echo "=== vendored skillpacks: ${INSTALL_SKILLPACKS} ==="
