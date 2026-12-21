@@ -4,7 +4,7 @@
 > adapters. Edit this file, then run `sudo /usr/local/sbin/vps-icsds.sh`.
 
 ## Project scope
-- What this machine is: an Ubuntu or Debian VPS provisioned by VPSsetup.
+- What this machine is: an Ubuntu 20.04/22.04/24.04/26.04 or Debian 12/13 VPS provisioned by VPSsetup.
 - Out of scope: weakening SSH, the firewall, or fail2ban; disabling root lockdown before a confirmed public-key login as the admin user.
 
 ## Build / test

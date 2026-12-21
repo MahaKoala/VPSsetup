@@ -8,7 +8,58 @@
 # Skip the default TUI tools: INSTALL_TUI_TOOLS=0 or bash vps-init.sh --no-tui-tools
 # Docker Engine is opt-in: INSTALL_DOCKER=1 or bash vps-init.sh --docker (--no-docker turns it off)
 # Every worker is a standalone, re-runnable script; no cloud-init required.
+# Color flags: --no-color, NO_COLOR, TERM=dumb, FORCE_COLOR=1.
+# Report flags (after install): --report, --list-runs, --log <file>
 set -Eeuo pipefail
+
+# Inline fallback so `curl | sudo bash` can color the first lines before lib/ exists.
+# Replaced by lib/vps-ui.sh once that file is on disk.
+if [[ -z "${VPS_UI_INLINE:-}" ]]; then
+    VPS_UI_INLINE=1
+    vps_ui_color_enabled() {
+        if [[ "${VPS_NO_COLOR:-0}" == "1" ]]; then return 1; fi
+        if [[ -n "${NO_COLOR:-}" ]]; then return 1; fi
+        if [[ "${FORCE_COLOR:-}" == "1" || "${CLICOLOR_FORCE:-}" == "1" ]]; then return 0; fi
+        [[ -t 1 ]] || return 1
+        [[ -n "${TERM:-}" && "${TERM}" != "dumb" ]] || return 1
+        return 0
+    }
+    vps_ui_paint() {
+        local code="$1"; shift
+        if vps_ui_color_enabled; then printf '\033[%sm%s\033[0m' "$code" "$*"; else printf '%s' "$*"; fi
+    }
+    vps_ui_banner() { printf '\n%s\n' "$(vps_ui_paint '1;36' "======== ${1:-VPSsetup} ========")"; }
+    vps_ui_step() { printf '%s\n' "$(vps_ui_paint '1;34' "=== $* ===")"; }
+    vps_ui_ok() { printf '%s %s\n' "$(vps_ui_paint '0;32' '[OK]')" "$*"; }
+    vps_ui_warn() { printf '%s %s\n' "$(vps_ui_paint '0;33' '[WARN]')" "$*" >&2; }
+    vps_ui_fail() { printf '%s %s\n' "$(vps_ui_paint '0;31' '[FAIL]')" "$*" >&2; }
+    vps_ui_info() { printf '%s %s\n' "$(vps_ui_paint '0;36' '[INFO]')" "$*"; }
+    vps_ui_cmd() { printf '    %s\n' "$(vps_ui_paint '1;37' "$*")"; }
+fi
+
+vps_init_usage() {
+    cat <<'EOF'
+VPSsetup one-line installer
+
+Usage:
+  sudo bash vps-init.sh [options]
+  sudo env VPS_SETUP_REF=main bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh)"
+
+Install options:
+  --tui-tools / --no-tui-tools     Install or skip bmon, iftop, vnstat, btm, gping, lsd
+  --docker / --no-docker           Install or skip official Docker Engine
+  --no-color                       Disable ANSI colors (also NO_COLOR, TERM=dumb)
+
+After a run, report on saved bootstrap logs:
+  --report                         Latest [STATUS] tally
+  --list-runs                      Saved run-*.log files, newest first
+  --log <file>                     Report one saved run (repeatable)
+  --history <N>                    Prior runs to summarize with --report
+  --quiet                          Checklist warnings and failures only
+
+  -h, --help                       Show this help
+EOF
+}
 
 # An explicit VPS_SETUP_REF must survive sourcing a saved bootstrap.env.
 # Capture it before this script defaults the variable or reads the file.
@@ -73,7 +124,18 @@ OPTION_FLAG_NAMES=(
 OPTION_FLAG_EXPLICIT=()
 OPTION_FLAG_VALUES=()
 
-[[ $EUID -eq 0 ]] || { echo "Run as root (e.g. curl ... | sudo bash)" >&2; exit 1; }
+for _ui_arg in "$@"; do
+    case "$_ui_arg" in
+        --no-color) VPS_NO_COLOR=1 ;;
+        -h|--help)
+            vps_init_usage
+            exit 0
+            ;;
+    esac
+done
+unset _ui_arg
+
+[[ $EUID -eq 0 ]] || { vps_ui_fail "Run as root (e.g. curl ... | sudo bash)"; exit 1; }
 
 ENV_FILE="${ENV_FILE:-/etc/vps/bootstrap.env}"
 SBIN_DIR="${SBIN_DIR:-/usr/local/sbin}"
@@ -398,27 +460,83 @@ install_staged_workers() {
 
 # --no-tui-tools and --skip-tui-tools set INSTALL_TUI_TOOLS=0.
 # --docker sets INSTALL_DOCKER=1. --no-docker and --skip-docker set it to 0.
+# --report, --list-runs, and --log are handled before provisioning.
 # Other arguments are ignored so a future flag does not make an older caller fail.
 vps_parse_init_args() {
     local arg
-    for arg in "$@"; do
+    VPS_INIT_REPORT=0
+    VPS_INIT_LIST_RUNS=0
+    VPS_INIT_CHECKLIST_ARGS=()
+    while [[ $# -gt 0 ]]; do
+        arg="$1"
         case "$arg" in
             --no-tui-tools|--skip-tui-tools) INSTALL_TUI_TOOLS=0 ;;
             --tui-tools) INSTALL_TUI_TOOLS=1 ;;
             --docker) INSTALL_DOCKER=1 ;;
             --no-docker|--skip-docker) INSTALL_DOCKER=0 ;;
+            --no-color) VPS_NO_COLOR=1 ;;
+            --report|-r)
+                VPS_INIT_REPORT=1
+                VPS_INIT_CHECKLIST_ARGS+=(--report)
+                ;;
+            --list-runs)
+                VPS_INIT_LIST_RUNS=1
+                VPS_INIT_CHECKLIST_ARGS+=(--list-runs)
+                ;;
+            --quiet|-q) VPS_INIT_CHECKLIST_ARGS+=(--quiet) ;;
+            --history)
+                shift
+                [[ $# -gt 0 ]] || { vps_ui_fail "--history requires a non-negative integer"; exit 1; }
+                VPS_INIT_CHECKLIST_ARGS+=(--history "$1")
+                ;;
+            --history=*) VPS_INIT_CHECKLIST_ARGS+=("$arg") ;;
+            --log)
+                shift
+                [[ $# -gt 0 ]] || { vps_ui_fail "--log requires a file path"; exit 1; }
+                VPS_INIT_REPORT=1
+                VPS_INIT_CHECKLIST_ARGS+=(--report --log "$1")
+                ;;
+            --log=*)
+                VPS_INIT_REPORT=1
+                VPS_INIT_CHECKLIST_ARGS+=(--report "$arg")
+                ;;
         esac
+        shift
     done
+}
+
+vps_init_run_report() {
+    local checklist=""
+    if [[ -x "${SBIN_DIR}/VerifyChecklist.sh" ]]; then
+        checklist="${SBIN_DIR}/VerifyChecklist.sh"
+    elif [[ -x "$(dirname "${BASH_SOURCE[0]}")/VerifyChecklist.sh" ]]; then
+        checklist="$(dirname "${BASH_SOURCE[0]}")/VerifyChecklist.sh"
+    fi
+    if [[ -z "$checklist" ]]; then
+        vps_ui_fail "VerifyChecklist.sh is not installed. Run the installer first."
+        exit 1
+    fi
+    if (( ${#VPS_INIT_CHECKLIST_ARGS[@]} == 0 )); then
+        VPS_INIT_CHECKLIST_ARGS=(--report)
+    fi
+    if [[ "${VPS_NO_COLOR:-0}" == "1" ]]; then
+        VPS_INIT_CHECKLIST_ARGS+=(--no-color)
+    fi
+    exec bash "$checklist" "${VPS_INIT_CHECKLIST_ARGS[@]}"
 }
 
 # The whole run is one function so `curl | bash` cannot execute a prefix and
 # then let a child read the rest of this script. The call is the last line.
 run_vps_init() {
 vps_parse_init_args "$@"
+if (( VPS_INIT_REPORT || VPS_INIT_LIST_RUNS )); then
+    vps_init_run_report
+fi
+vps_ui_banner "VPSsetup installer"
 capture_explicit_options
 new_config=0
 if [[ -f "$ENV_FILE" && "$OVERWRITE_CONFIG" != "1" ]]; then
-    echo "Using existing $ENV_FILE; edit this file to change settings."
+    vps_ui_info "Using existing $ENV_FILE; edit this file to change settings."
     # shellcheck source=/dev/null
     source "$ENV_FILE"
     apply_explicit_setup_ref
@@ -495,7 +613,7 @@ if (( interactive )) && [[ "${VPS_MENU:-auto}" == "0" ]]; then
 fi
 
 if [[ "$new_config" == "1" && -z "$SSH_ID$SSH_GH_USER$SSH_AUTHORIZED_KEYS" ]]; then
-    echo "ERROR: Configure SSH_ID, SSH_GH_USER or SSH_AUTHORIZED_KEYS before first bootstrap." >&2
+    vps_ui_fail "Configure SSH_ID, SSH_GH_USER or SSH_AUTHORIZED_KEYS before first bootstrap."
     exit 1
 fi
 
@@ -509,13 +627,13 @@ if [[ -f "$ENV_FILE" ]]; then
 else
     apply_explicit_setup_ref
 fi
-echo "=== VPSsetup: $VPS_SETUP_REF ==="
+vps_ui_step "VPSsetup: $VPS_SETUP_REF"
 if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" && "${INSTALL_BREW:-0}" != "1" && "${CRUSH_CONFIG_ONLY:-0}" != "1" ]]; then
-    echo "ERROR: Crush needs Homebrew. Set INSTALL_BREW=1 or CRUSH_CONFIG_ONLY=1." >&2
+    vps_ui_fail "Crush needs Homebrew. Set INSTALL_BREW=1 or CRUSH_CONFIG_ONLY=1."
     exit 1
 fi
 if [[ "${INSTALL_TOOLS:-0}" == "1" && "${INSTALL_BREW:-0}" != "1" ]]; then
-    echo "ERROR: INSTALL_TOOLS=1 requires INSTALL_BREW=1." >&2
+    vps_ui_fail "INSTALL_TOOLS=1 requires INSTALL_BREW=1."
     exit 1
 fi
 
@@ -524,7 +642,8 @@ mkdir -p "$_vps_lib_dir"
 _script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
 if [[ -f "$_script_dir/lib/vps-menu.sh" ]]; then
     cp -f "$_script_dir/lib/vps-menu.sh" "$_script_dir/lib/vps-thirdparty-skills.sh" \
-        "$_script_dir/lib/vps-design-skills.sh" "$_vps_lib_dir/" 2>/dev/null || true
+        "$_script_dir/lib/vps-design-skills.sh" "$_script_dir/lib/vps-ui.sh" \
+        "$_vps_lib_dir/" 2>/dev/null || true
     if [[ -d "$_script_dir/icsds" ]]; then
         mkdir -p /usr/local/share/vpssetup
         rm -rf /usr/local/share/vpssetup/icsds /usr/local/share/vpssetup/skillpacks
@@ -560,11 +679,15 @@ else
         echo "WARN: context archive for ${VPS_SETUP_REF} was not downloaded. Menu and ICSDS stay on built-in prompts." >&2
     fi
     rm -f "$_archive"
-    for _lib in lib/vps-menu.sh lib/vps-thirdparty-skills.sh lib/vps-design-skills.sh; do
+    for _lib in lib/vps-menu.sh lib/vps-thirdparty-skills.sh lib/vps-design-skills.sh lib/vps-ui.sh; do
         curl -fLsS --retry 3 --connect-timeout 10 --max-time 120 \
             "$BASE/$_lib" -o "$_vps_lib_dir/${_lib##*/}" </dev/null \
             || echo "WARN: $_lib is not at ${VPS_SETUP_REF}; continuing without it." >&2
     done
+fi
+if [[ -f "$_vps_lib_dir/vps-ui.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$_vps_lib_dir/vps-ui.sh"
 fi
 if [[ -f "$_vps_lib_dir/vps-menu.sh" ]]; then
     # shellcheck disable=SC1091
@@ -599,7 +722,7 @@ if [[ "${STAGE_DEEPSEEK_SUPERAGENT:-0}" == "1" ]]; then
     worker_scripts+=(vps-deepseek-superagent.sh)
 fi
 
-echo "Downloading shared standalone worker scripts from $BASE"
+vps_ui_info "Downloading shared standalone worker scripts from $BASE"
 stage_workers "$WORKER_STAGE" "${worker_scripts[@]}"
 install_staged_workers "$WORKER_STAGE" "$SBIN_DIR" "${worker_scripts[@]}"
 if [[ "$new_config" == "1" ]]; then
@@ -643,12 +766,12 @@ if declare -F vps_menu_persist >/dev/null 2>&1; then
 fi
 vps_strip_forbidden_env "$ENV_FILE"
 
-echo "=== Stage 1: dynamic swap ==="
-"$SBIN_DIR/vps-swap.sh" || echo "WARN: swap setup failed (unsupported filesystem or container?); continuing without swap" >&2
-echo "=== Stage 2: OS packages, user, SSH keys ==="
+vps_ui_step "Stage 1: dynamic swap"
+"$SBIN_DIR/vps-swap.sh" || vps_ui_warn "swap setup failed (unsupported filesystem or container?); continuing without swap"
+vps_ui_step "Stage 2: OS packages, user, SSH keys"
 "$SBIN_DIR/vps-bootstrap.sh"
 if [[ "$RUN_HARDEN" == "1" ]]; then
-    echo "=== Stage 3: SSH, UFW, Tailscale, security ==="
+    vps_ui_step "Stage 3: SSH, UFW, Tailscale, security"
     "$SBIN_DIR/vps-harden.sh"
 fi
 if [[ "${INSTALL_TOOLS:-0}" == "1" || "${INSTALL_TOOLS_EFFECTIVE:-0}" == "1" \
@@ -657,31 +780,31 @@ if [[ "${INSTALL_TOOLS:-0}" == "1" || "${INSTALL_TOOLS_EFFECTIVE:-0}" == "1" \
     || "${INSTALL_CLAUDE_STATUSLINE:-0}" == "1" || "${INSTALL_TMUXAI:-0}" == "1" \
     || "${INSTALL_OLLAMA:-0}" == "1" || "${INSTALL_GEMINI_CLI:-0}" == "1" \
     || "${INSTALL_CLI_TOOLS:-0}" == "1" ]]; then
-    echo "=== Stage 4: optional development tools ==="
+    vps_ui_step "Stage 4: optional development tools"
     "$SBIN_DIR/vps-tools.sh"
 fi
 if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" ]]; then
-    echo "=== Optional stage: Crush vibe coding ==="
+    vps_ui_step "Optional stage: Crush vibe coding"
     "$SBIN_DIR/vps-vibecode-crush.sh"
 fi
 if [[ "${STAGE_DEEPSEEK_SUPERAGENT:-0}" == "1" ]]; then
-    echo "=== Optional stage: DeepSeek Super-Agent source only ==="
+    vps_ui_step "Optional stage: DeepSeek Super-Agent source only"
     "$SBIN_DIR/vps-deepseek-superagent.sh"
 fi
 if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" || ( -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ) ]]; then
-    echo "=== Skillpacks ==="
+    vps_ui_step "Skillpacks"
     # A skillpack or one ECC target must not skip ICSDS, the checklist, or
     # the rest of the install. Failures are warnings in VerifyChecklist.
     if ! "$SBIN_DIR/vps-skillpacks.sh"; then
-        echo "WARN: skillpacks exited non-zero. Later stages still run." >&2
+        vps_ui_warn "skillpacks exited non-zero. Later stages still run."
         install -d -m 755 /var/lib/vps
         printf '%s\n' "skillpacks exited non-zero" >> /var/lib/vps/skillpack.warn
     fi
 fi
 if [[ "${INSTALL_ICSDS:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" || "${INSTALL_GEMINI_CLI:-0}" == "1" ]]; then
-    echo "=== ICSDS agent context ==="
+    vps_ui_step "ICSDS agent context"
     if ! "$SBIN_DIR/vps-icsds.sh"; then
-        echo "WARN: ICSDS exited non-zero. The checklist still runs." >&2
+        vps_ui_warn "ICSDS exited non-zero. The checklist still runs."
         install -d -m 755 /var/lib/vps
         printf '%s\n' "ICSDS exited non-zero" >> /var/lib/vps/icsds-fetch.warn
     fi
@@ -689,26 +812,25 @@ fi
 # First interactive installs, menu installs, and every re-run that installs
 # get the checklist. NONINTERACTIVE first installs still wait for RUN_VERIFY=1.
 if [[ "$RUN_VERIFY" == "1" || "$interactive" == "1" || "${VPS_MENU_INSTALLED:-0}" == "1" || "$new_config" != "1" ]]; then
-    echo "=== Stage 5: verification ==="
+    vps_ui_step "Stage 5: verification"
     "$SBIN_DIR/VerifyChecklist.sh"
 fi
 
-echo "=== VPSsetup finished; configuration: $ENV_FILE ==="
-echo "Connect using: ssh $VPS_USER@<server-ip-or-hostname>"
-echo "Keep an existing root console open until the new SSH key login works."
+vps_ui_ok "VPSsetup finished; configuration: $ENV_FILE"
+vps_ui_info "Connect using: ssh $VPS_USER@<server-ip-or-hostname>"
+vps_ui_info "Keep an existing root console open until the new SSH key login works."
 if [[ "$RUN_HARDEN" == "1" ]]; then
-    cat <<EOF
-
-Root SSH stays key-only until that login succeeds. It is not disabled early.
-Log in ONCE as ${VPS_USER} with your public key:
-    ssh ${VPS_USER}@<server-ip-or-hostname>
-
-After sshd accepts a key login for ${VPS_USER}, root login is removed
-(PermitRootLogin no, root dropped from AllowUsers). The check runs about once
-a minute via vps-finalize-lockdown.timer on every target (container, pod, or VM).
-To apply it immediately after the login:
-    sudo /usr/local/sbin/vps-finalize-lockdown.sh
-EOF
+    vps_ui_info "Root SSH stays key-only until that login succeeds. It is not disabled early."
+    vps_ui_info "Log in ONCE as ${VPS_USER} with your public key:"
+    vps_ui_cmd "ssh ${VPS_USER}@<server-ip-or-hostname>"
+    vps_ui_info "After sshd accepts a key login for ${VPS_USER}, root login is removed"
+    vps_ui_info "(PermitRootLogin no, root dropped from AllowUsers). The check runs about once"
+    vps_ui_info "a minute via vps-finalize-lockdown.timer on every target (container, pod, or VM)."
+    vps_ui_info "To apply it immediately after the login:"
+    vps_ui_cmd "sudo /usr/local/sbin/vps-finalize-lockdown.sh"
+    vps_ui_info "Review the latest bootstrap run:"
+    vps_ui_cmd "sudo /usr/local/sbin/vps-init.sh --report"
+    vps_ui_cmd "sudo /usr/local/sbin/VerifyChecklist.sh --list-runs"
 fi
 VPS_INIT_DONE=1
 }

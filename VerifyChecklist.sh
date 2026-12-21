@@ -11,6 +11,7 @@
 #   sudo bash VerifyChecklist.sh --history <N>
 #                                            # prior runs to summarize (default 5; 0 hides them)
 #   sudo bash VerifyChecklist.sh --help
+#   sudo bash VerifyChecklist.sh --no-color
 #
 # Log paths (override with VPS_BOOTSTRAP_LOG and VPS_BOOTSTRAP_LOG_DIR):
 #   /var/log/vps-bootstrap.log
@@ -57,6 +58,7 @@ while [[ $# -gt 0 ]]; do
             awk 'NR==1 {next} /^#/ {print; next} {exit}' "$0"
             exit 0
             ;;
+        --no-color) VPS_NO_COLOR=1; shift ;;
         *) echo "Unknown arg: $1" >&2; exit 1 ;;
     esac
 done
@@ -67,7 +69,36 @@ fi
 HISTORY_N=$((10#$HISTORY_N))
 
 # ---------- helpers ----------
-c()       { printf '\033[%sm%s\033[0m' "$1" "$2"; }
+_vps_ui_loaded=0
+for _vps_ui in \
+    "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-ui.sh" \
+    "$(dirname "${BASH_SOURCE[0]}")/lib/vps-ui.sh" \
+    "$(dirname "${BASH_SOURCE[0]}")/../lib/vps-ui.sh"; do
+    if [[ -f "$_vps_ui" ]]; then
+        # shellcheck disable=SC1090
+        source "$_vps_ui"
+        _vps_ui_loaded=1
+        break
+    fi
+done
+unset _vps_ui
+if (( ! _vps_ui_loaded )); then
+    vps_ui_color_enabled() {
+        if [[ "${VPS_NO_COLOR:-0}" == "1" ]]; then return 1; fi
+        if [[ -n "${NO_COLOR:-}" ]]; then return 1; fi
+        if [[ "${FORCE_COLOR:-}" == "1" || "${CLICOLOR_FORCE:-}" == "1" ]]; then return 0; fi
+        [[ -t 1 ]] || return 1
+        [[ -n "${TERM:-}" && "${TERM}" != "dumb" ]] || return 1
+        return 0
+    }
+fi
+c() {
+    if vps_ui_color_enabled; then
+        printf '\033[%sm%s\033[0m' "$1" "$2"
+    else
+        printf '%s' "$2"
+    fi
+}
 section() { (( QUIET )) || { echo; echo "$(c '1;36' "▶ $*")"; }; }
 ok()      { CHK_OK=$((CHK_OK+1));     (( QUIET )) || echo "  $(c '0;32' '✓') $*"; }
 warn()    { CHK_WARN=$((CHK_WARN+1)); echo "  $(c '0;33' '!') $*"; }

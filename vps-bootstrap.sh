@@ -10,7 +10,7 @@ supported_os() {
     local release="${OS_RELEASE_FILE:-/etc/os-release}"
     local line key val token
     local os_id="" os_like="" os_version="" os_codename="" family=0
-    local tested="Tested: Ubuntu 20.04, 22.04, and 24.04; Debian 12 and 13."
+    local tested="Tested: Ubuntu 20.04, 22.04, 24.04, and 26.04 LTS; Debian 12 and 13."
     if [[ ! -r "$release" ]]; then
         echo "ERROR: cannot read ${release}." >&2
         echo "       Supported: Ubuntu and Debian only. ${tested}" >&2

@@ -1,6 +1,19 @@
 # Troubleshooting
 
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Sample run](README_SampleExperience.md) · [Scripts](README_VPSscripts.md)
+
 A symptom-first guide to recovering from common VPS-setup failures. Each entry is **what you see → why it happens → how to fix**.
+
+```mermaid
+flowchart TD
+    A[Install or login failed] --> B{Can you still SSH as root?}
+    B -->|yes| C[Keep that session open]
+    C --> D[VerifyChecklist.sh --report]
+    D --> E[Fix the failing worker and re-run it]
+    B -->|no| F[Provider console or rescue]
+    F --> G[Restore SSH drop-in or authorized_keys]
+    G --> C
+```
 
 For what a *successful* run looks like (so you can recognise when something has actually gone wrong vs. is normal output), see [README_SampleExperience.md](README_SampleExperience.md).
 
@@ -592,6 +605,8 @@ sudo bash VerifyChecklist.sh --report
 
 # The same report for one saved run (repeat --log for more than one file):
 sudo bash VerifyChecklist.sh --report --log /var/log/vps-bootstrap/latest.log
+sudo /usr/local/sbin/vps-init.sh --report
+sudo /usr/local/sbin/vps-init.sh --list-runs
 
 # Saved per-run logs, newest first, with ok/warn/fail counts:
 sudo bash VerifyChecklist.sh --list-runs
@@ -672,7 +687,7 @@ sudo /usr/local/sbin/vps-harden.sh
 
 ## When all else fails
 
-The cumulative install log is `/var/log/vps-bootstrap.log`. Each `vps-bootstrap.sh` run also writes `/var/log/vps-bootstrap/run-YYYYMMDD-HHMMSS.log`, and `/var/log/vps-bootstrap/latest.log` points at the current run. `VerifyChecklist.sh --report` tallies that latest run so warnings from earlier runs do not linger after they are fixed. On a host that only has the cumulative log, the report uses the last `===== vps-bootstrap @ ` segment.
+The cumulative install log is `/var/log/vps-bootstrap.log`. Each `vps-bootstrap.sh` run also writes `/var/log/vps-bootstrap/run-YYYYMMDD-HHMMSS.log`, and `/var/log/vps-bootstrap/latest.log` points at the current run. `VerifyChecklist.sh --report` and `vps-init.sh --report` tally that latest run so warnings from earlier runs do not linger after they are fixed. On a host that only has the cumulative log, the report uses the last `===== vps-bootstrap @ ` segment. Run logs stay plain text; installer colors are disabled when stdout is not a TTY.
 
 ```bash
 # Latest run
@@ -707,7 +722,7 @@ Before you click rebuild:
 
 ### Rebuild flow
 
-1. Hetzner Cloud panel → select VPS → **Rebuild** → Ubuntu 24.04 → confirm SSH keys checked → confirm
+1. Hetzner Cloud panel → select VPS → **Rebuild** → a supported Ubuntu or Debian image → confirm SSH keys checked → confirm
 2. Wait ~30 seconds for the new image
 3. Run the install (interactive wizard works over SSH with `-t`):
 
@@ -728,7 +743,6 @@ sudo bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main
 ```
 
 If verify passes, you're done. If verify fails, the failed lines point at the section in this doc. Don't make the mistake (we've all done it) of "fixing it manually" — usually re-running the relevant script picks up where it left off.
-
 
 ---
 
@@ -804,3 +818,7 @@ systemctl is-enabled ssh.socket
 ```
 
 If `ssh.service` is not enabled, keep the root console open and run `sudo systemctl enable --now ssh.service`, then `sudo sshd -t`. Only reboot after checking that at least one SSH startup path is enabled and testing a separate login. Updated hardening defers the socket transition until SSH validation passes.
+
+---
+
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Sample run](README_SampleExperience.md) · [Scripts](README_VPSscripts.md) · [Hetzner](docs/HETZNER.md)

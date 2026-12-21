@@ -1,6 +1,47 @@
 # One-line VPSsetup: providers without cloud-init
 
+**Docs:** [Home](README.md) · [Scripts](README_VPSscripts.md) · [Menu](README_InstallerMenu.md) · [Sample run](README_SampleExperience.md) · [Troubleshooting](README_Troubleshooting.md)
+
 **The same worker scripts power every setup method.** The one-line installer is a small *orchestrator*, not a second embedded copy of the workers. It downloads each worker from the same repository ref and stores them in `/usr/local/sbin`. You can later run any worker individually. Network access to GitHub is needed on the first installation.
+
+Supported hosts: Ubuntu 20.04, 22.04, 24.04, 26.04 LTS and Debian 12, 13. Debian 11 is refused.
+
+```mermaid
+flowchart TD
+    A[vps-init.sh] --> B[Save bootstrap.env]
+    B --> C[Fetch lib/*.sh]
+    C --> D[Stage standalone workers]
+    D --> E[vps-swap.sh]
+    E --> F[vps-bootstrap.sh]
+    F --> G[vps-harden.sh]
+    G --> H[Optional tools / skillpacks / ICSDS / Crush]
+    H --> I[VerifyChecklist.sh]
+```
+
+## One-command quickstart
+
+Interactive wizard:
+
+```bash
+sudo env VPS_SETUP_REF=main bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh)"
+```
+
+Non-interactive:
+
+```bash
+sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 RUN_VERIFY=1 VPS_SETUP_REF=main \
+  bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh)"
+```
+
+Reports after install:
+
+```bash
+sudo /usr/local/sbin/vps-init.sh --report
+sudo /usr/local/sbin/vps-init.sh --list-runs
+sudo /usr/local/sbin/vps-init.sh --log /var/log/vps-bootstrap/latest.log
+```
+
+Installer colors honor `NO_COLOR`, `TERM=dumb`, non-TTY stdout, `FORCE_COLOR=1`, and `--no-color`.
 
 ## Interactive one-liner
 
@@ -62,6 +103,8 @@ All workers read `/etc/vps/bootstrap.env` when present; they do not depend on an
 | `SWAP_PERCENT` | `50` | 50% of detected RAM, bounded by configured minimum/maximum |
 | `INSTALL_BREW` | `0` | Optional Homebrew |
 | `INSTALL_TOOLS` | `0` | Optional complete agent suite; requires Homebrew |
+| `INSTALL_TUI_TOOLS` | `1` | `bmon`, `iftop`, `vnstat`, `bottom`/`btm`, `gping`, `lsd`. Skip with `INSTALL_TUI_TOOLS=0` or `--no-tui-tools` |
+| `INSTALL_DOCKER` | `0` | Official Docker Engine (`docker-ce`, `containerd.io`, Buildx, Compose v2) for Coolify/Dokploy over SSH. Enable with `INSTALL_DOCKER=1` or `--docker` |
 | `INSTALL_VIBECODE_CRUSH` | `0` | **Optional Crush worker only**, separate from full agent suite |
 | `CRUSH_MCP_PROFILE` | `core` | `none`, `core`, or `extended` MCPs |
 | `CRUSH_LSP_PROFILE` | `web,python` | Selected language servers: `web,python,go,rust,none` |
@@ -102,9 +145,15 @@ The hardener preserves unrelated UFW rules and manages the project SSH rules. Ke
 ## Logs and recovery
 
 ```bash
-sudo tail -n 100 /var/log/vps-bootstrap.log
+sudo tail -n 100 /var/log/vps-bootstrap/latest.log
+sudo /usr/local/sbin/vps-init.sh --report
+sudo /usr/local/sbin/vps-init.sh --list-runs
 sudo tail -n 100 /var/log/hetzner-firstboot.log    # cloud-init only
 sudo /usr/local/sbin/VerifyChecklist.sh
 ```
 
 See [Hetzner deployment guide](docs/HETZNER.md) and [troubleshooting](README_Troubleshooting.md).
+
+---
+
+**Docs:** [Home](README.md) · [Scripts](README_VPSscripts.md) · [Menu](README_InstallerMenu.md) · [Sample run](README_SampleExperience.md) · [Skillpacks](README_Skillpacks.md) · [Troubleshooting](README_Troubleshooting.md) · [Hetzner](docs/HETZNER.md)

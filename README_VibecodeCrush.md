@@ -1,5 +1,7 @@
 # ✨ Crush Vibe-Coding on VPSsetup
 
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Scripts](README_VPSscripts.md)
+
 > **Optional • Multi-provider • Per-user • Cloud-init independent**
 >
 > Install [Charm Crush](https://github.com/charmbracelet/crush), choose lightweight MCP/LSP profiles, and connect your preferred coding model APIs without placing credentials in cloud-init or GitHub.
@@ -27,7 +29,7 @@ bash -n /tmp/vps-vibecode-crush.sh
 sudo bash /tmp/vps-vibecode-crush.sh
 ```
 
-> **Before this PR is merged:** replace `main` with `add-vibecode-crush`, and use `CRUSH_SETUP_REF=add-vibecode-crush` so the worker also downloads the matching configuration assets.
+Pin `VPS_SETUP_REF` and `CRUSH_SETUP_REF` to the same tag or commit when you need matching Crush assets.
 
 ### Option B — Initial one-line installer, no cloud-init required
 
@@ -35,7 +37,7 @@ sudo bash /tmp/vps-vibecode-crush.sh
 sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 \
   INSTALL_BREW=1 INSTALL_VIBECODE_CRUSH=1 \
   CRUSH_MCP_PROFILE=core CRUSH_LSP_PROFILE=web,python \
-  bash -c 'curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh | bash'
+  bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh)"
 ```
 
 **Selecting this worker does not install the full Claude/Codex/OpenCode/tmuxai/Ollama suite.** The complete suite remains controlled by `INSTALL_TOOLS`.
@@ -43,7 +45,7 @@ sudo env VPS_USER=maha SSH_ID=mahakoala NONINTERACTIVE=1 \
 ### Option C — Interactive installer
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh | sudo bash
+sudo env VPS_SETUP_REF=main bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh)"
 ```
 
 Answer **yes** to *Configure optional Crush vibe-coding tools?*. The wizard enables the Homebrew prerequisite. Answering **no** leaves Crush untouched.
@@ -166,7 +168,7 @@ sudo /usr/local/sbin/vps-vibecode-crush.sh
 sudo CRUSH_CONFIG_ONLY=1 /usr/local/sbin/vps-vibecode-crush.sh
 ```
 
-For troubleshooting, check `/var/log/vps-bootstrap.log`, verify `crush --version` as `$VPS_USER`, and check the selected model in the Crush picker. All provider configurations rely on the account's actual API permissions; Crush is not silently authenticated for you.
+For troubleshooting, check `/var/log/vps-bootstrap/latest.log`, verify `crush --version` as `$VPS_USER`, and check the selected model in the Crush picker. All provider configurations rely on the account's actual API permissions; Crush is not silently authenticated for you.
 
 ---
 
@@ -176,3 +178,7 @@ For troubleshooting, check `/var/log/vps-bootstrap.log`, verify `crush --version
 - [Crush configuration](https://github.com/charmbracelet/crush/blob/main/docs/config/README.md)
 - [Crush source](https://github.com/charmbracelet/crush)
 - [DeepSeek Super-Agent prototype](https://github.com/deepseek-ai/dsh-superagent-prototype)
+
+---
+
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Scripts](README_VPSscripts.md) · [Troubleshooting](README_Troubleshooting.md)

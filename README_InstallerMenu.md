@@ -1,6 +1,8 @@
 # Installer menu
 
-`v1.3.0` is the current stable release.
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Skillpacks](README_Skillpacks.md) · [ICSDS](README_ICSDS.md)
+
+`v1.3.0` is the current stable release. The menu can toggle Tailscale, the six default TUI tools, and optional Docker Engine.
 
 ```bash
 TAG=v1.3.0
@@ -21,3 +23,7 @@ Screens, in order: preset, identity (first install only), core hardening (Tailsc
 `NONINTERACTIVE=1` and `VPS_MENU=0` never open the menu. Presets are `minimal`, `dev`, `full-ai`, and `saved`. Explicit environment flags win over a preset.
 
 Context files are taken from the GitHub archive of `VPS_SETUP_REF`, not from a second committed tarball, so they cannot drift from the script at that ref. The archive is rejected if a member has an absolute path, a `..` component, a hard link, a device file, or a symlink that resolves outside the tree.
+
+---
+
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Skillpacks](README_Skillpacks.md) · [Sample run](README_SampleExperience.md) · [Troubleshooting](README_Troubleshooting.md)
