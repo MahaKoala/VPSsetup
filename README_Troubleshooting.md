@@ -1,5 +1,7 @@
 # Troubleshooting
 
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Sample run](README_SampleExperience.md) · [Scripts](README_VPSscripts.md) · [Skillpacks](README_Skillpacks.md) · [Skillpack workflow](docs/SKILLPACK-WORKFLOW.md) · [PQC roadmap](docs/PQC-ROADMAP.md)
+
 A symptom-first guide to recovering from common VPS-setup failures. Each entry is **what you see → why it happens → how to fix**.
 
 For what a *successful* run looks like (so you can recognise when something has actually gone wrong vs. is normal output), see [README_SampleExperience.md](README_SampleExperience.md).
@@ -26,6 +28,9 @@ For what a *successful* run looks like (so you can recognise when something has 
 | `bash: -c: line 1: syntax error near unexpected token 'then'` | [§6 heredoc/argv](#bash--c-line-1-syntax-error-near-unexpected-token-then) |
 | `bash: /dev/fd/63: No such file or directory` | [§6 sudo+process-sub race](#bash-devfd63-no-such-file-or-directory--curl-23-failure-writing-output) |
 | Verify shows ✗ for sshd-T or UFW | [§7 reading verify output](#7-reading-verifychecklistsh-output) |
+| Enabled skillpack missing from the harness | [Skillpacks Troubleshooting](#skillpacks-troubleshooting) |
+| Upstream skillpack fetch failed | [Skillpacks Troubleshooting](#skillpacks-troubleshooting) |
+| `SKILLPACK_PQC=1` but the checklist or readiness report is missing | [Skillpacks Troubleshooting](#skillpacks-troubleshooting) |
 | Truly stuck — nothing on this list works | [§8 recovery / nuclear options](#8-recovery-scripts) and [rebuild from cloud panel](#last-resort-rebuild-the-vps) |
 
 If you're not sure where to start, run the audit first — the script's output points at the broken section directly:
@@ -813,3 +818,141 @@ systemctl is-enabled ssh.socket
 ```
 
 If `ssh.service` is not enabled, keep the root console open and run `sudo systemctl enable --now ssh.service`, then `sudo sshd -t`. Only reboot after checking that at least one SSH startup path is enabled and testing a separate login. Updated hardening defers the socket transition until SSH validation passes.
+
+## Skillpacks Troubleshooting
+
+Workflow, pack selection, and source modes are in [docs/SKILLPACK-WORKFLOW.md](docs/SKILLPACK-WORKFLOW.md). Pins, harness destinations, and the post-quantum checklist are in [README_Skillpacks.md](README_Skillpacks.md). Later PQC phases are in [docs/PQC-ROADMAP.md](docs/PQC-ROADMAP.md).
+
+### Enabled pack not showing up in the harness
+
+**What you see:** the flag or menu item is on, but `~/.claude/skills`, `~/.agents/skills`, or another harness skills directory has no new skill folders.
+
+**Why it happens:** `vps-skillpacks.sh` copies skills only into harnesses that were actually selected. A same-named skill you already created is skipped with a warning. A failed destination is a line in `/var/lib/vps/skillpack.warn`. `icsds-core` and `vps-ops` install only when they are listed in `INSTALL_SKILLPACKS`. The five vendored upstream packs stay off unless their flag, the menu, or `INSTALL_SKILLPACKS` selects them. `pqc` stays off unless `SKILLPACK_PQC=1` or `pqc` is listed in `INSTALL_SKILLPACKS`.
+
+**Fix:**
+
+```bash
+sudo grep -E '^(SKILLPACK_|INSTALL_SKILLPACKS|INSTALL_CLAUDE_CODE|INSTALL_CODEX|INSTALL_GEMINI_CLI|INSTALL_OPENCODE|INSTALL_CRUSH_CLI|INSTALL_TMUXAI)=' /etc/vps/bootstrap.env
+sudo cat /var/lib/vps/skillpack.warn
+sudo cat /var/lib/vps/skillpacks/installed.tsv
+sudo cat /var/lib/vps/skillpacks/sources.tsv
+sudo /usr/local/sbin/vps-skillpacks.sh
+sudo /usr/local/sbin/VerifyChecklist.sh
+```
+
+Confirm at least one harness flag is `1`. If a custom skill already occupies the directory name, rename or remove that custom skill, then re-run.
+
+### Post-quantum pack selected but the checklist or readiness report is missing
+
+**What you see:** `SKILLPACK_PQC=1`, but `~/.claude/skills/pqc-checklist` is missing, or `VerifyChecklist.sh` warns that `vps-pqc-readiness` is not installed.
+
+**Why it happens:** the pack stays off in every preset until you check it or export `SKILLPACK_PQC=1`. The installer copies `pq-migrate` and `pqc-checklist` into selected harnesses and installs `vps-pqc-readiness` at `/usr/local/bin/vps-pqc-readiness`. A failed destination is a line in `/var/lib/vps/skillpack.warn`. The report is read-only: it labels the host non-PQC, hybrid, or pure from the live `ssh` and `openssl` on `PATH`. A non-PQC stage does not fail the checklist.
+
+**Fix:**
+
+```bash
+sudo grep -E '^(SKILLPACK_PQC|PQ_MIGRATE_REF|INSTALL_SKILLPACKS)=' /etc/vps/bootstrap.env
+sudo /usr/local/sbin/vps-skillpacks.sh
+ls ~/.claude/skills/pqc-checklist/SKILL.md ~/.claude/skills/pq-migrate/SKILL.md
+command -v vps-pqc-readiness && vps-pqc-readiness
+sudo /usr/local/sbin/VerifyChecklist.sh
+```
+
+Keep the pack off until you want the audit. Selecting it does not change SSH, TLS, packages, or keys.
+
+### Upstream fetch failures and falling back to `vendored`
+
+**What you see:** `WARN: skillpack <pack> could not be fetched from <url>` during `vps-skillpacks.sh`, or a NixOS activation error that the pack could not be fetched.
+
+**Why it happens:** `SKILLPACK_SOURCE=upstream` and `upstream-latest` clone the provider. Network loss, a missing `git`, or a moved commit stops that fetch. On Ubuntu and Debian the worker warns and skips that pack for this run. It does not silently rewrite the mode. On NixOS, `upstream` keeps a previously fetched tree when the share already holds that pin; otherwise activation stops. `upstream-latest` keeps a previously fetched tree when one exists.
+
+**Fix:** fall back to the dated copy in this repository, then re-run:
+
+```bash
+sudo sed -i 's/^SKILLPACK_SOURCE=.*/SKILLPACK_SOURCE="vendored"/' /etc/vps/bootstrap.env
+sudo /usr/local/sbin/vps-skillpacks.sh --source vendored
+sudo cat /var/lib/vps/skillpacks/sources.tsv
+```
+
+On NixOS, set `skillpacks.source = "vendored";` in `settings.nix` and rebuild. After the network is healthy you can switch back to `upstream` if you want the recorded pin fetched again.
+
+### `upstream-latest` drift
+
+**What you see:** two hosts, or two rebuilds, install different skill text from the same pack name. `sources.tsv` shows a commit that is not the pin in `skillpacks/VERSIONS.tsv`.
+
+**Why it happens:** `upstream-latest` shallow-clones the provider default branch at install or activation time. That branch moves. The vendored pin does not.
+
+**Fix:** treat `upstream-latest` as an inspection mode. When the tree looks right, either vendor the new pin or switch the host back to `vendored` or `upstream`:
+
+```bash
+sudo /usr/local/sbin/vps-skillpacks.sh --source vendored
+awk -F '\t' '{print $1, $2, $3}' /var/lib/vps/skillpacks/sources.tsv
+```
+
+Compare the commit column with [`skillpacks/VERSIONS.tsv`](skillpacks/VERSIONS.tsv).
+
+### Agent context bloat and unwanted auto-triggering
+
+**What you see:** the agent loads unrelated skills, starts a full spec for a one-line change, or the session fills with skill text before the task begins.
+
+**Why it happens:** every installed skill is something the agent has to consider. ECC `full` is about 1000 skills. Enabling Matt Pocock, `agent-skills`, `pstack`, Agency, and wshobson together is usually more ceremony than the task needs.
+
+**Fix:** turn unused packs off, re-run the skillpack worker, and match ceremony to the task. A small tweak needs no pack. A small feature can use `/grill-me`. Production, security, and irreversible work can take `agent-skills`, `pstack`, and `security-audit`. A post-quantum host audit can take `pqc`. See the ceremony ladder in [docs/SKILLPACK-WORKFLOW.md](docs/SKILLPACK-WORKFLOW.md).
+
+```bash
+sudo nano /etc/vps/bootstrap.env   # set unused SKILLPACK_* flags to 0
+sudo /usr/local/sbin/vps-skillpacks.sh
+```
+
+The share directory can keep the full upstream trees. Only lean `SKILL.md` folders belong in harness directories.
+
+### Why `security-audit`'s `bench/` fixture stays in the share directory
+
+**What you see:** `/usr/local/share/vpssetup/skillpacks/security-audit/bench/audit-variants/lean/SKILL.md` exists, but the harness skills directory contains only `security-audit`.
+
+**Why it happens:** the vendored tree is the full Cloudflare repository, including `bench/` and `containers/`. The installer copies lean skill directories and skips `bench/`, `tests/`, `containers/`, `site/`, `evals/`, and `fixtures/`. The bench fixture is a benchmark input, not a harness skill.
+
+**Fix:** leave the fixture in the share. Confirm the harness copy:
+
+```bash
+ls /usr/local/share/vpssetup/skillpacks/security-audit/skills/security-audit/SKILL.md
+ls /usr/local/share/vpssetup/skillpacks/security-audit/bench/audit-variants/lean/SKILL.md
+ls ~/.claude/skills/security-audit/SKILL.md
+```
+
+On NixOS the share path is `/etc/vpssetup/skillpacks/security-audit`.
+
+### Running `bash tests/check_vendored_skillpacks.sh`
+
+Run this from a repository checkout after bumping a pin, changing `SKILLPACK_SOURCE` wiring, or editing the vendored trees:
+
+```bash
+bash tests/check_vendored_skillpacks.sh
+```
+
+The script checks pack-root layout, `UPSTREAM.json`, `VERSIONS.tsv`, licenses, lean harness copies, and the three source modes, including an offline upstream mock. A failure names the pack or the missing file. Do not "fix" a hash mismatch by editing `VERSIONS.tsv` unless the tree itself was intentionally replaced.
+
+### NixOS opt-in behavior in `settings.nix`
+
+On `main-nixos`, the five vendored upstream packs default to off:
+
+```nix
+skillpacks = {
+  source = "vendored";
+  agent-skills.enable = false;
+  security-audit.enable = false;
+  obsidian-skills.enable = false;
+  elephant-goldfish.enable = false;
+  pstack.enable = false;
+};
+```
+
+**What you see:** a NixOS host has no skill folders after rebuild.
+
+**Why it happens:** activation installs a pack only when its `enable` flag is true. `source = "vendored"` keeps the flake offline. Enabling a pack places the full tree in `/etc/vpssetup/skillpacks/<pack>` and copies only lean skill directories into the admin harness folders.
+
+**Fix:** set the packs you want to `true`, keep `source` on `"vendored"` unless you intend to fetch, and rebuild. Then inspect `~/.claude/skills` and `/etc/vpssetup/skillpacks`.
+
+---
+
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Sample run](README_SampleExperience.md) · [Scripts](README_VPSscripts.md) · [Skillpacks](README_Skillpacks.md) · [Skillpack workflow](docs/SKILLPACK-WORKFLOW.md) · [PQC roadmap](docs/PQC-ROADMAP.md) · [Hetzner](docs/HETZNER.md)
