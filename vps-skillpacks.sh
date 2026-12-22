@@ -7,6 +7,28 @@ set -Eeuo pipefail
 
 [[ $EUID -eq 0 ]] || { echo "Must run as root" >&2; exit 1; }
 
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --source)
+            shift
+            [[ $# -gt 0 ]] || { echo "ERROR: --source requires vendored, upstream, or upstream-latest." >&2; exit 1; }
+            SKILLPACK_SOURCE="$1"
+            ;;
+        --source=*)
+            SKILLPACK_SOURCE="${1#--source=}"
+            ;;
+        -h|--help)
+            echo "Usage: vps-skillpacks.sh [--source vendored|upstream|upstream-latest]"
+            exit 0
+            ;;
+        *)
+            echo "ERROR: unknown argument $1" >&2
+            exit 1
+            ;;
+    esac
+    shift
+done
+
 ENV_FILE="${ENV_FILE:-/etc/vps/bootstrap.env}"
 skill_flag_names=(
     SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC ECC_PROFILE
@@ -14,7 +36,7 @@ skill_flag_names=(
     SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS
     SKILLPACK_DESIGN VPS_DESIGN_SKILLS
     SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN
-    SKILLPACK_EGM SKILLPACK_PSTACK
+    SKILLPACK_EGM SKILLPACK_PSTACK SKILLPACK_SOURCE
     INSTALL_CLAUDE_CODE INSTALL_CODEX INSTALL_GEMINI_CLI
     INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_VIBECODE_CRUSH INSTALL_TMUXAI
     TMUXAI_SKILLS_ENABLED
@@ -70,6 +92,11 @@ fi
 : "${SKILLPACK_OBSIDIAN:=0}"
 : "${SKILLPACK_EGM:=0}"
 : "${SKILLPACK_PSTACK:=0}"
+: "${SKILLPACK_SOURCE:=vendored}"
+if ! vps_skillpack_source_ok "$SKILLPACK_SOURCE"; then
+    echo "ERROR: SKILLPACK_SOURCE must be vendored, upstream, or upstream-latest." >&2
+    exit 1
+fi
 : "${MATTPOCOCK_SKILLS_REF:=v1.3.2}"
 : "${ECC_REF:=v2.2.3}"
 : "${ECC_PROFILE:=core}"
@@ -402,8 +429,13 @@ if declare -F vps_design_enabled >/dev/null 2>&1 && vps_design_enabled; then
 fi
 
 install_vendored_skillpacks() {
-    local share pack skill dir
+    local share pack skill dir meta meta_keep mode commit origin dated ref
     local -a dirs=()
+    mode="${SKILLPACK_SOURCE:-vendored}"
+    if ! vps_skillpack_source_ok "$mode"; then
+        echo "ERROR: SKILLPACK_SOURCE must be vendored, upstream, or upstream-latest." >&2
+        return 1
+    fi
     if [[ -n "${VPS_SKILLPACK_SHARE:-}" ]]; then
         share="$VPS_SKILLPACK_SHARE"
     elif [[ -d /usr/local/share/vpssetup/skillpacks ]]; then
@@ -424,16 +456,56 @@ install_vendored_skillpacks() {
     for pack in ${INSTALL_SKILLPACKS:-}; do
         # agency-agents is fetched from GitHub, not the vendored share.
         [[ "$pack" == "agency-agents" || "$pack" == "wshobson" || "$pack" == "design-skills" ]] && continue
-        [[ -d "$share/$pack" ]] || {
-            echo "WARN: skillpack $pack is not in $share" >&2
-            continue
-        }
+        meta="$share/$pack/UPSTREAM.json"
+        if [[ ! -f "$meta" && -f "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/skillpacks/$pack/UPSTREAM.json" ]]; then
+            meta="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/skillpacks/$pack/UPSTREAM.json"
+        fi
+        dated="$(date -u +%Y-%m-%d)"
+        commit="local"
+        origin="$share/$pack"
+        ref="vendored"
+        if vps_is_vendored_upstream_pack "$pack"; then
+            if [[ "$mode" == "vendored" ]]; then
+                [[ -d "$share/$pack" ]] || {
+                    echo "WARN: skillpack $pack is not in $share" >&2
+                    continue
+                }
+                if [[ -f "$share/$pack/UPSTREAM.json" ]]; then
+                    commit="$(vps_upstream_json_field "$share/$pack/UPSTREAM.json" upstream_commit)"
+                    dated="$(vps_upstream_json_field "$share/$pack/UPSTREAM.json" vendored_date)"
+                    origin="vendored:$share/$pack"
+                fi
+            else
+                [[ -f "$meta" ]] || {
+                    echo "WARN: skillpack $pack has no UPSTREAM.json for $mode" >&2
+                    continue
+                }
+                origin="$(vps_skillpack_upstream_url "$pack" "$meta")"
+                meta_keep="$(mktemp)"
+                cp "$meta" "$meta_keep"
+                if ! commit="$(vps_fetch_upstream_pack "$pack" "$share/$pack" "$mode" "$meta_keep")"; then
+                    rm -f "$meta_keep"
+                    echo "WARN: skillpack $pack could not be fetched from $origin" >&2
+                    continue
+                fi
+                cp "$meta_keep" "$share/$pack/UPSTREAM.json"
+                rm -f "$meta_keep"
+                dated="$(vps_upstream_json_field "$share/$pack/UPSTREAM.json" vendored_date)"
+            fi
+            vps_record_skillpack_source "$pack" "$mode" "$commit" "$origin" "$dated"
+            ref="${mode}@${commit}"
+        else
+            [[ -d "$share/$pack" ]] || {
+                echo "WARN: skillpack $pack is not in $share" >&2
+                continue
+            }
+        fi
         while IFS= read -r skill; do
             [[ -n "$skill" ]] || continue
             for dir in "${dirs[@]}"; do
-                vps_install_owned_skill "$pack" "$skill" "$dir" vendored || true
+                vps_install_owned_skill "$pack" "$skill" "$dir" "$ref" || true
             done
-        done < <(vps_vendored_pack_skill_dirs "$share/$pack")
+        done < <(vps_vendored_skill_dirs "$share/$pack")
     done
 }
 

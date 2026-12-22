@@ -7,8 +7,10 @@
   "upstream_tag": "0.6.20",
   "license": "MIT",
   "skill_count": 26,
+  "skill_md_count": 26,
+  "flag": "SKILLPACK_AGENT_SKILLS",
+  "file_count": 292,
+  "tree_sha256": "97605f1702dcc5f10e975b3b3b900caf5cf55111b8c130425c0b881ca4ef4c88",
   "vendored_date": "2026-12-21",
-  "layout": "upstream",
-  "parity": "full",
-  "notes": "Full upstream tree is under upstream/, excluding only .git. Install copies only directories that contain SKILL.md into harness skill directories. Non-skill files stay in the pack share."
+  "full_parity": true
 }

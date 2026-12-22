@@ -7,8 +7,10 @@
   "upstream_tag": "",
   "license": "MIT",
   "skill_count": 7,
+  "skill_md_count": 7,
+  "flag": "SKILLPACK_OBSIDIAN",
+  "file_count": 30,
+  "tree_sha256": "cb6bf2339c2814adc80caad511980e82c7f5ba0ae4179eccecec3ccfe392ee49",
   "vendored_date": "2026-12-21",
-  "layout": "upstream",
-  "parity": "full",
-  "notes": "Full upstream tree is under upstream/, excluding only .git. Skills live at plugins/obsidian/skills. Install copies only directories that contain SKILL.md into harness skill directories."
+  "full_parity": true
 }

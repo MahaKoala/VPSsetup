@@ -1004,6 +1004,13 @@ if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${
             0) ok "$vendored_pack vendored files are present" ;;
             2) warn "$vendored_pack selected but not recorded in $state_file" ;;
         esac
+        source_record="$(dirname "$state_file")/sources.tsv"
+        if [[ -f "$source_record" ]] && grep -q $'^'"$vendored_pack"$'\t' "$source_record"; then
+            source_line="$(awk -F '\t' -v pack="$vendored_pack" '$1==pack {print $2" "$3" "$4" "$5; exit}' "$source_record")"
+            ok "$vendored_pack source $source_line"
+        else
+            warn "$vendored_pack selected but source mode is not recorded in $source_record"
+        fi
     done
     unset vendored_pack vendored_on
     if [[ "${SKILLPACK_DESIGN:-0}" == "1" ]] || [[ "${VPS_DESIGN_SKILLS:-none}" != "none" && -n "${VPS_DESIGN_SKILLS:-}" ]]; then
