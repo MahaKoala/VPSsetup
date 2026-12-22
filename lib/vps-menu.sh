@@ -175,6 +175,7 @@ vps_resolve_inherit() {
     : "${INSTALL_ICSDS:=0}"
     : "${ICSDS_SCOPE:=user}"
     : "${ICSDS_SOURCE:=vendored}"
+    : "${SKILLPACK_SOURCE:=vendored}"
     : "${ICSDS_REF:=master}"
     if [[ -n "${ICSDS_REPO:-}" && "${ICSDS_SOURCE}" == "vendored" && -z "${ICSDS_SOURCE_EXPLICIT:-}" ]]; then
         ICSDS_SOURCE=repo
@@ -510,7 +511,7 @@ vps_menu_managed_names() {
         SKILLPACK_DESIGN VPS_DESIGN_SKILLS \
         SKILLPACK_PQC PQ_MIGRATE_REF \
         SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN \
-        SKILLPACK_EGM SKILLPACK_PSTACK
+        SKILLPACK_EGM SKILLPACK_PSTACK SKILLPACK_SOURCE
 }
 
 vps_node_major_of() {
@@ -647,7 +648,7 @@ codex=${INSTALL_CODEX:-0} opencode=${INSTALL_OPENCODE:-0}
 crush_cli=${INSTALL_CRUSH_CLI:-0} crush_config=${INSTALL_VIBECODE_CRUSH:-0}
 tmuxai=${INSTALL_TMUXAI:-0} gemini=${INSTALL_GEMINI_CLI:-0} ollama=${INSTALL_OLLAMA:-0}
 icsds=${INSTALL_ICSDS:-0} source=${ICSDS_SOURCE:-vendored} repo=${ICSDS_REPO:-} ref=${ICSDS_REF:-}
-skillpacks=${INSTALL_SKILLPACKS:-} mattpocock=${SKILLPACK_MATTPOCOCK:-0} ecc=${SKILLPACK_ECC:-0} agency=${SKILLPACK_AGENCY:-0} wshobson=${SKILLPACK_WSHOBSON:-0} wshobson_plugins=${WSHOBSON_PLUGINS:-starter} design=${SKILLPACK_DESIGN:-0} design_skills=${VPS_DESIGN_SKILLS:-none} pqc=${SKILLPACK_PQC:-0} agent_skills=${SKILLPACK_AGENT_SKILLS:-0} security_audit=${SKILLPACK_SECURITY_AUDIT:-0} obsidian=${SKILLPACK_OBSIDIAN:-0} egm=${SKILLPACK_EGM:-0} pstack=${SKILLPACK_PSTACK:-0} profile=${ECC_PROFILE:-core} hooks=${ECC_CLAUDE_HOOKS:-off}
+skillpacks=${INSTALL_SKILLPACKS:-} mattpocock=${SKILLPACK_MATTPOCOCK:-0} ecc=${SKILLPACK_ECC:-0} agency=${SKILLPACK_AGENCY:-0} wshobson=${SKILLPACK_WSHOBSON:-0} wshobson_plugins=${WSHOBSON_PLUGINS:-starter} design=${SKILLPACK_DESIGN:-0} design_skills=${VPS_DESIGN_SKILLS:-none} pqc=${SKILLPACK_PQC:-0} agent_skills=${SKILLPACK_AGENT_SKILLS:-0} security_audit=${SKILLPACK_SECURITY_AUDIT:-0} obsidian=${SKILLPACK_OBSIDIAN:-0} egm=${SKILLPACK_EGM:-0} pstack=${SKILLPACK_PSTACK:-0} skillpack_source=${SKILLPACK_SOURCE:-vendored} profile=${ECC_PROFILE:-core} hooks=${ECC_CLAUDE_HOOKS:-off}
 docker=${INSTALL_DOCKER:-0} node_lts=${INSTALL_NODE_LTS:-0} deepseek=${STAGE_DEEPSEEK_SUPERAGENT:-0}
 Unchecking a skillpack, a design skill, a wshobson plugin, or the post-quantum checklist removes the files that item installed when they still match the install record. Other unchecked items stay installed. An edited file is left in place. A token is never written to bootstrap.env.
 EOF
@@ -1133,6 +1134,31 @@ vps_menu_plain_screen() {
                     [[ -n "$line" ]] && WSHOBSON_PLUGINS="$line"
                     [[ "$WSHOBSON_PLUGINS" == "all" ]] && vps_menu_say "WARN: wshobson/agents all installs the full local catalog."
                 fi
+            fi
+            if [[ "${SKILLPACK_AGENT_SKILLS:-0}" == "1" || "${SKILLPACK_SECURITY_AUDIT:-0}" == "1" || "${SKILLPACK_OBSIDIAN:-0}" == "1" || "${SKILLPACK_EGM:-0}" == "1" || "${SKILLPACK_PSTACK:-0}" == "1" ]]; then
+                if vps_ui_whiptail; then
+                    local source_choice=""
+                    set +e
+                    source_choice="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" \
+                        --default-item "${SKILLPACK_SOURCE:-vendored}" --menu \
+                        "Source for the five upstream skillpacks." 14 78 3 \
+                        vendored "dated copy in this repository" \
+                        upstream "provider pin from VERSIONS.tsv" \
+                        upstream-latest "provider default branch HEAD" \
+                        3>&1 1>&2 2>&3 </dev/tty)"
+                    set -e
+                    [[ -n "$source_choice" ]] && SKILLPACK_SOURCE="$source_choice"
+                else
+                    vps_menu_say "Skillpack source [${SKILLPACK_SOURCE:-vendored}] (vendored, upstream, upstream-latest). Enter keeps the current value."
+                    line="$(vps_menu_read)"
+                    if [[ -n "$line" ]]; then
+                        case "$line" in
+                            vendored|upstream|upstream-latest) SKILLPACK_SOURCE="$line" ;;
+                            *) vps_menu_say "Keeping ${SKILLPACK_SOURCE:-vendored}." ;;
+                        esac
+                    fi
+                fi
+                : "${SKILLPACK_SOURCE:=vendored}"
             fi
             if [[ "${SKILLPACK_DESIGN:-0}" == "1" ]]; then
                 if ! declare -F vps_design_catalog >/dev/null 2>&1; then

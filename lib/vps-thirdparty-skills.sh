@@ -1172,8 +1172,9 @@ EOF
     [[ "$fails" == "0" ]]
 }
 
-# Vendored upstream packs copied into this repository. Install reads the
-# local skillpacks tree, never an unpinned GitHub clone.
+# Vendored upstream packs copied into this repository. Default install reads
+# the local skillpacks tree. SKILLPACK_SOURCE=upstream clones the pin, and
+# upstream-latest clones the provider default branch.
 vps_vendored_upstream_packs() {
     printf '%s\n' agent-skills security-audit obsidian-skills elephant-goldfish pstack
 }
@@ -1247,4 +1248,220 @@ vps_vendored_skill_dirs() {
         fi
         printf '%s\n' "$skill_dir"
     done < <(find "$pack_dir" -type f -name SKILL.md | sort)
+}
+
+VPS_SKILLPACK_SOURCE_STATE="${VPS_SKILLPACK_SOURCE_STATE:-/var/lib/vps/skillpacks/sources.tsv}"
+VPS_SKILLPACK_LOG="${VPS_SKILLPACK_LOG:-/var/lib/vps/skillpacks/install.log}"
+
+vps_skillpack_source_ok() {
+    case "${1:-}" in
+        vendored|upstream|upstream-latest) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Default is the dated copy in this repository. Invalid values fail.
+vps_skillpack_source_mode() {
+    local mode="${SKILLPACK_SOURCE:-vendored}"
+    if ! vps_skillpack_source_ok "$mode"; then
+        echo "ERROR: SKILLPACK_SOURCE must be vendored, upstream, or upstream-latest" >&2
+        return 1
+    fi
+    printf '%s\n' "$mode"
+}
+
+vps_skillpack_apply_cli() {
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --source)
+                [[ $# -ge 2 ]] || {
+                    echo "ERROR: --source needs vendored, upstream, or upstream-latest" >&2
+                    return 1
+                }
+                SKILLPACK_SOURCE="$2"
+                shift 2
+                ;;
+            --source=*)
+                SKILLPACK_SOURCE="${1#--source=}"
+                shift
+                ;;
+            *)
+                echo "ERROR: unknown skillpack argument $1" >&2
+                return 1
+                ;;
+        esac
+    done
+    vps_skillpack_source_mode >/dev/null
+}
+
+vps_skillpack_versions_file() {
+    local share="${1:-}" here
+    if [[ -n "${VPS_SKILLPACK_VERSIONS:-}" && -f "${VPS_SKILLPACK_VERSIONS}" ]]; then
+        printf '%s\n' "$VPS_SKILLPACK_VERSIONS"
+        return 0
+    fi
+    if [[ -n "$share" && -f "$share/VERSIONS.tsv" ]]; then
+        printf '%s\n' "$share/VERSIONS.tsv"
+        return 0
+    fi
+    if [[ -f /usr/local/share/vpssetup/skillpacks/VERSIONS.tsv ]]; then
+        printf '%s\n' /usr/local/share/vpssetup/skillpacks/VERSIONS.tsv
+        return 0
+    fi
+    here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+    if [[ -f "$here/skillpacks/VERSIONS.tsv" ]]; then
+        printf '%s\n' "$here/skillpacks/VERSIONS.tsv"
+        return 0
+    fi
+    return 1
+}
+
+# VERSIONS.tsv: pack, pack_version, upstream_url, upstream_subdir,
+# upstream_commit, upstream_tag, license, skill_count, skill_md_count,
+# file_count, tree_sha256, vendored_date.
+vps_skillpack_meta_field() {
+    local pack="$1" field="$2" share="${3:-}" file col
+    file="$(vps_skillpack_versions_file "$share")" || return 1
+    case "$field" in
+        pack_version) col=2 ;;
+        upstream_url) col=3 ;;
+        upstream_subdir) col=4 ;;
+        upstream_commit) col=5 ;;
+        upstream_tag) col=6 ;;
+        license) col=7 ;;
+        vendored_date) col=12 ;;
+        *) return 1 ;;
+    esac
+    awk -F '\t' -v pack="$pack" -v col="$col" '$1==pack {print $col; exit}' "$file"
+}
+
+vps_skillpack_clone_url() {
+    local pack="$1" share="${2:-}" url
+    if [[ -n "${VPS_SKILLPACK_UPSTREAM_ROOT:-}" && -d "${VPS_SKILLPACK_UPSTREAM_ROOT}/$pack" ]]; then
+        printf 'file://%s\n' "${VPS_SKILLPACK_UPSTREAM_ROOT}/$pack"
+        return 0
+    fi
+    url="$(vps_skillpack_meta_field "$pack" upstream_url "$share")" || return 1
+    [[ -n "$url" ]] || return 1
+    url="${url%/}"
+    if [[ "$url" == *"/tree/"* ]]; then
+        url="${url%%/tree/*}"
+    fi
+    printf '%s\n' "$url"
+}
+
+vps_copy_pack_tree() {
+    local src="$1" dest="$2"
+    [[ -d "$src" ]] || return 1
+    rm -rf "$dest"
+    mkdir -p "$dest"
+    tar -C "$src" --exclude='.git' --exclude='./.git' -cf - . | tar -C "$dest" -xf -
+    rm -rf "$dest/.git"
+}
+
+vps_record_pack_source() {
+    local pack="$1" mode="$2" commit="$3" date="$4" url="$5" tmp
+    mkdir -p "$(dirname "$VPS_SKILLPACK_SOURCE_STATE")" "$(dirname "$VPS_SKILLPACK_LOG")"
+    tmp="$(mktemp)"
+    if [[ -f "$VPS_SKILLPACK_SOURCE_STATE" ]]; then
+        awk -F '\t' -v pack="$pack" '$1!=pack' "$VPS_SKILLPACK_SOURCE_STATE" > "$tmp" || true
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\n' "$pack" "$mode" "$commit" "$date" "$url" >> "$tmp"
+    cat "$tmp" > "$VPS_SKILLPACK_SOURCE_STATE"
+    rm -f "$tmp"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$pack" "$mode" "$commit" "$date" "$url" \
+        >> "$VPS_SKILLPACK_LOG"
+}
+
+vps_clone_upstream_pack() {
+    local pack="$1" mode="$2" dest="$3" share="${4:-}"
+    local url commit got
+    url="$(vps_skillpack_clone_url "$pack" "$share")" || return 1
+    command -v git >/dev/null 2>&1 || {
+        echo "ERROR: git is required for SKILLPACK_SOURCE=$mode" >&2
+        return 1
+    }
+    rm -rf "$dest"
+    if [[ "$mode" == "upstream-latest" ]]; then
+        git clone --quiet --depth 1 "$url" "$dest" </dev/null
+        return $?
+    fi
+    commit="$(vps_skillpack_meta_field "$pack" upstream_commit "$share")" || return 1
+    [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || {
+        echo "ERROR: $pack has no pinned upstream_commit" >&2
+        return 1
+    }
+    mkdir -p "$dest"
+    git -C "$dest" init --quiet
+    git -C "$dest" remote add origin "$url"
+    if ! git -C "$dest" fetch --quiet --depth 1 origin "$commit" </dev/null; then
+        git -C "$dest" fetch --quiet origin </dev/null || return 1
+    fi
+    git -C "$dest" checkout --quiet --detach "$commit" || git -C "$dest" checkout --quiet --detach FETCH_HEAD
+    got="$(git -C "$dest" rev-parse HEAD)"
+    if [[ "$got" != "$commit" ]]; then
+        echo "ERROR: $pack checkout $got does not match pin $commit" >&2
+        return 1
+    fi
+}
+
+# Put the selected source tree in the pack share. Harness copies stay lean.
+vps_materialize_upstream_pack() {
+    local pack="$1" share="$2" mode="${3:-}"
+    local commit date url subdir src clone vendored_src
+    [[ -n "$mode" ]] || mode="$(vps_skillpack_source_mode)" || return 1
+    vps_skillpack_source_ok "$mode" || {
+        echo "ERROR: SKILLPACK_SOURCE must be vendored, upstream, or upstream-latest" >&2
+        return 1
+    }
+    mkdir -p "$share"
+    url="$(vps_skillpack_meta_field "$pack" upstream_url "$share" || true)"
+    if [[ "$mode" == "vendored" ]]; then
+        if [[ ! -d "$share/$pack" ]]; then
+            vendored_src=""
+            if [[ -n "${VPS_SKILLPACK_SHARE:-}" && -d "${VPS_SKILLPACK_SHARE}/$pack" && "${VPS_SKILLPACK_SHARE}" != "$share" ]]; then
+                vendored_src="${VPS_SKILLPACK_SHARE}/$pack"
+            elif [[ -d /usr/local/share/vpssetup/skillpacks/$pack && "/usr/local/share/vpssetup/skillpacks" != "$share" ]]; then
+                vendored_src="/usr/local/share/vpssetup/skillpacks/$pack"
+            else
+                vendored_src="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/skillpacks/$pack"
+            fi
+            [[ -d "$vendored_src" ]] || {
+                echo "ERROR: vendored pack $pack is missing" >&2
+                return 1
+            }
+            vps_copy_pack_tree "$vendored_src" "$share/$pack" || return 1
+        fi
+        commit="$(vps_skillpack_meta_field "$pack" upstream_commit "$share" || true)"
+        date="$(vps_skillpack_meta_field "$pack" vendored_date "$share" || true)"
+        [[ -n "$commit" ]] || commit="vendored"
+        [[ -n "$date" ]] || date="$(date -u +%Y-%m-%d)"
+        vps_record_pack_source "$pack" vendored "$commit" "$date" "${url:-vendored}"
+        VPS_SKILLPACK_LAST_COMMIT="$commit"
+        return 0
+    fi
+    clone="$(mktemp -d)"
+    if ! vps_clone_upstream_pack "$pack" "$mode" "$clone/src" "$share"; then
+        rm -rf "$clone"
+        return 1
+    fi
+    src="$clone/src"
+    subdir="$(vps_skillpack_meta_field "$pack" upstream_subdir "$share" || true)"
+    if [[ -n "$subdir" && "$subdir" != "-" ]]; then
+        src="$clone/src/$subdir"
+    fi
+    if [[ ! -d "$src" ]]; then
+        echo "ERROR: $pack clone is missing ${subdir:-the repository root}" >&2
+        rm -rf "$clone"
+        return 1
+    fi
+    vps_copy_pack_tree "$src" "$share/$pack" || {
+        rm -rf "$clone"
+        return 1
+    }
+    commit="$(git -C "$clone/src" rev-parse HEAD)"
+    date="$(date -u +%Y-%m-%d)"
+    vps_record_pack_source "$pack" "$mode" "$commit" "$date" "$(vps_skillpack_clone_url "$pack" "$share")"
+    rm -rf "$clone"
+    VPS_SKILLPACK_LAST_COMMIT="$commit"
 }

@@ -956,9 +956,15 @@ if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${
         [[ "$vendored_on" == 1 ]] || continue
         vps_pack_files_present "$vendored_pack"
         case "$?" in
-            0) ok "$vendored_pack vendored files are present" ;;
+            0) ok "$vendored_pack files are present" ;;
             2) warn "$vendored_pack selected but not recorded in $state_file" ;;
         esac
+        source_file="${VPS_SKILLPACK_SOURCE_STATE:-/var/lib/vps/skillpacks/sources.tsv}"
+        if [[ -f "$source_file" ]] && awk -F '\t' -v pack="$vendored_pack" '$1==pack {found=1} END {exit !found}' "$source_file"; then
+            ok "$vendored_pack source $(awk -F '\t' -v pack="$vendored_pack" '$1==pack {print $2 " " $3 " " $4; exit}' "$source_file")"
+        else
+            warn "$vendored_pack source mode is not recorded in $source_file"
+        fi
     done
     unset vendored_pack vendored_on
     if [[ "${SKILLPACK_DESIGN:-0}" == "1" ]] || [[ "${VPS_DESIGN_SKILLS:-none}" != "none" && -n "${VPS_DESIGN_SKILLS:-}" ]]; then

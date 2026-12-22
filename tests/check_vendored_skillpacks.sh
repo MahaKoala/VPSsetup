@@ -258,3 +258,150 @@ if find "$home/.claude/skills" -name logo.png -o -name '*.jpg' | grep -q .; then
 fi
 [[ ! -d "$home/.claude/skills/security-audit/../bench" ]]
 echo "PASS: harness install copies lean skill directories only"
+
+# SKILLPACK_SOURCE selects the dated vendored copy or an upstream clone.
+grep -q 'SKILLPACK_SOURCE' "$ROOT/bootstrap.env" || fail "bootstrap.env is missing SKILLPACK_SOURCE"
+grep -q 'SKILLPACK_SOURCE' "$ROOT/vps-init.sh" || fail "vps-init.sh is missing SKILLPACK_SOURCE"
+grep -q 'SKILLPACK_SOURCE' "$ROOT/vps-skillpacks.sh" || fail "vps-skillpacks.sh is missing SKILLPACK_SOURCE"
+grep -q -- '--source' "$ROOT/vps-skillpacks.sh" || fail "vps-skillpacks.sh is missing --source"
+grep -q 'SKILLPACK_SOURCE' "$ROOT/README_Skillpacks.md" || fail "README_Skillpacks.md does not document SKILLPACK_SOURCE"
+grep -q 'upstream-latest' "$ROOT/README_Skillpacks.md" || fail "README_Skillpacks.md does not document upstream-latest"
+grep -q -- '--source' "$ROOT/README_Skillpacks.md" || fail "README_Skillpacks.md does not document --source"
+unset SKILLPACK_SOURCE
+[[ "$(vps_skillpack_source_mode)" == "vendored" ]] || fail "default SKILLPACK_SOURCE is not vendored"
+SKILLPACK_SOURCE=upstream
+[[ "$(vps_skillpack_source_mode)" == "upstream" ]] || fail "SKILLPACK_SOURCE=upstream was not accepted"
+SKILLPACK_SOURCE=upstream-latest
+[[ "$(vps_skillpack_source_mode)" == "upstream-latest" ]] || fail "SKILLPACK_SOURCE=upstream-latest was not accepted"
+if SKILLPACK_SOURCE=nightly vps_skillpack_source_mode >/dev/null 2>&1; then
+    fail "invalid SKILLPACK_SOURCE was accepted"
+fi
+vps_skillpack_apply_cli --source upstream
+[[ "$SKILLPACK_SOURCE" == "upstream" ]] || fail "--source upstream did not set SKILLPACK_SOURCE"
+vps_skillpack_apply_cli --source=vendored
+[[ "$SKILLPACK_SOURCE" == "vendored" ]] || fail "--source=vendored did not set SKILLPACK_SOURCE"
+echo "PASS: SKILLPACK_SOURCE defaults to vendored and accepts the three modes"
+
+# Local git fixtures keep CI offline. One pack is a whole repo; pstack uses a subdir.
+fixture="$tmp/upstreams"
+meta="$tmp/VERSIONS.tsv"
+share="$tmp/share"
+mkdir -p "$fixture" "$share" "$tmp/harness"
+export VPS_SKILLPACK_UPSTREAM_ROOT="$fixture"
+export VPS_SKILLPACK_VERSIONS="$meta"
+export VPS_SKILLPACK_SOURCE_STATE="$tmp/sources.tsv"
+export VPS_SKILLPACK_LOG="$tmp/install.log"
+export GIT_AUTHOR_NAME=skillpack-test
+export GIT_AUTHOR_EMAIL=skillpack-test@example.invalid
+export GIT_COMMITTER_NAME=skillpack-test
+export GIT_COMMITTER_EMAIL=skillpack-test@example.invalid
+export GIT_TERMINAL_PROMPT=0
+
+make_fixture_repo() {
+    local dest="$1" skill_name="$2"
+    mkdir -p "$dest/skills/$skill_name" "$dest/bench/fixture" "$dest/docs"
+    printf 'skill %s\n' "$skill_name" > "$dest/skills/$skill_name/SKILL.md"
+    printf 'bench fixture\n' > "$dest/bench/fixture/SKILL.md"
+    printf 'reference docs\n' > "$dest/docs/guide.md"
+    printf 'MIT\n' > "$dest/LICENSE"
+    git -C "$dest" init -q
+    git -C "$dest" add .
+    git -C "$dest" commit -q -m "pinned fixture"
+}
+
+make_fixture_repo "$fixture/obsidian-skills" obsidian-markdown
+pin_commit="$(git -C "$fixture/obsidian-skills" rev-parse HEAD)"
+printf 'latest docs\n' > "$fixture/obsidian-skills/docs/latest.md"
+git -C "$fixture/obsidian-skills" add docs/latest.md
+git -C "$fixture/obsidian-skills" commit -q -m "latest fixture"
+latest_commit="$(git -C "$fixture/obsidian-skills" rev-parse HEAD)"
+
+mkdir -p "$fixture/pstack/pstack/skills/poteto-mode" "$fixture/pstack/pstack/docs"
+printf 'pstack skill\n' > "$fixture/pstack/pstack/skills/poteto-mode/SKILL.md"
+printf 'pstack docs\n' > "$fixture/pstack/pstack/docs/guide.md"
+printf 'MIT\n' > "$fixture/pstack/pstack/LICENSE"
+git -C "$fixture/pstack" init -q
+git -C "$fixture/pstack" add .
+git -C "$fixture/pstack" commit -q -m "pinned pstack fixture"
+pstack_pin="$(git -C "$fixture/pstack" rev-parse HEAD)"
+printf 'pstack latest\n' > "$fixture/pstack/pstack/docs/latest.md"
+git -C "$fixture/pstack" add pstack/docs/latest.md
+git -C "$fixture/pstack" commit -q -m "latest pstack fixture"
+pstack_latest="$(git -C "$fixture/pstack" rev-parse HEAD)"
+
+cat > "$meta" <<EOF
+# pack	pack_version	upstream_url	upstream_subdir	upstream_commit	upstream_tag	license	skill_count	skill_md_count	file_count	tree_sha256	vendored_date
+obsidian-skills	v1.0.0	https://github.com/obsidianmd/obsidian-skills	-	${pin_commit}	-	MIT	1	2	4	deadbeef	2026-12-21
+pstack	0.15.51	https://github.com/cursor/plugins/tree/main/pstack	pstack	${pstack_pin}	-	MIT	1	1	3	deadbeef	2026-12-21
+EOF
+
+# Vendored mode copies the dated local tree and does not need the fixture clone.
+mkdir -p "$share/obsidian-skills/skills/obsidian-markdown" "$share/obsidian-skills/docs" \
+    "$share/obsidian-skills/bench/fixture"
+printf 'vendored skill\n' > "$share/obsidian-skills/skills/obsidian-markdown/SKILL.md"
+printf 'vendored docs\n' > "$share/obsidian-skills/docs/guide.md"
+printf 'vendored bench\n' > "$share/obsidian-skills/bench/fixture/SKILL.md"
+printf 'MIT\n' > "$share/obsidian-skills/LICENSE"
+SKILLPACK_SOURCE=vendored
+vps_materialize_upstream_pack obsidian-skills "$share" \
+    || fail "vendored materialize failed"
+[[ -f "$share/obsidian-skills/docs/guide.md" ]] || fail "vendored share lost docs/"
+[[ -f "$share/obsidian-skills/bench/fixture/SKILL.md" ]] || fail "vendored share lost bench fixture"
+grep -q 'vendored docs' "$share/obsidian-skills/docs/guide.md" \
+    || fail "vendored mode replaced the dated local copy"
+awk -F '\t' '$1=="obsidian-skills" && $2=="vendored" {found=1} END {exit !found}' "$VPS_SKILLPACK_SOURCE_STATE" \
+    || fail "vendored source was not recorded"
+grep -q $'obsidian-skills\tvendored\t' "$VPS_SKILLPACK_LOG" \
+    || fail "vendored install log is missing"
+echo "PASS: vendored mode keeps the dated local tree and records the source"
+
+SKILLPACK_SOURCE=upstream
+vps_materialize_upstream_pack obsidian-skills "$share" \
+    || fail "upstream materialize failed"
+[[ -f "$share/obsidian-skills/docs/guide.md" ]] || fail "upstream share lost docs/"
+[[ -f "$share/obsidian-skills/bench/fixture/SKILL.md" ]] || fail "upstream share lost bench fixture"
+[[ ! -e "$share/obsidian-skills/.git" ]] || fail "upstream share kept .git"
+[[ ! -f "$share/obsidian-skills/docs/latest.md" ]] || fail "upstream mode installed latest instead of the pin"
+grep -q 'reference docs' "$share/obsidian-skills/docs/guide.md" \
+    || fail "upstream mode did not copy the pinned fixture tree"
+awk -F '\t' -v commit="$pin_commit" \
+    '$1=="obsidian-skills" && $2=="upstream" && $3==commit {found=1} END {exit !found}' \
+    "$VPS_SKILLPACK_SOURCE_STATE" || fail "upstream pin commit was not recorded"
+echo "PASS: upstream mode checks out the pinned commit into the full share tree"
+
+SKILLPACK_SOURCE=upstream-latest
+vps_materialize_upstream_pack obsidian-skills "$share" \
+    || fail "upstream-latest materialize failed"
+[[ -f "$share/obsidian-skills/docs/latest.md" ]] || fail "upstream-latest did not install HEAD"
+[[ -f "$share/obsidian-skills/bench/fixture/SKILL.md" ]] || fail "upstream-latest share lost bench fixture"
+awk -F '\t' -v commit="$latest_commit" \
+    '$1=="obsidian-skills" && $2=="upstream-latest" && $3==commit {found=1} END {exit !found}' \
+    "$VPS_SKILLPACK_SOURCE_STATE" || fail "upstream-latest commit was not recorded"
+echo "PASS: upstream-latest mode installs the fixture default branch"
+
+SKILLPACK_SOURCE=upstream
+vps_materialize_upstream_pack pstack "$share" || fail "pstack upstream materialize failed"
+[[ -f "$share/pstack/skills/poteto-mode/SKILL.md" ]] || fail "pstack share is missing the skill"
+[[ -f "$share/pstack/docs/guide.md" ]] || fail "pstack share is missing docs/"
+[[ ! -f "$share/pstack/docs/latest.md" ]] || fail "pstack upstream mode installed latest"
+[[ ! -d "$share/pstack/pstack" ]] || fail "pstack share kept the upstream_subdir wrapper"
+echo "PASS: pstack upstream mode clones the pin and uses upstream_subdir"
+
+# Lean harness copy still applies after an upstream materialize.
+rm -rf "$tmp/harness/.claude/skills"
+mkdir -p "$tmp/harness/.claude/skills"
+while IFS= read -r skill; do
+    [[ -n "$skill" ]] || continue
+    vps_install_owned_skill obsidian-skills "$skill" "$tmp/harness/.claude/skills" "upstream@${pin_commit}"
+done < <(vps_vendored_skill_dirs "$share/obsidian-skills")
+[[ -f "$tmp/harness/.claude/skills/obsidian-markdown/SKILL.md" ]] \
+    || fail "upstream lean install missed the skill"
+for banned in bench docs LICENSE; do
+    if [[ -e "$tmp/harness/.claude/skills/$banned" ]]; then
+        fail "upstream harness install copied non-skill path $banned"
+    fi
+done
+[[ ! -e "$tmp/harness/.claude/skills/fixture" ]] || fail "bench fixture SKILL.md was copied into the harness"
+awk -F '\t' '$1=="obsidian-skills" && $5 ~ /^upstream@/ {found=1} END {exit !found}' "$VPS_SKILLPACK_STATE" \
+    || fail "installed.tsv did not record the upstream source ref"
+echo "PASS: upstream share stays complete and harness install stays lean"
