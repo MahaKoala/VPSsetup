@@ -6,9 +6,11 @@
   "upstream_commit": "ff8913ca900023b4b50b7d0db54fb9c321d7d29f",
   "upstream_tag": "",
   "license": "MIT",
-  "skill_count": 2,
+  "skill_count": 1,
+  "skill_md_count": 2,
+  "flag": "SKILLPACK_SECURITY_AUDIT",
+  "file_count": 637,
+  "tree_sha256": "3736519233d171a01f81ebe37e1030e5f9a63d7c326eeb9bc94dcd3d4b5fa1d1",
   "vendored_date": "2026-12-21",
-  "layout": "upstream",
-  "parity": "full",
-  "notes": "Full upstream tree is under upstream/, including bench/ and containers/, excluding only .git. The tree contains two SKILL.md files: skills/security-audit and bench/audit-variants/lean. Install copies only those skill directories into harness skill directories."
+  "full_parity": true
 }

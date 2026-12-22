@@ -1171,22 +1171,145 @@ EOF
     [[ "$fails" == "0" ]]
 }
 
-# Vendored upstream packs copied into this repository. Install reads the
-# local skillpacks tree, never an unpinned GitHub clone.
+# Vendored upstream packs copied into this repository. Default install reads
+# the local skillpacks tree. SKILLPACK_SOURCE can also clone the recorded pin
+# or the provider default branch.
 vps_vendored_upstream_packs() {
     printf '%s\n' agent-skills security-audit obsidian-skills elephant-goldfish pstack
 }
 
-# Print skill directories for a vendored pack. Full-parity upstream packs keep
-# the complete tree in <pack>/upstream and install only directories that
-# contain SKILL.md. Starter packs keep skills at <pack>/<skill>/SKILL.md.
+vps_is_vendored_upstream_pack() {
+    case "${1:-}" in
+        agent-skills|security-audit|obsidian-skills|elephant-goldfish|pstack) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+vps_skillpack_source_ok() {
+    case "${1:-}" in
+        vendored|upstream|upstream-latest) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+vps_upstream_json_field() {
+    local file="$1" key="$2"
+    python3 - "$file" "$key" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+value = data.get(sys.argv[2], "")
+print("" if value is None else value)
+PY
+}
+
+# Skill directories inside a vendored pack. Full upstream trees stay in the
+# share directory. Harness skill folders receive only these lean skill dirs.
+# Benchmark, test, container, site, eval, and fixture SKILL.md files stay in
+# the pack share and are not copied into agent harnesses.
+vps_vendored_skill_dirs() {
+    local pack_dir="$1" skill_md skill_dir rel parent nested name
+    [[ -d "$pack_dir" ]] || return 0
+    while IFS= read -r skill_md; do
+        [[ -n "$skill_md" ]] || continue
+        skill_dir="$(dirname "$skill_md")"
+        rel="${skill_dir#"$pack_dir"/}"
+        case "/$rel/" in
+            */bench/*|*/tests/*|*/test/*|*/containers/*|*/site/*|*/evals/*|*/fixtures/*)
+                continue
+                ;;
+        esac
+        nested=0
+        parent="$(dirname "$skill_dir")"
+        while [[ "$parent" != "$pack_dir" && "$parent" != "/" && "$parent" != "." ]]; do
+            if [[ -f "$parent/SKILL.md" ]]; then
+                nested=1
+                break
+            fi
+            parent="$(dirname "$parent")"
+        done
+        [[ "$nested" == 1 ]] && continue
+        name="$(basename "$skill_dir")"
+        if ! vps_skill_name_ok "$name"; then
+            echo "WARN: skipping invalid skill name $name" >&2
+            continue
+        fi
+        printf '%s\n' "$skill_dir"
+    done < <(find "$pack_dir" -type f -name SKILL.md | sort)
+}
+
+# Compatibility alias used by older callers.
 vps_vendored_pack_skill_dirs() {
-    local pack_dir="$1"
-    if [[ -d "$pack_dir/upstream" ]]; then
-        find "$pack_dir/upstream" -type f -name SKILL.md -printf '%h\n' | sort
-    else
-        find "$pack_dir" -mindepth 2 -maxdepth 2 -type f -name SKILL.md -printf '%h\n' | sort
+    vps_vendored_skill_dirs "$1"
+}
+
+vps_skillpack_upstream_url() {
+    local pack="$1" meta="$2"
+    if [[ -n "${VPS_SKILLPACK_UPSTREAM_MIRROR:-}" ]]; then
+        if [[ -d "${VPS_SKILLPACK_UPSTREAM_MIRROR}/$pack.git" ]]; then
+            printf 'file://%s\n' "${VPS_SKILLPACK_UPSTREAM_MIRROR}/$pack.git"
+            return 0
+        fi
+        if [[ -d "${VPS_SKILLPACK_UPSTREAM_MIRROR}/$pack/.git" ]]; then
+            printf 'file://%s\n' "${VPS_SKILLPACK_UPSTREAM_MIRROR}/$pack"
+            return 0
+        fi
     fi
+    vps_upstream_json_field "$meta" upstream_url
+}
+
+# Clone one upstream pack into dest. mode is upstream or upstream-latest.
+# Prints the checked-out commit on success.
+vps_fetch_upstream_pack() {
+    local pack="$1" dest="$2" mode="$3" meta="$4"
+    local url commit subdir clone checkout
+    url="$(vps_skillpack_upstream_url "$pack" "$meta")"
+    [[ -n "$url" ]] || return 1
+    subdir="$(vps_upstream_json_field "$meta" upstream_subdir)"
+    clone="$(mktemp -d)"
+    if [[ "$mode" == "upstream-latest" ]]; then
+        git -c safe.directory='*' clone --depth 1 "$url" "$clone/repo" </dev/null >&2 || {
+            rm -rf "$clone"
+            return 1
+        }
+    else
+        commit="$(vps_upstream_json_field "$meta" upstream_commit)"
+        git -c safe.directory='*' clone --no-checkout "$url" "$clone/repo" </dev/null >&2 || {
+            rm -rf "$clone"
+            return 1
+        }
+        git -c safe.directory='*' -C "$clone/repo" fetch --depth 1 origin "$commit" </dev/null >&2 || {
+            rm -rf "$clone"
+            return 1
+        }
+        git -c safe.directory='*' -C "$clone/repo" checkout --detach "$commit" </dev/null >&2 || {
+            rm -rf "$clone"
+            return 1
+        }
+    fi
+    checkout="$clone/repo"
+    if [[ -n "$subdir" && -d "$checkout/$subdir" ]]; then
+        checkout="$checkout/$subdir"
+    fi
+    rm -rf "$dest"
+    mkdir -p "$dest"
+    cp -a "$checkout"/. "$dest"/
+    rm -rf "$dest/.git"
+    git -c safe.directory='*' -C "$clone/repo" rev-parse HEAD
+    rm -rf "$clone"
+}
+
+vps_record_skillpack_source() {
+    local pack="$1" mode="$2" commit="$3" origin="$4" dated="$5"
+    local state_dir record
+    state_dir="$(dirname "$VPS_SKILLPACK_STATE")"
+    mkdir -p "$state_dir"
+    record="$state_dir/sources.tsv"
+    if [[ -f "$record" ]]; then
+        awk -F '\t' -v pack="$pack" '$1!=pack' "$record" > "$record.tmp" || true
+        mv "$record.tmp" "$record"
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\n' "$pack" "$mode" "$commit" "$origin" "$dated" >> "$record"
+    echo "skillpack $pack source=$mode commit=$commit origin=$origin date=$dated"
 }
 
 vps_vendored_upstream_flag() {

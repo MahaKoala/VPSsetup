@@ -1,6 +1,6 @@
-# pack	pack_version	upstream_url	upstream_subdir	upstream_commit	upstream_tag	license	skill_count	vendored_date
-agent-skills	0.6.20	https://github.com/addyosmani/agent-skills	-	6d9652ef3c1d10676d2bd61284e66c86cd3c6b41	0.6.20	MIT	26	2026-12-21
-security-audit	v1.0.0	https://github.com/cloudflare/security-audit-skill	-	ff8913ca900023b4b50b7d0db54fb9c321d7d29f	-	MIT	2	2026-12-21
-obsidian-skills	v1.0.0	https://github.com/obsidianmd/obsidian-skills	-	43d0e1faa2c671b07264cfd5e2406d6f5745eba5	-	MIT	7	2026-12-21
-elephant-goldfish	0.2.0	https://github.com/google/elephant-goldfish-model	-	636786c9706f999006deaf9d729e50580b3ae885	-	Apache-2.0	10	2026-12-21
-pstack	0.15.51	https://github.com/cursor/plugins	pstack	6e5454d3122958dd6a90e7299668a37cf2440ec3	-	MIT	63	2026-12-21
+# pack	pack_version	upstream_url	upstream_subdir	upstream_commit	upstream_tag	license	skill_count	skill_md_count	file_count	tree_sha256	vendored_date
+agent-skills	0.6.20	https://github.com/addyosmani/agent-skills	-	6d9652ef3c1d10676d2bd61284e66c86cd3c6b41	0.6.20	MIT	26	26	292	97605f1702dcc5f10e975b3b3b900caf5cf55111b8c130425c0b881ca4ef4c88	2026-12-21
+security-audit	v1.0.0	https://github.com/cloudflare/security-audit-skill	-	ff8913ca900023b4b50b7d0db54fb9c321d7d29f	-	MIT	1	2	637	3736519233d171a01f81ebe37e1030e5f9a63d7c326eeb9bc94dcd3d4b5fa1d1	2026-12-21
+obsidian-skills	v1.0.0	https://github.com/obsidianmd/obsidian-skills	-	43d0e1faa2c671b07264cfd5e2406d6f5745eba5	-	MIT	7	7	30	cb6bf2339c2814adc80caad511980e82c7f5ba0ae4179eccecec3ccfe392ee49	2026-12-21
+elephant-goldfish	0.2.0	https://github.com/google/elephant-goldfish-model	-	636786c9706f999006deaf9d729e50580b3ae885	-	Apache-2.0	10	10	356	dc738120c26e272d0967d30e0b2777dadf69467ab9fd2e7c4d4496dcaae69e62	2026-12-21
+pstack	0.15.51	https://github.com/cursor/plugins	pstack	6e5454d3122958dd6a90e7299668a37cf2440ec3	-	MIT	63	63	643	f103b059935eadff4429100ecc751ea99e202ede5792cf1061faa1b08a9aaa9e	2026-12-21

@@ -130,7 +130,7 @@ flowchart TB
     SK --> VER[skillpacks/VERSIONS.tsv]
 ```
 
-Vendored upstream skillpacks install from this repository. Pins are in [`skillpacks/VERSIONS.tsv`](skillpacks/VERSIONS.tsv). Each pack keeps the full upstream tree under `skillpacks/<pack>/upstream/`. The installer copies only skill directories into the selected harness skill directories.
+Vendored upstream skillpacks keep the full upstream tree at `skillpacks/<pack>/`, with `UPSTREAM.json` beside that tree. Pins are in [`skillpacks/VERSIONS.tsv`](skillpacks/VERSIONS.tsv). `SKILLPACK_SOURCE` chooses the install tree: `vendored` (default) copies this repository's dated pin, `upstream` clones the recorded `upstream_url` at `upstream_commit`, and `upstream-latest` shallow-clones the provider default branch. The same choice is `--source` on `vps-init.sh` and `vps-skillpacks.sh`. Every mode stores the full tree in `/usr/local/share/vpssetup/skillpacks/<pack>` and copies only lean skill directories into the selected harness skill directories. `security-audit` installs one skill; the `bench/` fixture `SKILL.md` stays in the share.
 
 ```mermaid
 flowchart LR

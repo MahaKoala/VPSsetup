@@ -7,8 +7,10 @@
   "upstream_tag": "",
   "license": "MIT",
   "skill_count": 63,
+  "skill_md_count": 63,
+  "flag": "SKILLPACK_PSTACK",
+  "file_count": 643,
+  "tree_sha256": "f103b059935eadff4429100ecc751ea99e202ede5792cf1061faa1b08a9aaa9e",
   "vendored_date": "2026-12-21",
-  "layout": "upstream",
-  "parity": "full",
-  "notes": "Full pstack subdirectory is under upstream/, including docs/, assets/, and guide images, excluding only .git. Install copies only directories that contain SKILL.md into harness skill directories."
+  "full_parity": true
 }

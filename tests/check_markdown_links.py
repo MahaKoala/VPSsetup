@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "#")
 # Upstream skill copies keep example links and plugin-root placeholders.
-# Pack README.md files written for this repository are still checked.
+# Each pack README.md is the upstream README after the pack-root layout.
 VENDORED_UPSTREAM_PACKS = {
     "agent-skills",
     "security-audit",
@@ -26,7 +26,6 @@ for path in sorted(ROOT.rglob("*.md")):
         len(rel.parts) >= 2
         and rel.parts[0] == "skillpacks"
         and rel.parts[1] in VENDORED_UPSTREAM_PACKS
-        and not (len(rel.parts) == 3 and rel.parts[2] == "README.md")
     ):
         continue
     text = path.read_text(encoding="utf-8")

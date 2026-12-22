@@ -457,7 +457,7 @@ vps_menu_managed_names() {
         SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS \
         SKILLPACK_DESIGN VPS_DESIGN_SKILLS \
         SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN \
-        SKILLPACK_EGM SKILLPACK_PSTACK
+        SKILLPACK_EGM SKILLPACK_PSTACK SKILLPACK_SOURCE
 }
 
 vps_node_major_of() {
@@ -594,7 +594,7 @@ codex=${INSTALL_CODEX:-0} opencode=${INSTALL_OPENCODE:-0}
 crush_cli=${INSTALL_CRUSH_CLI:-0} crush_config=${INSTALL_VIBECODE_CRUSH:-0}
 tmuxai=${INSTALL_TMUXAI:-0} gemini=${INSTALL_GEMINI_CLI:-0} ollama=${INSTALL_OLLAMA:-0}
 icsds=${INSTALL_ICSDS:-0} source=${ICSDS_SOURCE:-vendored} repo=${ICSDS_REPO:-} ref=${ICSDS_REF:-}
-skillpacks=${INSTALL_SKILLPACKS:-} mattpocock=${SKILLPACK_MATTPOCOCK:-0} ecc=${SKILLPACK_ECC:-0} agency=${SKILLPACK_AGENCY:-0} wshobson=${SKILLPACK_WSHOBSON:-0} wshobson_plugins=${WSHOBSON_PLUGINS:-starter} design=${SKILLPACK_DESIGN:-0} design_skills=${VPS_DESIGN_SKILLS:-none} agent_skills=${SKILLPACK_AGENT_SKILLS:-0} security_audit=${SKILLPACK_SECURITY_AUDIT:-0} obsidian=${SKILLPACK_OBSIDIAN:-0} egm=${SKILLPACK_EGM:-0} pstack=${SKILLPACK_PSTACK:-0} profile=${ECC_PROFILE:-core} hooks=${ECC_CLAUDE_HOOKS:-off}
+skillpacks=${INSTALL_SKILLPACKS:-} mattpocock=${SKILLPACK_MATTPOCOCK:-0} ecc=${SKILLPACK_ECC:-0} agency=${SKILLPACK_AGENCY:-0} wshobson=${SKILLPACK_WSHOBSON:-0} wshobson_plugins=${WSHOBSON_PLUGINS:-starter} design=${SKILLPACK_DESIGN:-0} design_skills=${VPS_DESIGN_SKILLS:-none} agent_skills=${SKILLPACK_AGENT_SKILLS:-0} security_audit=${SKILLPACK_SECURITY_AUDIT:-0} obsidian=${SKILLPACK_OBSIDIAN:-0} egm=${SKILLPACK_EGM:-0} pstack=${SKILLPACK_PSTACK:-0} skillpack_source=${SKILLPACK_SOURCE:-vendored} profile=${ECC_PROFILE:-core} hooks=${ECC_CLAUDE_HOOKS:-off}
 docker=${INSTALL_DOCKER:-0} node_lts=${INSTALL_NODE_LTS:-0} deepseek=${STAGE_DEEPSEEK_SUPERAGENT:-0}
 Unchecking a skillpack, a design skill, or a wshobson plugin removes the files that item installed when they still match the install record. Other unchecked items stay installed. An edited file is left in place. A token is never written to bootstrap.env.
 EOF
@@ -1023,6 +1023,34 @@ vps_menu_plain_screen() {
                 "design-skills|Design skills, pick which, off by default")"
             if [[ "$result" == __BACK__ ]]; then VPS_MENU_NEXT=5; return 0; fi
             vps_menu_sync_from_selection packs "$result"
+            if [[ "${SKILLPACK_AGENT_SKILLS:-0}" == "1" || "${SKILLPACK_SECURITY_AUDIT:-0}" == "1" || "${SKILLPACK_OBSIDIAN:-0}" == "1" || "${SKILLPACK_EGM:-0}" == "1" || "${SKILLPACK_PSTACK:-0}" == "1" ]]; then
+                if vps_ui_whiptail; then
+                    local source_choice=""
+                    set +e
+                    source_choice="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" \
+                        --default-item "${SKILLPACK_SOURCE:-vendored}" --menu \
+                        "Vendored upstream skillpack source" 16 78 3 \
+                        vendored "this repository's dated copy" \
+                        upstream "clone the recorded upstream pin" \
+                        upstream-latest "shallow clone of the provider default branch" \
+                        3>&1 1>&2 2>&3 </dev/tty)"
+                    set -e
+                    [[ -n "$source_choice" ]] && SKILLPACK_SOURCE="$source_choice"
+                else
+                    vps_menu_say "Skillpack source [${SKILLPACK_SOURCE:-vendored}] (vendored, upstream, or upstream-latest). Enter keeps the current value."
+                    line="$(vps_menu_read)"
+                    if [[ -n "$line" ]]; then
+                        case "$line" in
+                            vendored|upstream|upstream-latest) SKILLPACK_SOURCE="$line" ;;
+                            1) SKILLPACK_SOURCE=vendored ;;
+                            2) SKILLPACK_SOURCE=upstream ;;
+                            3) SKILLPACK_SOURCE=upstream-latest ;;
+                            *) vps_menu_say "WARN: keeping SKILLPACK_SOURCE=${SKILLPACK_SOURCE:-vendored}" ;;
+                        esac
+                    fi
+                fi
+                : "${SKILLPACK_SOURCE:=vendored}"
+            fi
             if [[ "${SKILLPACK_ECC:-0}" == "1" ]]; then
                 if vps_ui_whiptail; then
                     local profile="" hooks_rc=1

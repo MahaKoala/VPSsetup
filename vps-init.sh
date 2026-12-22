@@ -49,6 +49,9 @@ Install options:
   --tui-tools / --no-tui-tools     Install or skip bmon, iftop, vnstat, btm, gping, lsd
   --docker / --no-docker           Install or skip official Docker Engine
   --no-color                       Disable ANSI colors (also NO_COLOR, TERM=dumb)
+  --source vendored|upstream|upstream-latest
+                                   Skillpack tree: this repo's dated copy (default),
+                                   the recorded upstream pin, or the provider HEAD
 
 After a run, report on saved bootstrap logs:
   --report                         Latest [STATUS] tally
@@ -114,6 +117,7 @@ OPTION_FLAG_NAMES=(
     SKILLPACK_OBSIDIAN
     SKILLPACK_EGM
     SKILLPACK_PSTACK
+    SKILLPACK_SOURCE
     VPS_MENU
     VPS_MENU_UI
     INSTALL_GEMINI_CLI
@@ -480,6 +484,14 @@ vps_parse_init_args() {
             --docker) INSTALL_DOCKER=1 ;;
             --no-docker|--skip-docker) INSTALL_DOCKER=0 ;;
             --no-color) VPS_NO_COLOR=1 ;;
+            --source)
+                shift
+                [[ $# -gt 0 ]] || { vps_ui_fail "--source requires vendored, upstream, or upstream-latest"; exit 1; }
+                SKILLPACK_SOURCE="$1"
+                ;;
+            --source=*)
+                SKILLPACK_SOURCE="${arg#--source=}"
+                ;;
             --report|-r)
                 VPS_INIT_REPORT=1
                 VPS_INIT_CHECKLIST_ARGS+=(--report)
@@ -561,6 +573,14 @@ else
     apply_explicit_options
     new_config=1
 fi
+: "${SKILLPACK_SOURCE:=vendored}"
+case "$SKILLPACK_SOURCE" in
+    vendored|upstream|upstream-latest) ;;
+    *)
+        vps_ui_fail "SKILLPACK_SOURCE must be vendored, upstream, or upstream-latest"
+        exit 1
+        ;;
+esac
 : "${VPS_USER:=maha}"
 : "${SSH_ID:=mahakoala}"
 : "${SSH_ID_TYPED_KEYS:=ED25519 ECDSA RSA}"
@@ -755,7 +775,7 @@ for _persist_name in SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC \
     SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS \
     SKILLPACK_DESIGN VPS_DESIGN_SKILLS \
     SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN \
-    SKILLPACK_EGM SKILLPACK_PSTACK \
+    SKILLPACK_EGM SKILLPACK_PSTACK SKILLPACK_SOURCE \
     INSTALL_BREW INSTALL_GEMINI_CLI \
     INSTALL_ICSDS ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF ICSDS_TOKEN_FILE \
     INSTALL_SKILLPACKS VPS_MENU_UI; do
