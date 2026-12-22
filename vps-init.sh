@@ -69,6 +69,7 @@ OPTION_FLAG_NAMES=(
     SKILLPACK_OBSIDIAN
     SKILLPACK_EGM
     SKILLPACK_PSTACK
+    SKILLPACK_SOURCE
     VPS_MENU
     VPS_MENU_UI
     INSTALL_GEMINI_CLI
@@ -413,15 +414,25 @@ install_staged_workers() {
 # --no-tui-tools and --skip-tui-tools set INSTALL_TUI_TOOLS=0.
 # --tui-tools sets it back to 1.
 # --docker sets INSTALL_DOCKER=1. --no-docker and --skip-docker set it to 0.
+# --source vendored|upstream|upstream-latest selects the five upstream packs.
 # Other arguments are left for the caller.
 vps_apply_cli_flags() {
-    local arg
-    for arg in "$@"; do
-        case "$arg" in
-            --no-tui-tools|--skip-tui-tools) INSTALL_TUI_TOOLS=0 ;;
-            --tui-tools) INSTALL_TUI_TOOLS=1 ;;
-            --docker) INSTALL_DOCKER=1 ;;
-            --no-docker|--skip-docker) INSTALL_DOCKER=0 ;;
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --no-tui-tools|--skip-tui-tools) INSTALL_TUI_TOOLS=0; shift ;;
+            --tui-tools) INSTALL_TUI_TOOLS=1; shift ;;
+            --docker) INSTALL_DOCKER=1; shift ;;
+            --no-docker|--skip-docker) INSTALL_DOCKER=0; shift ;;
+            --source)
+                [[ $# -ge 2 ]] || { echo "ERROR: --source needs vendored, upstream, or upstream-latest" >&2; exit 1; }
+                SKILLPACK_SOURCE="$2"
+                shift 2
+                ;;
+            --source=*)
+                SKILLPACK_SOURCE="${1#--source=}"
+                shift
+                ;;
+            *) shift ;;
         esac
     done
 }
@@ -462,6 +473,7 @@ fi
 : "${INSTALL_VIBECODE_CRUSH:=0}"
 : "${VPS_SETUP_REF:=main}"
 : "${INSTALL_TAILSCALE:=1}"
+: "${SKILLPACK_SOURCE:=vendored}"
 : "${INSTALL_TUI_TOOLS:=1}"
 : "${TAILSCALE_AUTHKEY:=}"
 
@@ -501,6 +513,15 @@ if (( interactive )) && [[ "${VPS_MENU:-auto}" == "0" ]]; then
         echo
         [[ -n "$answer" ]] && TAILSCALE_AUTHKEY="$answer"
         unset answer
+    fi
+    read -r -p "Skillpack source [vendored] (vendored, upstream, upstream-latest): " answer </dev/tty
+    if [[ -n "$answer" ]]; then
+        case "$answer" in
+            vendored|upstream|upstream-latest) SKILLPACK_SOURCE="$answer" ;;
+            *) echo "ERROR: SKILLPACK_SOURCE must be vendored, upstream, or upstream-latest" >&2; exit 1 ;;
+        esac
+    else
+        : "${SKILLPACK_SOURCE:=vendored}"
     fi
     read -r -p "Proceed with provisioning as $VPS_USER? [y/N]: " answer </dev/tty
     [[ "$answer" =~ ^[Yy] ]] || { echo "Cancelled"; exit 1; }
@@ -642,7 +663,7 @@ for _persist_name in SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC \
     SKILLPACK_DESIGN VPS_DESIGN_SKILLS \
     SKILLPACK_PQC PQ_MIGRATE_REF \
     SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN \
-    SKILLPACK_EGM SKILLPACK_PSTACK \
+    SKILLPACK_EGM SKILLPACK_PSTACK SKILLPACK_SOURCE \
     INSTALL_BREW INSTALL_GEMINI_CLI \
     INSTALL_ICSDS ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF ICSDS_TOKEN_FILE \
     INSTALL_SKILLPACKS VPS_MENU_UI INSTALL_TUI_TOOLS; do

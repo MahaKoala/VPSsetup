@@ -2,6 +2,7 @@
 # Install third-party skillpacks for the harnesses the operator selected.
 # mattpocock/skills (MIT), affaan-m/ecc (MIT), and msitarzewski/agency-agents (MIT).
 # Off unless the flag, INSTALL_SKILLPACKS, or a preset enables them.
+# The five upstream packs use SKILLPACK_SOURCE or --source vendored|upstream|upstream-latest.
 set -Eeuo pipefail
 
 [[ $EUID -eq 0 ]] || { echo "Must run as root" >&2; exit 1; }
@@ -14,7 +15,7 @@ skill_flag_names=(
     SKILLPACK_DESIGN VPS_DESIGN_SKILLS
     SKILLPACK_PQC PQ_MIGRATE_REF
     SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN
-    SKILLPACK_EGM SKILLPACK_PSTACK
+    SKILLPACK_EGM SKILLPACK_PSTACK SKILLPACK_SOURCE
     INSTALL_CLAUDE_CODE INSTALL_CODEX INSTALL_GEMINI_CLI
     INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_VIBECODE_CRUSH INSTALL_TMUXAI
     TMUXAI_SKILLS_ENABLED
@@ -82,6 +83,7 @@ fi
 : "${SKILLPACK_OBSIDIAN:=0}"
 : "${SKILLPACK_EGM:=0}"
 : "${SKILLPACK_PSTACK:=0}"
+: "${SKILLPACK_SOURCE:=vendored}"
 : "${MATTPOCOCK_SKILLS_REF:=v1.3.2}"
 : "${ECC_REF:=v2.2.3}"
 : "${ECC_PROFILE:=core}"
@@ -427,7 +429,7 @@ if declare -F vps_pqc_enabled >/dev/null 2>&1 && vps_pqc_enabled; then
 fi
 
 install_vendored_skillpacks() {
-    local share pack skill dir
+    local share pack skill dir mode ref commit
     local -a dirs=()
     if [[ -n "${VPS_SKILLPACK_SHARE:-}" ]]; then
         share="$VPS_SKILLPACK_SHARE"
@@ -436,40 +438,62 @@ install_vendored_skillpacks() {
     else
         share="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/skillpacks"
     fi
+    mode="$(vps_skillpack_source_mode)" || {
+        echo "ERROR: SKILLPACK_SOURCE must be vendored, upstream, or upstream-latest" >&2
+        exit 1
+    }
     while IFS= read -r dir; do
         [[ -n "$dir" ]] && dirs+=("$dir")
     done < <(vps_harness_skill_dirs "$home")
-    if [[ ${#dirs[@]} -eq 0 ]]; then
-        echo "WARN: skillpacks selected but no harness skills directory applies." >&2
-        return 0
-    fi
     for dir in "${dirs[@]}"; do
         vps_prepare_user_dir "$dir"
     done
     for pack in ${INSTALL_SKILLPACKS:-}; do
         # agency-agents is fetched from GitHub, not the vendored share.
         [[ "$pack" == "agency-agents" || "$pack" == "wshobson" || "$pack" == "design-skills" || "$pack" == "pqc" ]] && continue
+        ref="vendored"
+        if vps_vendored_upstream_flag "$pack" >/dev/null 2>&1; then
+            if ! vps_materialize_upstream_pack "$pack" "$share" "$mode"; then
+                vps_skillpack_warn "$pack could not be installed from SKILLPACK_SOURCE=$mode"
+                continue
+            fi
+            commit="${VPS_SKILLPACK_LAST_COMMIT:-}"
+            ref="${mode}@${commit:-unknown}"
+            echo "$pack source $mode commit ${commit:-unknown}"
+        fi
         [[ -d "$share/$pack" ]] || {
             echo "WARN: skillpack $pack is not in $share" >&2
             continue
         }
+        if [[ ${#dirs[@]} -eq 0 ]]; then
+            continue
+        fi
         # Full upstream trees stay in $share. Copy only lean skill directories
         # into the selected harness skill folders.
         while IFS= read -r skill; do
             [[ -n "$skill" ]] || continue
             for dir in "${dirs[@]}"; do
-                vps_install_owned_skill "$pack" "$skill" "$dir" vendored || true
+                vps_install_owned_skill "$pack" "$skill" "$dir" "$ref" || true
             done
         done < <(vps_vendored_skill_dirs "$share/$pack")
     done
+    if [[ ${#dirs[@]} -eq 0 ]]; then
+        echo "WARN: skillpacks selected but no harness skills directory applies." >&2
+        return 0
+    fi
 }
+
+if declare -F vps_skillpack_apply_cli >/dev/null 2>&1; then
+    vps_skillpack_apply_cli "$@" || exit 1
+fi
+: "${SKILLPACK_SOURCE:=vendored}"
 
 if declare -F vps_apply_vendored_upstream_flags >/dev/null 2>&1; then
     vps_apply_vendored_upstream_flags
 fi
 
 if [[ -n "${INSTALL_SKILLPACKS:-}" ]]; then
-    echo "=== vendored skillpacks: ${INSTALL_SKILLPACKS} ==="
+    echo "=== skillpacks: ${INSTALL_SKILLPACKS} (source ${SKILLPACK_SOURCE}) ==="
     install_vendored_skillpacks
 fi
 
