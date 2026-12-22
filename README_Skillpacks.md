@@ -1,6 +1,8 @@
 # Third-party skillpacks
 
-Matt Pocock, ECC, The Agency, and wshobson/agents are off unless you turn them on in the installer menu, export the flag, or use a preset. `dev` enables Matt Pocock, The Agency, and wshobson with `WSHOBSON_PLUGINS=starter`. `full-ai` enables those plus ECC. Minimal, and a run with no preset, leave The Agency and wshobson off. The post-quantum checklist is off in every preset, including `dev` and `full-ai`, until you check it or export `SKILLPACK_PQC=1`. The five vendored upstream packs (`agent-skills`, `security-audit`, `obsidian-skills`, `elephant-goldfish`, and `pstack`) stay off in every preset, including PQC presets. An explicit environment flag wins over the preset. `v1.3.0` is the current stable release and includes the packs above. The post-quantum checklist is on later commits.
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Menu](README_InstallerMenu.md) · [ICSDS](README_ICSDS.md) · [Skillpack workflow](docs/SKILLPACK-WORKFLOW.md) · [Troubleshooting](README_Troubleshooting.md) · [PQC roadmap](docs/PQC-ROADMAP.md)
+
+Matt Pocock, ECC, The Agency, and wshobson/agents are off unless you turn them on in the installer menu, export the flag, or use a preset. `dev` enables Matt Pocock, The Agency, and wshobson with `WSHOBSON_PLUGINS=starter`. `full-ai` enables those plus ECC. Minimal, and a run with no preset, leave The Agency and wshobson off. The post-quantum checklist is off in every preset, including `dev` and `full-ai`, until you check it or export `SKILLPACK_PQC=1`. The five vendored upstream packs (`agent-skills`, `security-audit`, `obsidian-skills`, `elephant-goldfish`, and `pstack`) stay off in every preset, including PQC presets. An explicit environment flag wins over the preset. `v1.3.0` is the current stable release and includes the packs above. The post-quantum checklist is on later commits. For the AI-assisted workflow, diagrams, pack matrix, and ceremony ladder, see [docs/SKILLPACK-WORKFLOW.md](docs/SKILLPACK-WORKFLOW.md).
 
 ```bash
 TAG=v1.3.0
@@ -168,3 +170,7 @@ Each pack keeps the upstream `LICENSE` and `UPSTREAM.json`. `security-audit` ven
 2. Replace `skillpacks/<pack>/` with the complete upstream tree. Keep `LICENSE` (and `NOTICE` if upstream adds one). Exclude only `.git/`.
 3. Write `skillpacks/<pack>/UPSTREAM.json` and update `skillpacks/VERSIONS.tsv` and the matching row in `skillpacks/manifest.tsv` with the new commit, tag or version, license, skill count, file count, tree hash, and vendored date.
 4. Run `bash tests/check_vendored_skillpacks.sh` and the other checks in [README.md](README.md).
+
+---
+
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Menu](README_InstallerMenu.md) · [ICSDS](README_ICSDS.md) · [Scripts](README_VPSscripts.md) · [Skillpack workflow](docs/SKILLPACK-WORKFLOW.md) · [Troubleshooting](README_Troubleshooting.md) · [PQC roadmap](docs/PQC-ROADMAP.md)
