@@ -7,6 +7,28 @@ set -Eeuo pipefail
 
 [[ $EUID -eq 0 ]] || { echo "Must run as root" >&2; exit 1; }
 
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --source)
+            [[ $# -ge 2 ]] || { echo "ERROR: --source needs vendored, upstream, or upstream-latest" >&2; exit 1; }
+            SKILLPACK_SOURCE="$2"
+            shift 2
+            ;;
+        --source=*)
+            SKILLPACK_SOURCE="${1#--source=}"
+            shift
+            ;;
+        -h|--help)
+            echo "Usage: vps-skillpacks.sh [--source vendored|upstream|upstream-latest]"
+            exit 0
+            ;;
+        *)
+            echo "ERROR: unknown argument: $1" >&2
+            exit 1
+            ;;
+    esac
+done
+
 ENV_FILE="${ENV_FILE:-/etc/vps/bootstrap.env}"
 skill_flag_names=(
     SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC ECC_PROFILE
@@ -14,7 +36,7 @@ skill_flag_names=(
     SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS
     SKILLPACK_DESIGN VPS_DESIGN_SKILLS
     SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN
-    SKILLPACK_EGM SKILLPACK_PSTACK
+    SKILLPACK_EGM SKILLPACK_PSTACK SKILLPACK_SOURCE
     INSTALL_CLAUDE_CODE INSTALL_CODEX INSTALL_GEMINI_CLI
     INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_VIBECODE_CRUSH INSTALL_TMUXAI
     TMUXAI_SKILLS_ENABLED
@@ -77,10 +99,15 @@ fi
 : "${SKILLPACK_OBSIDIAN:=0}"
 : "${SKILLPACK_EGM:=0}"
 : "${SKILLPACK_PSTACK:=0}"
+: "${SKILLPACK_SOURCE:=vendored}"
 : "${MATTPOCOCK_SKILLS_REF:=v1.3.2}"
 : "${ECC_REF:=v2.2.3}"
 : "${ECC_PROFILE:=core}"
 : "${ECC_CLAUDE_HOOKS:=off}"
+
+if declare -F vps_skillpack_source >/dev/null 2>&1; then
+    vps_skillpack_source >/dev/null
+fi
 
 home="$(getent passwd "$VPS_USER" | cut -d: -f6)"
 [[ -n "$home" && -d "$home" ]] || { echo "ERROR: no home for $VPS_USER" >&2; exit 1; }
@@ -438,6 +465,16 @@ install_vendored_skillpacks() {
     for pack in "${packs[@]}"; do
         # agency-agents is fetched from GitHub, not the vendored share.
         [[ "$pack" == "agency-agents" || "$pack" == "wshobson" || "$pack" == "design-skills" ]] && continue
+        if declare -F vps_sync_skillpack >/dev/null 2>&1; then
+            case " ${VPS_UPSTREAM_SKILLPACKS[*]} " in
+                *" $pack "*)
+                    if ! vps_sync_skillpack "$pack"; then
+                        echo "WARN: skillpack $pack source sync failed" >&2
+                        continue
+                    fi
+                    ;;
+            esac
+        fi
         [[ -d "$share/$pack" ]] || {
             echo "WARN: skillpack $pack is not in $share" >&2
             continue

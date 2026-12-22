@@ -88,11 +88,16 @@
   # Copy the vendored icsds/ tree to /etc/vps/icsds and ~/icsds.
   icsds.enable = false;
 
-  # Optional vendored skillpacks. All five stay off until you enable one.
-  # Pins match skillpacks/VERSIONS.tsv. Enabling a pack copies the full
-  # upstream tree to /etc/vpssetup/skillpacks/<pack> and installs only
-  # lean skill directories into the admin harness skill folders.
+  # Optional skillpacks. All five stay off until you enable one.
+  # Pins match skillpacks/VERSIONS.tsv. Enabling a pack places the full
+  # tree in /etc/vpssetup/skillpacks/<pack> and installs only lean skill
+  # directories into the admin harness skill folders.
+  # source:
+  #   "vendored"         dated copy in this repository (default, offline)
+  #   "upstream"         provider URL at the pinned upstream_commit
+  #   "upstream-latest"  provider default branch at activation time
   skillpacks = {
+    source = "vendored";
     agent-skills.enable = false;
     security-audit.enable = false;
     obsidian-skills.enable = false;

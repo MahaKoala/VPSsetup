@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# NixOS activation helper. Full pack trees are already in the share path.
-# This copies only lean skill directories into the admin harness folders.
+# NixOS activation helper. Vendored mode uses the trees already in the share
+# path. upstream and upstream-latest fetch the full tree into that path first.
+# Harness folders receive only lean skill directories.
 set -euo pipefail
 
 share="${VPS_SKILLPACK_SHARE:?}"
@@ -14,6 +15,8 @@ source "${VPS_VENDORED_LIB:?}"
 # vps_install_owned_skill lives in the third-party helper.
 # shellcheck disable=SC1091
 source "${VPS_THIRDPARTY_LIB:?}"
+
+source_mode="$(vps_skillpack_source)"
 
 install -d -m 755 "$state_dir"
 VPS_USER="$user"
@@ -63,10 +66,16 @@ if [[ -f "$VPS_SKILLPACK_STATE" ]]; then
 fi
 
 for pack in "${wanted[@]}"; do
-    [[ -d "$share/$pack" ]] || continue
+    if [[ "$source_mode" != "vendored" ]]; then
+        vps_sync_skillpack "$pack"
+    fi
+    [[ -d "$share/$pack" ]] || {
+        echo "ERROR: skillpack $pack is not in $share" >&2
+        exit 1
+    }
     for dir in "${harness_dirs[@]}"; do
         vps_prepare_user_dir "$dir"
-        vps_install_lean_pack "$pack" "$dir" vendored || true
+        vps_install_lean_pack "$pack" "$dir" "$source_mode" || true
     done
 done
 

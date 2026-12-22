@@ -109,3 +109,123 @@ bash "$ROOT/lib/vps-nixos-skillpacks.sh"
 [[ ! -e "$nix_home/.config/opencode/skills/logo.png" ]]
 [[ ! -e "$nix_home/.claude/skills/using-agent-skills/SKILL.md" ]]
 echo "PASS: NixOS helper installs only enabled lean skills"
+
+# Offline source-mode checks against local git repositories.
+SKILLPACK_SOURCE=vendored
+[[ "$(vps_skillpack_source)" == vendored ]]
+SKILLPACK_SOURCE=upstream
+[[ "$(vps_skillpack_source)" == upstream ]]
+SKILLPACK_SOURCE=upstream-latest
+[[ "$(vps_skillpack_source)" == upstream-latest ]]
+if SKILLPACK_SOURCE=elsewhere vps_skillpack_source >/dev/null 2>&1; then
+    fail "invalid skillpack source was accepted"
+fi
+echo "PASS: skillpack source accepts vendored, upstream, and upstream-latest"
+
+git_env=(
+    GIT_AUTHOR_NAME=skillpack
+    GIT_AUTHOR_EMAIL=skillpack@example.invalid
+    GIT_COMMITTER_NAME=skillpack
+    GIT_COMMITTER_EMAIL=skillpack@example.invalid
+)
+upstream_repo="$tmp/upstream-agent"
+mkdir -p "$upstream_repo/skills/demo-skill" "$upstream_repo/bench"
+printf 'pinned\n' > "$upstream_repo/skills/demo-skill/SKILL.md"
+printf 'fixture\n' > "$upstream_repo/bench/note.txt"
+git -C "$upstream_repo" init -q
+env "${git_env[@]}" git -C "$upstream_repo" add skills bench
+env "${git_env[@]}" git -C "$upstream_repo" commit -q -m pinned
+pinned_commit="$(git -C "$upstream_repo" rev-parse HEAD)"
+printf 'latest\n' > "$upstream_repo/skills/demo-skill/SKILL.md"
+env "${git_env[@]}" git -C "$upstream_repo" add skills/demo-skill/SKILL.md
+env "${git_env[@]}" git -C "$upstream_repo" commit -q -m latest
+
+pstack_repo="$tmp/upstream-plugins"
+mkdir -p "$pstack_repo/pstack/skills/demo-pstack" "$pstack_repo/other"
+printf 'pstack-pinned\n' > "$pstack_repo/pstack/skills/demo-pstack/SKILL.md"
+printf 'ignore\n' > "$pstack_repo/other/README.md"
+git -C "$pstack_repo" init -q
+env "${git_env[@]}" git -C "$pstack_repo" add pstack other
+env "${git_env[@]}" git -C "$pstack_repo" commit -q -m pinned
+pstack_commit="$(git -C "$pstack_repo" rev-parse HEAD)"
+printf 'pstack-latest\n' > "$pstack_repo/pstack/skills/demo-pstack/SKILL.md"
+env "${git_env[@]}" git -C "$pstack_repo" add pstack/skills/demo-pstack/SKILL.md
+env "${git_env[@]}" git -C "$pstack_repo" commit -q -m latest
+
+versions="$tmp/VERSIONS.tsv"
+{
+    printf 'pack\tpack_version\tupstream_url\tupstream_subdir\tupstream_commit\tupstream_tag\tlicense\tskill_count\tlean_skill_count\tvendored_date\n'
+    printf 'agent-skills\ttest\tfile://%s\t-\t%s\t-\tMIT\t1\t1\t2026-12-21\n' "$upstream_repo" "$pinned_commit"
+    printf 'pstack\ttest\tfile://%s\tpstack\t%s\t-\tMIT\t1\t1\t2026-12-21\n' "$pstack_repo" "$pstack_commit"
+} > "$versions"
+
+share="$tmp/share"
+mkdir -p "$share"
+export VPS_SKILLPACK_SHARE="$share"
+export VPS_SKILLPACK_VERSIONS="$versions"
+export SKILLPACK_SOURCE=upstream
+vps_sync_skillpack agent-skills
+vps_sync_skillpack pstack
+grep -qx pinned "$share/agent-skills/skills/demo-skill/SKILL.md"
+[[ -f "$share/agent-skills/bench/note.txt" ]]
+[[ ! -e "$share/agent-skills/.git" ]]
+grep -qx pstack-pinned "$share/pstack/skills/demo-pstack/SKILL.md"
+[[ ! -e "$share/pstack/other" ]]
+grep -qx "commit=${pinned_commit}" "$share/agent-skills/.vps-skillpack-source"
+echo "PASS: upstream mode fetches the pinned local commit and keeps the full tree"
+
+lean_home="$tmp/upstream-home"
+mkdir -p "$lean_home/.claude/skills"
+vps_install_lean_pack agent-skills "$lean_home/.claude/skills" upstream
+[[ -f "$lean_home/.claude/skills/demo-skill/SKILL.md" ]]
+[[ ! -e "$lean_home/.claude/skills/bench" ]]
+[[ ! -e "$lean_home/.claude/skills/note.txt" ]]
+echo "PASS: upstream lean install copies skill directories and leaves bench in the share"
+
+export SKILLPACK_SOURCE=upstream-latest
+vps_sync_skillpack agent-skills
+vps_sync_skillpack pstack
+grep -qx latest "$share/agent-skills/skills/demo-skill/SKILL.md"
+grep -qx pstack-latest "$share/pstack/skills/demo-pstack/SKILL.md"
+echo "PASS: upstream-latest fetches the local default-branch HEAD"
+
+export SKILLPACK_SOURCE=upstream
+export VPS_SKILLPACK_VERSIONS="$versions"
+# Point the pin at a missing repository. The previous pinned tree must stay.
+{
+    printf 'pack\tpack_version\tupstream_url\tupstream_subdir\tupstream_commit\tupstream_tag\tlicense\tskill_count\tlean_skill_count\tvendored_date\n'
+    printf 'agent-skills\ttest\tfile://%s/missing\t-\t%s\t-\tMIT\t1\t1\t2026-12-21\n' "$tmp" "$pinned_commit"
+} > "$versions"
+# Restore the pinned tree first, then simulate an offline fetch.
+{
+    printf 'pack\tpack_version\tupstream_url\tupstream_subdir\tupstream_commit\tupstream_tag\tlicense\tskill_count\tlean_skill_count\tvendored_date\n'
+    printf 'agent-skills\ttest\tfile://%s\t-\t%s\t-\tMIT\t1\t1\t2026-12-21\n' "$upstream_repo" "$pinned_commit"
+} > "$versions"
+vps_sync_skillpack agent-skills
+{
+    printf 'pack\tpack_version\tupstream_url\tupstream_subdir\tupstream_commit\tupstream_tag\tlicense\tskill_count\tlean_skill_count\tvendored_date\n'
+    printf 'agent-skills\ttest\tfile://%s/missing\t-\t%s\t-\tMIT\t1\t1\t2026-12-21\n' "$tmp" "$pinned_commit"
+} > "$versions"
+vps_sync_skillpack agent-skills
+grep -qx pinned "$share/agent-skills/skills/demo-skill/SKILL.md"
+echo "PASS: upstream mode keeps a matching pinned tree when the fetch is offline"
+
+rm -rf "$share/agent-skills"
+if vps_sync_skillpack agent-skills >/dev/null 2>&1; then
+    fail "offline upstream fetch succeeded with no local tree"
+fi
+echo "PASS: upstream mode errors when offline and no pinned tree is present"
+
+if command -v nix >/dev/null 2>&1; then
+    for mode in vendored upstream upstream-latest; do
+        nix eval --impure --json --expr "
+          let
+            flake = builtins.getFlake (\"path:$ROOT\");
+            cfg = (flake.nixosConfigurations.vps.extendModules {
+              modules = [{ custom.vps.skillpacks.source = \"$mode\"; }];
+            }).config;
+          in cfg.custom.vps.skillpacks.source
+        " | grep -qx "\"$mode\""
+    done
+    echo "PASS: NixOS evaluates skillpacks.source vendored, upstream, and upstream-latest"
+fi

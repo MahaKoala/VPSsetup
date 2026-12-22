@@ -147,6 +147,19 @@ in
       description = "Install the vendored ICSDS context under /etc/vps/icsds.";
     };
 
+    skillpacks.source = lib.mkOption {
+      type = lib.types.enum [ "vendored" "upstream" "upstream-latest" ];
+      default = "vendored";
+      description = ''
+        Where enabled skillpacks are read from.
+        vendored uses the dated copy in this repository and stays offline.
+        upstream fetches each pack from its recorded upstream_url at the pinned upstream_commit.
+        upstream-latest shallow-clones the provider default branch at activation time.
+        Every mode places the full tree in /etc/vpssetup/skillpacks/<pack>
+        and installs only lean skill directories into the admin harness folders.
+      '';
+    };
+
     skillpacks.agent-skills.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
