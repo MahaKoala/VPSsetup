@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 520" width="1400" height="520" role="img" aria-labelledby="title desc">
+  <title id="title">Six Stages, Six Commands</title>
+  <desc id="desc">Addy Osmani lifecycle: Define with spec, Plan with plan, Build with build, Verify with test, Review with review, and Ship with ship.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#101826"/>
+      <stop offset="100%" stop-color="#0b1220"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+  <rect width="1400" height="520" rx="24" fill="url(#bg)"/>
+  <rect x="24" y="24" width="1352" height="472" rx="18" fill="#121a2b" stroke="#2a3a55" stroke-width="1.5"/>
+
+  <text x="64" y="78" fill="#f4f7fb" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="32" font-weight="700">Six Stages, Six Commands</text>
+  <text x="64" y="112" fill="#9aabc4" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="16">Addy Osmani maps the software development lifecycle onto slash commands an agent can follow.</text>
+
+  <rect x="48" y="168" width="188" height="220" rx="16" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.5"/>
+  <text x="142" y="214" text-anchor="middle" fill="#93c5fd" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">01</text>
+  <text x="142" y="258" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700">Define</text>
+  <rect x="78" y="292" width="128" height="40" rx="20" fill="#0f2744"/>
+  <text x="142" y="318" text-anchor="middle" fill="#bfdbfe" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">/spec</text>
+  <text x="142" y="360" text-anchor="middle" fill="#93c5fd" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13">Spec before code</text>
+
+  <rect x="276" y="168" width="188" height="220" rx="16" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.5"/>
+  <text x="370" y="214" text-anchor="middle" fill="#93c5fd" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">02</text>
+  <text x="370" y="258" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700">Plan</text>
+  <rect x="306" y="292" width="128" height="40" rx="20" fill="#0f2744"/>
+  <text x="370" y="318" text-anchor="middle" fill="#bfdbfe" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">/plan</text>
+  <text x="370" y="360" text-anchor="middle" fill="#93c5fd" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13">Small atomic tasks</text>
+
+  <rect x="504" y="168" width="188" height="220" rx="16" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.5"/>
+  <text x="598" y="214" text-anchor="middle" fill="#93c5fd" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">03</text>
+  <text x="598" y="258" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700">Build</text>
+  <rect x="534" y="292" width="128" height="40" rx="20" fill="#0f2744"/>
+  <text x="598" y="318" text-anchor="middle" fill="#bfdbfe" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">/build</text>
+  <text x="598" y="360" text-anchor="middle" fill="#93c5fd" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13">One slice at a time</text>
+
+  <rect x="732" y="168" width="188" height="220" rx="16" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.5"/>
+  <text x="826" y="214" text-anchor="middle" fill="#93c5fd" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">04</text>
+  <text x="826" y="258" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700">Verify</text>
+  <rect x="762" y="292" width="128" height="40" rx="20" fill="#0f2744"/>
+  <text x="826" y="318" text-anchor="middle" fill="#bfdbfe" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">/test</text>
+  <text x="826" y="360" text-anchor="middle" fill="#93c5fd" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13">Tests are proof</text>
+
+  <rect x="960" y="168" width="188" height="220" rx="16" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.5"/>
+  <text x="1054" y="214" text-anchor="middle" fill="#93c5fd" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">05</text>
+  <text x="1054" y="258" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700">Review</text>
+  <rect x="990" y="292" width="128" height="40" rx="20" fill="#0f2744"/>
+  <text x="1054" y="318" text-anchor="middle" fill="#bfdbfe" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">/review</text>
+  <text x="1054" y="360" text-anchor="middle" fill="#93c5fd" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13">Improve code health</text>
+
+  <rect x="1188" y="168" width="164" height="220" rx="16" fill="#14532d" stroke="#4ade80" stroke-width="1.5"/>
+  <text x="1270" y="214" text-anchor="middle" fill="#86efac" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700">06</text>
+  <text x="1270" y="258" text-anchor="middle" fill="#f0fdf4" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700">Ship</text>
+  <rect x="1210" y="292" width="120" height="40" rx="20" fill="#052e16"/>
+  <text x="1270" y="318" text-anchor="middle" fill="#bbf7d0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">/ship</text>
+  <text x="1270" y="360" text-anchor="middle" fill="#86efac" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13">Faster is safer</text>
+
+  <line x1="236" y1="278" x2="268" y2="278" stroke="#94a3b8" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="464" y1="278" x2="496" y2="278" stroke="#94a3b8" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="692" y1="278" x2="724" y2="278" stroke="#94a3b8" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="920" y1="278" x2="952" y2="278" stroke="#94a3b8" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="1148" y1="278" x2="1180" y2="278" stroke="#94a3b8" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <text x="700" y="448" text-anchor="middle" fill="#9aabc4" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="15">Related commands: /constraints, /webperf, /a11y, /code-simplify. /build auto still verifies every task.</text>
+</svg>
