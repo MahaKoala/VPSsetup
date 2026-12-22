@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-labelledby="title desc">
+  <title id="title">Spot The Old Friends</title>
+  <desc id="desc">Software Engineering at Google encoded as agent instructions: Hyrum's Law, the Beyonce Rule, and Chesterton's Fence, with trunk-based development, atomic commits, and code as a liability.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#101826"/>
+      <stop offset="100%" stop-color="#0b1220"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" rx="24" fill="url(#bg)"/>
+  <rect x="24" y="24" width="1232" height="672" rx="18" fill="#121a2b" stroke="#2a3a55" stroke-width="1.5"/>
+
+  <text x="64" y="78" fill="#f4f7fb" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="32" font-weight="700">Spot The Old Friends</text>
+  <text x="64" y="112" fill="#9aabc4" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="16">Software Engineering at Google, as agent instructions. The skills are the textbook, written so an agent can follow it.</text>
+
+  <rect x="48" y="148" width="376" height="392" rx="16" fill="#162033" stroke="#38bdf8" stroke-width="1.5"/>
+  <rect x="72" y="172" width="148" height="28" rx="14" fill="#0c4a6e"/>
+  <text x="146" y="191" text-anchor="middle" fill="#7dd3fc" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" font-weight="700">API DESIGN</text>
+  <text x="72" y="236" fill="#f8fafc" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700">Hyrum's Law</text>
+  <text x="72" y="278" fill="#dbeafe" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="16">Every observable behaviour</text>
+  <text x="72" y="302" fill="#dbeafe" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="16">of your API will eventually</text>
+  <text x="72" y="326" fill="#dbeafe" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="16">be depended on by somebody.</text>
+  <text x="72" y="372" fill="#93c5fd" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14">Treat undocumented quirks,</text>
+  <text x="72" y="394" fill="#93c5fd" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14">error text, timing, and order</text>
+  <text x="72" y="416" fill="#93c5fd" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14">as part of the contract.</text>
+  <rect x="72" y="456" width="328" height="56" rx="10" fill="#0f2740"/>
+  <text x="236" y="490" text-anchor="middle" fill="#7dd3fc" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700">api-and-interface-design</text>
+
+  <rect x="452" y="148" width="376" height="392" rx="16" fill="#162033" stroke="#f472b6" stroke-width="1.5"/>
+  <rect x="476" y="172" width="148" height="28" rx="14" fill="#831843"/>
+  <text x="550" y="191" text-anchor="middle" fill="#f9a8d4" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" font-weight="700">TESTING</text>
+  <text x="476" y="236" fill="#f8fafc" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700">The Beyonce Rule</text>
+  <text x="476" y="278" fill="#fce7f3" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="16">If you liked it, you should</text>
+  <text x="476" y="302" fill="#fce7f3" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="16">have put a test on it.</text>
+  <text x="476" y="348" fill="#f9a8d4" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14">Infrastructure changes,</text>
+  <text x="476" y="370" fill="#f9a8d4" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14">refactors, and migrations</text>
+  <text x="476" y="392" fill="#f9a8d4" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14">are not a substitute for</text>
+  <text x="476" y="414" fill="#f9a8d4" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14">tests that lock behaviour.</text>
+  <rect x="476" y="456" width="328" height="56" rx="10" fill="#3b1028"/>
+  <text x="640" y="490" text-anchor="middle" fill="#f9a8d4" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700">test-driven-development</text>
+
+  <rect x="856" y="148" width="376" height="392" rx="16" fill="#162033" stroke="#34d399" stroke-width="1.5"/>
+  <rect x="880" y="172" width="168" height="28" rx="14" fill="#064e3b"/>
+  <text x="964" y="191" text-anchor="middle" fill="#6ee7b7" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" font-weight="700">SIMPLIFICATION</text>
+  <text x="880" y="236" fill="#f8fafc" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700">Chesterton's Fence</text>
+  <text x="880" y="278" fill="#d1fae5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="16">Do not delete the fence</text>
+  <text x="880" y="302" fill="#d1fae5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="16">until you know why it is</text>
+  <text x="880" y="326" fill="#d1fae5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="16">there.</text>
+  <text x="880" y="372" fill="#6ee7b7" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14">Understand the reason first.</text>
+  <text x="880" y="394" fill="#6ee7b7" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14">Then decide whether that</text>
+  <text x="880" y="416" fill="#6ee7b7" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14">reason still applies.</text>
+  <rect x="880" y="456" width="328" height="56" rx="10" fill="#0b2f24"/>
+  <text x="1044" y="490" text-anchor="middle" fill="#6ee7b7" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700">code-simplification</text>
+
+  <rect x="168" y="572" width="280" height="52" rx="26" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <rect x="500" y="572" width="280" height="52" rx="26" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <rect x="832" y="572" width="280" height="52" rx="26" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="308" y="604" text-anchor="middle" fill="#e2e8f0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700">TRUNK-BASED DEV</text>
+  <text x="640" y="604" text-anchor="middle" fill="#e2e8f0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700">ATOMIC COMMITS</text>
+  <text x="972" y="604" text-anchor="middle" fill="#e2e8f0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700">CODE IS A LIABILITY</text>
+</svg>
