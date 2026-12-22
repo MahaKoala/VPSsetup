@@ -120,6 +120,7 @@ flowchart TB
     HOME --> SAMP[README_SampleExperience.md]
     HOME --> TRB[README_Troubleshooting.md]
     HOME --> SK[README_Skillpacks.md]
+    SK --> WF[docs/SKILLPACK-WORKFLOW.md]
     HOME --> IC[README_ICSDS.md]
     HOME --> CR[README_VibecodeCrush.md]
     HOME --> SSH[README_SSHIDscript.md]
@@ -130,7 +131,7 @@ flowchart TB
     SK --> VER[skillpacks/VERSIONS.tsv]
 ```
 
-Vendored upstream skillpacks keep the full upstream tree at `skillpacks/<pack>/`, with `UPSTREAM.json` beside that tree. Pins are in [`skillpacks/VERSIONS.tsv`](skillpacks/VERSIONS.tsv). `SKILLPACK_SOURCE` chooses the install tree: `vendored` (default) copies this repository's dated pin, `upstream` clones the recorded `upstream_url` at `upstream_commit`, and `upstream-latest` shallow-clones the provider default branch. The same choice is `--source` on `vps-init.sh` and `vps-skillpacks.sh`. Every mode stores the full tree in `/usr/local/share/vpssetup/skillpacks/<pack>` and copies only lean skill directories into the selected harness skill directories. `security-audit` installs one skill; the `bench/` fixture `SKILL.md` stays in the share.
+Vendored upstream skillpacks keep the full upstream tree at `skillpacks/<pack>/`, with `UPSTREAM.json` beside that tree. Pins are in [`skillpacks/VERSIONS.tsv`](skillpacks/VERSIONS.tsv). `SKILLPACK_SOURCE` chooses the install tree: `vendored` (default) copies this repository's dated pin, `upstream` clones the recorded `upstream_url` at `upstream_commit`, and `upstream-latest` shallow-clones the provider default branch. The same choice is `--source` on `vps-init.sh` and `vps-skillpacks.sh`. Every mode stores the full tree in `/usr/local/share/vpssetup/skillpacks/<pack>` and copies only lean skill directories into the selected harness skill directories. `security-audit` installs one skill; the `bench/` fixture `SKILL.md` stays in the share. For the AI-assisted workflow, pack matrix, and when to enable each pack, see [docs/SKILLPACK-WORKFLOW.md](docs/SKILLPACK-WORKFLOW.md).
 
 ```mermaid
 flowchart LR
@@ -621,6 +622,7 @@ These are deliberately *not* automated in the scripts above because they require
 | [README_SingleFileVPSinit.md](README_SingleFileVPSinit.md) | One-line installation and standalone worker usage |
 | [README_InstallerMenu.md](README_InstallerMenu.md) | whiptail / numbered installer menu and presets |
 | [README_Skillpacks.md](README_Skillpacks.md) | Optional Matt Pocock, ECC, Agency, wshobson, design, and vendored upstream skillpacks |
+| [docs/SKILLPACK-WORKFLOW.md](docs/SKILLPACK-WORKFLOW.md) | AI skillpack workflow, pack matrix, ceremony ladder, and source modes |
 | [README_ICSDS.md](README_ICSDS.md) | ICSDS agent context install and harness adapters |
 | [README_SSHIDscript.md](README_SSHIDscript.md) | `addnew-sshid-key.sh` / `addupdate-sshid-key.sh` |
 | [README_FirstLoginPassword.md](README_FirstLoginPassword.md) | SSH-key-only default and optional password prompt |
@@ -644,7 +646,7 @@ Issues and pull requests welcome at <https://github.com/MahaKoala/VPSsetup>.
 
 <sub>Built for self-hosted infrastructure. Lockout-safe. Idempotent. Designed to be re-run.</sub>
 
-**Docs:** [Installer](README_SingleFileVPSinit.md) · [Scripts](README_VPSscripts.md) · [Menu](README_InstallerMenu.md) · [Sample run](README_SampleExperience.md) · [Skillpacks](README_Skillpacks.md) · [ICSDS](README_ICSDS.md) · [Crush](README_VibecodeCrush.md) · [SSH keys](README_SSHIDscript.md) · [Passwords](README_FirstLoginPassword.md) · [Troubleshooting](README_Troubleshooting.md) · [Hetzner](docs/HETZNER.md) · [Statusline](CustomConfigs/README.md)
+**Docs:** [Installer](README_SingleFileVPSinit.md) · [Scripts](README_VPSscripts.md) · [Menu](README_InstallerMenu.md) · [Sample run](README_SampleExperience.md) · [Skillpacks](README_Skillpacks.md) · [Skillpack workflow](docs/SKILLPACK-WORKFLOW.md) · [ICSDS](README_ICSDS.md) · [Crush](README_VibecodeCrush.md) · [SSH keys](README_SSHIDscript.md) · [Passwords](README_FirstLoginPassword.md) · [Troubleshooting](README_Troubleshooting.md) · [Hetzner](docs/HETZNER.md) · [Statusline](CustomConfigs/README.md)
 
 <br>
 

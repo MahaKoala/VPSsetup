@@ -1,8 +1,8 @@
 # Third-party skillpacks
 
-**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Menu](README_InstallerMenu.md) · [ICSDS](README_ICSDS.md)
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Menu](README_InstallerMenu.md) · [ICSDS](README_ICSDS.md) · [Skillpack workflow](docs/SKILLPACK-WORKFLOW.md) · [Troubleshooting](README_Troubleshooting.md)
 
-Matt Pocock, ECC, The Agency, and wshobson/agents are off unless you turn them on in the installer menu, export the flag, or use a preset. `dev` enables Matt Pocock, The Agency, and wshobson with `WSHOBSON_PLUGINS=starter`. `full-ai` enables those plus ECC. Minimal, and a run with no preset, leave The Agency and wshobson off. The five vendored upstream packs (`agent-skills`, `security-audit`, `obsidian-skills`, `elephant-goldfish`, and `pstack`) stay off in every preset. `v1.3.0` is the current stable release and includes these packs.
+Matt Pocock, ECC, The Agency, and wshobson/agents are off unless you turn them on in the installer menu, export the flag, or use a preset. `dev` enables Matt Pocock, The Agency, and wshobson with `WSHOBSON_PLUGINS=starter`. `full-ai` enables those plus ECC. Minimal, and a run with no preset, leave The Agency and wshobson off. The five vendored upstream packs (`agent-skills`, `security-audit`, `obsidian-skills`, `elephant-goldfish`, and `pstack`) stay off in every preset. `v1.3.0` is the current stable release and includes these packs. For the AI-assisted workflow, diagrams, pack matrix, and ceremony ladder, see [docs/SKILLPACK-WORKFLOW.md](docs/SKILLPACK-WORKFLOW.md).
 
 ```mermaid
 flowchart LR
@@ -176,4 +176,4 @@ Each pack is the full upstream tree at `skillpacks/<pack>/`, excluding only `.gi
 
 ---
 
-**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Menu](README_InstallerMenu.md) · [ICSDS](README_ICSDS.md) · [Scripts](README_VPSscripts.md)
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Menu](README_InstallerMenu.md) · [ICSDS](README_ICSDS.md) · [Scripts](README_VPSscripts.md) · [Skillpack workflow](docs/SKILLPACK-WORKFLOW.md) · [Troubleshooting](README_Troubleshooting.md)
