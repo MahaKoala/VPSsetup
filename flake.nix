@@ -63,6 +63,7 @@
             custom.vps.devtools.enable = lib.mkDefault (pick devtools "enable" true);
             custom.vps.tuiTools.enable = lib.mkDefault (pick tuiTools "enable" true);
             custom.vps.icsds.enable = lib.mkDefault (pick icsds "enable" false);
+            custom.vps.skillpacks.source = lib.mkDefault (pick skillpacks "source" "vendored");
             custom.vps.skillpacks.agent-skills.enable = lib.mkDefault (pick agentSkills "enable" false);
             custom.vps.skillpacks.security-audit.enable = lib.mkDefault (pick securityAudit "enable" false);
             custom.vps.skillpacks.obsidian-skills.enable = lib.mkDefault (pick obsidianSkills "enable" false);

@@ -49,13 +49,21 @@ let
     custom.vps.autoUpgrade.allowReboot = lib.mkForce false;
   }];
   icsds = eval [{ custom.vps.icsds.enable = lib.mkForce true; }];
-  skillpacks = eval [{
+  skillpackEnable = {
     custom.vps.skillpacks.agent-skills.enable = lib.mkForce true;
     custom.vps.skillpacks.security-audit.enable = lib.mkForce true;
     custom.vps.skillpacks.obsidian-skills.enable = lib.mkForce true;
     custom.vps.skillpacks.elephant-goldfish.enable = lib.mkForce true;
     custom.vps.skillpacks.pstack.enable = lib.mkForce true;
-  }];
+  };
+  skillpackLogin = publicLogin adminUser validHash [ validKey ];
+  skillpacks = eval (skillpackLogin ++ [ skillpackEnable ]);
+  skillpacksUpstream = eval (skillpackLogin ++ [ skillpackEnable {
+    custom.vps.skillpacks.source = lib.mkForce "upstream";
+  } ]);
+  skillpacksLatest = eval (skillpackLogin ++ [ skillpackEnable {
+    custom.vps.skillpacks.source = lib.mkForce "upstream-latest";
+  } ]);
   jump = eval [{ custom.vps.fail2ban.ignoreHosts = [ "jump.mahakoala.net" ]; }];
   temporary = eval [{
     custom.vps.fail2ban.temporaryIgnoreIP = [{
@@ -116,6 +124,18 @@ let
       && skillpacks.environment.etc ? "vpssetup/skillpacks/elephant-goldfish"
       && skillpacks.environment.etc ? "vpssetup/skillpacks/pstack"
       && skillpacks.environment.etc ? "vpssetup/skillpacks/VERSIONS.tsv";
+    skillpacksSourceDefault = base.custom.vps.skillpacks.source == "vendored";
+    skillpacksVendoredEval = (builtins.tryEval skillpacks.system.build.toplevel.drvPath).success
+      && skillpacks.custom.vps.skillpacks.source == "vendored";
+    skillpacksUpstreamEval = (builtins.tryEval skillpacksUpstream.system.build.toplevel.drvPath).success
+      && skillpacksUpstream.custom.vps.skillpacks.source == "upstream"
+      && skillpacksUpstream.environment.etc ? "vpssetup/skillpacks/VERSIONS.tsv"
+      && !(skillpacksUpstream.environment.etc ? "vpssetup/skillpacks/agent-skills")
+      && !(skillpacksUpstream.environment.etc ? "vpssetup/skillpacks/pstack");
+    skillpacksLatestEval = (builtins.tryEval skillpacksLatest.system.build.toplevel.drvPath).success
+      && skillpacksLatest.custom.vps.skillpacks.source == "upstream-latest"
+      && skillpacksLatest.environment.etc ? "vpssetup/skillpacks/VERSIONS.tsv"
+      && !(skillpacksLatest.environment.etc ? "vpssetup/skillpacks/security-audit");
     defaultJumpHost = base.environment.etc."vps/fail2ban-ignore-hosts".text
       == "jump.mahakoala.net\n";
     jumpHostRecorded = jump.environment.etc."vps/fail2ban-ignore-hosts".text

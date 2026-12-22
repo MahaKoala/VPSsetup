@@ -14,9 +14,17 @@ All five packs are optional and default to off in `settings.nix`:
 | `elephant-goldfish` | `skillpacks.elephant-goldfish.enable` | [google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model) plugin `0.2.0`, `636786c9706f999006deaf9d729e50580b3ae885` | Apache-2.0 |
 | `pstack` | `skillpacks.pstack.enable` | [cursor/plugins `pstack`](https://github.com/cursor/plugins/tree/main/pstack) plugin `0.15.51`, `6e5454d3122958dd6a90e7299668a37cf2440ec3` | MIT |
 
-When a pack is enabled, NixOS copies the full tree to `/etc/vpssetup/skillpacks/<pack>`. Activation then installs only lean skill directories — folders under a `skills/` path that contain `SKILL.md` and their local skill files — into the admin harness skill folders (`~/.claude/skills`, `~/.agents/skills`, `~/.config/opencode/skills`, and `~/.config/crush/skills`). Reference trees stay in the share path so agent context windows are not loaded with `bench/`, `site/`, guide images, or unrelated repository files.
+`skillpacks.source` chooses where an enabled pack is read from. The default is `"vendored"`.
 
-The Ubuntu and Debian installer on this branch can select the same packs with `SKILLPACK_AGENT_SKILLS=1`, `SKILLPACK_SECURITY_AUDIT=1`, `SKILLPACK_OBSIDIAN=1`, `SKILLPACK_EGM=1`, `SKILLPACK_PSTACK=1`, the installer menu, or `INSTALL_SKILLPACKS`. Those flags stay off in every preset. The installer copies from the local `skillpacks/` tree. It does not clone the upstream URLs at install time.
+| `skillpacks.source` | Behavior |
+|---|---|
+| `"vendored"` | Use the dated copy in this repository. The NixOS flake stays offline. |
+| `"upstream"` | Fetch `upstream_url` at the pinned `upstream_commit` from `skillpacks/VERSIONS.tsv`. `pstack` uses the `pstack/` subdirectory of `cursor/plugins`. If the fetch fails and the share already holds that pin, the existing tree is kept. Otherwise activation stops with an error. |
+| `"upstream-latest"` | Shallow-clone the provider default branch at activation or install time. |
+
+Every mode places the full tree in `/etc/vpssetup/skillpacks/<pack>`. Activation then installs only lean skill directories — folders under a `skills/` path that contain `SKILL.md` and their local skill files — into the admin harness skill folders (`~/.claude/skills`, `~/.agents/skills`, `~/.config/opencode/skills`, and `~/.config/crush/skills`). Reference trees stay in the share path so agent context windows are not loaded with `bench/`, `site/`, guide images, or unrelated repository files. The `security-audit` bench fixture stays out of the harness folders.
+
+The Ubuntu and Debian installer on this branch can select the same packs with `SKILLPACK_AGENT_SKILLS=1`, `SKILLPACK_SECURITY_AUDIT=1`, `SKILLPACK_OBSIDIAN=1`, `SKILLPACK_EGM=1`, `SKILLPACK_PSTACK=1`, the installer menu, or `INSTALL_SKILLPACKS`. Those flags stay off in every preset. `SKILLPACK_SOURCE` and `vps-skillpacks.sh --source vendored|upstream|upstream-latest` select the same three source modes. The default remains the local `skillpacks/` tree.
 
 ## Ubuntu and Debian installer packs
 

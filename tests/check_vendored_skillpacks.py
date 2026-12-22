@@ -161,6 +161,8 @@ def main() -> int:
             fail(f"VERSIONS.tsv does not pin {pack}")
         if f"{pack}.enable = false;" not in settings:
             fail(f"settings.nix does not default {pack} to disabled")
+        if 'source = "vendored";' not in settings:
+            fail("settings.nix does not default skillpacks.source to vendored")
         print(f"PASS: {pack} full tree, pin, license, and lean skill count")
     if "6d9652ef3c1d10676d2bd61284e66c86cd3c6b41" not in versions:
         fail("VERSIONS.tsv is missing the agent-skills pin")

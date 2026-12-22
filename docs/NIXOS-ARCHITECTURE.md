@@ -119,7 +119,15 @@ Five upstream skillpacks are vendored in full under `skillpacks/` and stay off u
 | `elephant-goldfish` | `skillpacks.elephant-goldfish.enable` | plugin `0.2.0`, `636786c9706f999006deaf9d729e50580b3ae885` |
 | `pstack` | `skillpacks.pstack.enable` | plugin `0.15.51`, `6e5454d3122958dd6a90e7299668a37cf2440ec3` |
 
-An enabled pack copies the complete upstream tree to `/etc/vpssetup/skillpacks/<pack>`. Activation then copies only lean skill directories (folders under a `skills/` path that contain `SKILL.md`) into the admin harness skill folders. Reference trees such as `bench/`, `site/`, `docs/`, and images stay in the share path and are not loaded into agent context. See [README_Skillpacks.md](../README_Skillpacks.md).
+An enabled pack places the complete tree in `/etc/vpssetup/skillpacks/<pack>`. `skillpacks.source` selects the tree:
+
+| `skillpacks.source` | Tree placed in the share path |
+| --- | --- |
+| `"vendored"` (default) | The dated copy in this repository. No network fetch. |
+| `"upstream"` | The provider `upstream_url` at the pinned `upstream_commit`. `pstack` uses the `pstack/` subdirectory. |
+| `"upstream-latest"` | A shallow clone of the provider default branch at activation time. |
+
+Activation then copies only lean skill directories (folders under a `skills/` path that contain `SKILL.md`) into the admin harness skill folders. Reference trees such as `bench/`, `site/`, `docs/`, and images stay in the share path and are not loaded into agent context. See [README_Skillpacks.md](../README_Skillpacks.md).
 
 ## TUI tools
 

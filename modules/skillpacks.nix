@@ -1,6 +1,8 @@
 { config, lib, pkgs, ... }:
 let
   cfg = config.custom.vps;
+  source = cfg.skillpacks.source;
+  vendored = source == "vendored";
   enabled = lib.concatStringsSep " " (
     lib.optional cfg.skillpacks.agent-skills.enable "agent-skills"
     ++ lib.optional cfg.skillpacks.security-audit.enable "security-audit"
@@ -9,8 +11,12 @@ let
     ++ lib.optional cfg.skillpacks.pstack.enable "pstack"
   );
   helper = pkgs.writeShellScript "vps-nixos-skillpacks" ''
-    export PATH="${lib.makeBinPath [ pkgs.bash pkgs.coreutils pkgs.findutils pkgs.gnugrep pkgs.gnused pkgs.gawk pkgs.glibc.bin ]}:$PATH"
+    export PATH="${lib.makeBinPath [ pkgs.bash pkgs.coreutils pkgs.findutils pkgs.gnugrep pkgs.gnused pkgs.gawk pkgs.glibc.bin pkgs.git pkgs.gnutar pkgs.gzip ]}:$PATH"
+    export GIT_SSL_CAINFO="${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+    export SSL_CERT_FILE="$GIT_SSL_CAINFO"
     export VPS_SKILLPACK_SHARE=/etc/vpssetup/skillpacks
+    export VPS_SKILLPACK_VERSIONS=/etc/vpssetup/skillpacks/VERSIONS.tsv
+    export VPS_SKILLPACK_SOURCE="${source}"
     export VPS_ADMIN_HOME="/home/${cfg.adminUser}"
     export VPS_ADMIN_USER="${cfg.adminUser}"
     export VPS_ENABLED_SKILLPACKS="${enabled}"
@@ -32,19 +38,19 @@ in
     (lib.mkIf (enabled != "") {
       environment.etc."vpssetup/skillpacks/VERSIONS.tsv".source = ../skillpacks/VERSIONS.tsv;
     })
-    (lib.mkIf cfg.skillpacks.agent-skills.enable {
+    (lib.mkIf (vendored && cfg.skillpacks.agent-skills.enable) {
       environment.etc."vpssetup/skillpacks/agent-skills".source = ../skillpacks/agent-skills;
     })
-    (lib.mkIf cfg.skillpacks.security-audit.enable {
+    (lib.mkIf (vendored && cfg.skillpacks.security-audit.enable) {
       environment.etc."vpssetup/skillpacks/security-audit".source = ../skillpacks/security-audit;
     })
-    (lib.mkIf cfg.skillpacks.obsidian-skills.enable {
+    (lib.mkIf (vendored && cfg.skillpacks.obsidian-skills.enable) {
       environment.etc."vpssetup/skillpacks/obsidian-skills".source = ../skillpacks/obsidian-skills;
     })
-    (lib.mkIf cfg.skillpacks.elephant-goldfish.enable {
+    (lib.mkIf (vendored && cfg.skillpacks.elephant-goldfish.enable) {
       environment.etc."vpssetup/skillpacks/elephant-goldfish".source = ../skillpacks/elephant-goldfish;
     })
-    (lib.mkIf cfg.skillpacks.pstack.enable {
+    (lib.mkIf (vendored && cfg.skillpacks.pstack.enable) {
       environment.etc."vpssetup/skillpacks/pstack".source = ../skillpacks/pstack;
     })
   ];
