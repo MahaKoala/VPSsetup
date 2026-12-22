@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-labelledby="title desc">
+  <title id="title">When To Reach For Each</title>
+  <desc id="desc">Reach for Matt Pocock on fuzzy requirements and long-lived codebases, Addy Osmani for teams and production process, and pstack for gnarly bugs, migrations, and overnight runs.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#101826"/>
+      <stop offset="100%" stop-color="#0b1220"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" rx="24" fill="url(#bg)"/>
+  <rect x="24" y="24" width="1232" height="672" rx="18" fill="#121a2b" stroke="#2a3a55" stroke-width="1.5"/>
+
+  <text x="64" y="78" fill="#f4f7fb" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="32" font-weight="700">When To Reach For Each</text>
+  <text x="64" y="112" fill="#9aabc4" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="16">Install the pack that matches the job. Running every skill on every project is overkill.</text>
+
+  <rect x="48" y="148" width="376" height="508" rx="16" fill="#0f2f2c" stroke="#2dd4bf" stroke-width="1.5"/>
+  <text x="236" y="196" text-anchor="middle" fill="#5eead4" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700">Matt Pocock</text>
+  <rect x="92" y="216" width="288" height="36" rx="18" fill="#134e4a"/>
+  <text x="236" y="240" text-anchor="middle" fill="#ccfbf1" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700">Install First: /grill-me</text>
+  <rect x="80" y="280" width="312" height="72" rx="12" fill="#134e4a"/>
+  <text x="236" y="324" text-anchor="middle" fill="#ecfeff" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">Fuzzy Requirements</text>
+  <rect x="80" y="368" width="312" height="72" rx="12" fill="#134e4a"/>
+  <text x="236" y="412" text-anchor="middle" fill="#ecfeff" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">Long-Lived Codebase</text>
+  <rect x="80" y="456" width="312" height="72" rx="12" fill="#134e4a"/>
+  <text x="236" y="500" text-anchor="middle" fill="#ecfeff" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">You Want Control</text>
+  <text x="236" y="572" text-anchor="middle" fill="#99f6e4" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14">Small, composable skills.</text>
+  <text x="236" y="596" text-anchor="middle" fill="#99f6e4" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14">Effort sits up front.</text>
+
+  <rect x="452" y="148" width="376" height="508" rx="16" fill="#3b2710" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="640" y="196" text-anchor="middle" fill="#fbbf24" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700">Addy Osmani</text>
+  <rect x="496" y="216" width="288" height="36" rx="18" fill="#7c4a12"/>
+  <text x="640" y="240" text-anchor="middle" fill="#fde68a" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700">Full lifecycle process</text>
+  <rect x="484" y="272" width="312" height="64" rx="12" fill="#7c4a12"/>
+  <text x="640" y="312" text-anchor="middle" fill="#fffbeb" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">Teams</text>
+  <rect x="484" y="348" width="312" height="64" rx="12" fill="#7c4a12"/>
+  <text x="640" y="388" text-anchor="middle" fill="#fffbeb" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">Production</text>
+  <rect x="484" y="424" width="312" height="64" rx="12" fill="#7c4a12"/>
+  <text x="640" y="464" text-anchor="middle" fill="#fffbeb" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">Predictable Process</text>
+  <rect x="484" y="500" width="312" height="64" rx="12" fill="#7c4a12"/>
+  <text x="640" y="540" text-anchor="middle" fill="#fffbeb" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">Quality Gates Built In</text>
+  <text x="640" y="600" text-anchor="middle" fill="#fde68a" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14">Define, plan, build, verify, review, ship.</text>
+
+  <rect x="856" y="148" width="376" height="508" rx="16" fill="#2a1848" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="1044" y="196" text-anchor="middle" fill="#c4b5fd" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700">pstack</text>
+  <rect x="900" y="216" width="288" height="36" rx="18" fill="#4c1d95"/>
+  <text x="1044" y="240" text-anchor="middle" fill="#ddd6fe" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700">Prove it works</text>
+  <rect x="888" y="272" width="312" height="64" rx="12" fill="#4c1d95"/>
+  <text x="1044" y="312" text-anchor="middle" fill="#f5f3ff" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">Gnarly Bugs</text>
+  <rect x="888" y="348" width="312" height="64" rx="12" fill="#4c1d95"/>
+  <text x="1044" y="388" text-anchor="middle" fill="#f5f3ff" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">Migrations</text>
+  <rect x="888" y="424" width="312" height="64" rx="12" fill="#4c1d95"/>
+  <text x="1044" y="464" text-anchor="middle" fill="#f5f3ff" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">Overnight Runs</text>
+  <rect x="888" y="500" width="312" height="64" rx="12" fill="#4c1d95"/>
+  <text x="1044" y="540" text-anchor="middle" fill="#f5f3ff" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">Multi-Model In Cursor</text>
+  <text x="1044" y="600" text-anchor="middle" fill="#ddd6fe" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14">Investigation and verification after the fact.</text>
+</svg>

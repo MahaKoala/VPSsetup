@@ -127,7 +127,7 @@ An enabled pack places the complete tree in `/etc/vpssetup/skillpacks/<pack>`. `
 | `"upstream"` | The provider `upstream_url` at the pinned `upstream_commit`. `pstack` uses the `pstack/` subdirectory. |
 | `"upstream-latest"` | A shallow clone of the provider default branch at activation time. |
 
-Activation then copies only lean skill directories (folders under a `skills/` path that contain `SKILL.md`) into the admin harness skill folders. Reference trees such as `bench/`, `site/`, `docs/`, and images stay in the share path and are not loaded into agent context. See [README_Skillpacks.md](../README_Skillpacks.md).
+Activation then copies only lean skill directories (folders under a `skills/` path that contain `SKILL.md`) into the admin harness skill folders. Reference trees such as `bench/`, `site/`, `docs/`, and images stay in the share path and are not loaded into agent context. See [README_Skillpacks.md](../README_Skillpacks.md) and the [AI skillpack workflow](SKILLPACK-WORKFLOW.md).
 
 ## TUI tools
 

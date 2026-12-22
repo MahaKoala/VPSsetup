@@ -1,8 +1,10 @@
 # Third-party skillpacks
 
+**Docs:** [Home](README.md) · [Skillpack workflow](docs/SKILLPACK-WORKFLOW.md) · [Troubleshooting](README_Troubleshooting.md) · [NixOS architecture](docs/NIXOS-ARCHITECTURE.md)
+
 ## NixOS vendored upstream packs
 
-On the NixOS track, five upstream skill repositories are vendored in full under `skillpacks/`. Pins, versions, and licenses are recorded in `skillpacks/VERSIONS.tsv` and in each pack's `UPSTREAM.json`. The copies keep the complete upstream tree except `.git/`, including reference files such as `bench/`, `containers/`, `site/`, `docs/`, images, `agents/`, `scripts/`, and `LICENSE`.
+On the NixOS track, five upstream skill repositories are vendored in full under `skillpacks/`. Pins, versions, and licenses are recorded in `skillpacks/VERSIONS.tsv` and in each pack's `UPSTREAM.json`. The copies keep the complete upstream tree except `.git/`, including reference files such as `bench/`, `containers/`, `site/`, `docs/`, images, `agents/`, `scripts/`, and `LICENSE`. For the AI-assisted workflow, diagrams, pack matrix, and ceremony ladder, see [docs/SKILLPACK-WORKFLOW.md](docs/SKILLPACK-WORKFLOW.md).
 
 All five packs are optional and default to off in `settings.nix`:
 

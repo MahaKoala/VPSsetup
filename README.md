@@ -52,7 +52,7 @@ just deploy admin@203.0.113.10 vps
 
 `203.0.113.10` is a documentation address, not a host you should deploy to.
 
-TUI tools are installed by default from nixpkgs: `bmon` (bandwidth graphs), `iftop` (traffic by connection), `vnstat` (with `services.vnstat` collecting statistics), `bottom` (`btm`), `gping`, and `lsd`. Set `tuiTools.enable = false` in `settings.nix` to omit those packages and leave vnStat off. Tailscale is enabled by default; set `tailscale.enable = false` to opt out. fail2ban ignores the Tailscale ranges while Tailscale is on, and `fail2ban.ignoreHosts` defaults to `jump.mahakoala.net`. Five vendored upstream skillpacks stay off until you set `skillpacks.<pack>.enable = true` in `settings.nix`. `skillpacks.source` defaults to `"vendored"` and can also be `"upstream"` or `"upstream-latest"`. See [docs/NIXOS-ARCHITECTURE.md](docs/NIXOS-ARCHITECTURE.md) and [skillpacks](README_Skillpacks.md).
+TUI tools are installed by default from nixpkgs: `bmon` (bandwidth graphs), `iftop` (traffic by connection), `vnstat` (with `services.vnstat` collecting statistics), `bottom` (`btm`), `gping`, and `lsd`. Set `tuiTools.enable = false` in `settings.nix` to omit those packages and leave vnStat off. Tailscale is enabled by default; set `tailscale.enable = false` to opt out. fail2ban ignores the Tailscale ranges while Tailscale is on, and `fail2ban.ignoreHosts` defaults to `jump.mahakoala.net`. Five vendored upstream skillpacks stay off until you set `skillpacks.<pack>.enable = true` in `settings.nix`. `skillpacks.source` defaults to `"vendored"` and can also be `"upstream"` or `"upstream-latest"`. See [docs/NIXOS-ARCHITECTURE.md](docs/NIXOS-ARCHITECTURE.md), [skillpacks](README_Skillpacks.md), and the [AI skillpack workflow](docs/SKILLPACK-WORKFLOW.md).
 
 ---
 
@@ -503,6 +503,9 @@ These are deliberately *not* automated in the scripts above because they require
 | [README_SSHIDscript.md](README_SSHIDscript.md) | `addnew-sshid-key.sh` / `addupdate-sshid-key.sh` — adding sshid.io keys post-bootstrap |
 | [README_FirstLoginPassword.md](README_FirstLoginPassword.md) | SSH-key-only default and optional password prompt |
 | [README_VibecodeCrush.md](README_VibecodeCrush.md) | ✨ Optional Crush worker, provider matrix, MCP and LSP profiles |
+| [README_Skillpacks.md](README_Skillpacks.md) | Optional skillpacks, pins, harness destinations, and `skillpacks.source` |
+| [docs/SKILLPACK-WORKFLOW.md](docs/SKILLPACK-WORKFLOW.md) | AI skillpack workflow, pack matrix, ceremony ladder, and source modes |
+| [docs/NIXOS-ARCHITECTURE.md](docs/NIXOS-ARCHITECTURE.md) | NixOS modules, systemd units, skillpack share path, and upgrades |
 | [CustomConfigs/README.md](CustomConfigs/README.md) | Claude Code statusline bundle — install script, customization, deps |
 
 ---

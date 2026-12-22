@@ -1,5 +1,7 @@
 # Troubleshooting
 
+**Docs:** [Home](README.md) · [Skillpacks](README_Skillpacks.md) · [Skillpack workflow](docs/SKILLPACK-WORKFLOW.md) · [NixOS architecture](docs/NIXOS-ARCHITECTURE.md)
+
 A symptom-first guide to recovering from common VPS-setup failures. Each entry is **what you see → why it happens → how to fix**.
 
 For what a *successful* run looks like (so you can recognise when something has actually gone wrong vs. is normal output), see [README_SampleExperience.md](README_SampleExperience.md).
@@ -26,6 +28,8 @@ For what a *successful* run looks like (so you can recognise when something has 
 | `bash: -c: line 1: syntax error near unexpected token 'then'` | [§6 heredoc/argv](#bash--c-line-1-syntax-error-near-unexpected-token-then) |
 | `bash: /dev/fd/63: No such file or directory` | [§6 sudo+process-sub race](#bash-devfd63-no-such-file-or-directory--curl-23-failure-writing-output) |
 | Verify shows ✗ for sshd-T or UFW | [§7 reading verify output](#7-reading-verifychecklistsh-output) |
+| Enabled skillpack missing from the harness | [Skillpacks Troubleshooting](#skillpacks-troubleshooting) |
+| Upstream skillpack fetch failed | [Skillpacks Troubleshooting](#skillpacks-troubleshooting) |
 | Truly stuck — nothing on this list works | [§8 recovery / nuclear options](#8-recovery-scripts) and [rebuild from cloud panel](#last-resort-rebuild-the-vps) |
 
 If you're not sure where to start, run the audit first — the script's output points at the broken section directly:
@@ -792,3 +796,119 @@ systemctl is-enabled ssh.socket
 ```
 
 If `ssh.service` is not enabled, keep the root console open and run `sudo systemctl enable --now ssh.service`, then `sudo sshd -t`. Only reboot after checking that at least one SSH startup path is enabled and testing a separate login. Updated hardening defers the socket transition until SSH validation passes.
+
+## Skillpacks Troubleshooting
+
+Workflow, pack selection, and source modes are in [docs/SKILLPACK-WORKFLOW.md](docs/SKILLPACK-WORKFLOW.md). Pins and harness destinations are in [README_Skillpacks.md](README_Skillpacks.md). NixOS layout is in [docs/NIXOS-ARCHITECTURE.md](docs/NIXOS-ARCHITECTURE.md).
+
+### Enabled pack not showing up in the harness
+
+**What you see:** `skillpacks.<pack>.enable = true` in `settings.nix`, but `~/.claude/skills`, `~/.agents/skills`, or another admin harness skills directory has no new skill folders after rebuild.
+
+**Why it happens:** NixOS activation installs a pack only when its `enable` flag is true. A same-named skill you already created is skipped with a warning. Activation copies lean skill directories into the admin harness folders listed in `modules/skillpacks.nix`. The five vendored upstream packs stay off until you enable them.
+
+**Fix:**
+
+```bash
+grep -n "skillpacks" settings.nix
+ls /etc/vpssetup/skillpacks
+sudo cat /var/lib/vpssetup/skillpacks/installed.tsv
+ls /home/admin/.claude/skills
+```
+
+Replace `admin` with `adminUser` from `settings.nix`. Rebuild after changing the flags. If a custom skill already occupies the directory name, rename or remove that custom skill, then rebuild.
+
+On the Ubuntu installer on this branch, the same symptom usually means the pack flag is on but `vps-skillpacks.sh` has not run, no harness was selected, or a same-named skill was skipped. Check `/etc/vps/bootstrap.env`, `/var/lib/vps/skillpack.warn`, and `/var/lib/vps/skillpacks/installed.tsv`, then re-run `sudo /usr/local/sbin/vps-skillpacks.sh`.
+
+### Upstream fetch failures and falling back to `vendored`
+
+**What you see:** a NixOS activation error that the pack could not be fetched, or `WARN: skillpack <pack> source sync failed` during `vps-skillpacks.sh`.
+
+**Why it happens:** `skillpacks.source = "upstream"` and `"upstream-latest"` clone the provider. Network loss, a missing fetch, or a moved commit stops that fetch. On NixOS, `upstream` keeps a previously fetched tree when the share already holds that pin; otherwise activation stops. `upstream-latest` keeps a previously fetched tree when one exists. On the Ubuntu installer, the worker warns and skips that pack for this run.
+
+**Fix:** fall back to the dated copy in this repository, then rebuild or re-run:
+
+```nix
+# settings.nix
+skillpacks.source = "vendored";
+```
+
+```bash
+# Ubuntu installer on this branch
+sudo sed -i 's/^SKILLPACK_SOURCE=.*/SKILLPACK_SOURCE="vendored"/' /etc/vps/bootstrap.env
+sudo /usr/local/sbin/vps-skillpacks.sh --source vendored
+sudo cat /var/lib/vps/skillpacks/installed.tsv
+```
+
+After the network is healthy you can switch back to `upstream` if you want the recorded pin fetched again.
+
+### `upstream-latest` drift
+
+**What you see:** two hosts, or two rebuilds, install different skill text from the same pack name. The stamp in `/etc/vpssetup/skillpacks/<pack>/.vps-skillpack-source` shows a commit that is not the pin in `skillpacks/VERSIONS.tsv`.
+
+**Why it happens:** `upstream-latest` shallow-clones the provider default branch at activation or install time. That branch moves. The vendored pin does not.
+
+**Fix:** treat `upstream-latest` as an inspection mode. When the tree looks right, either vendor the new pin or switch the host back to `vendored` or `upstream`. Compare the stamp commit with [`skillpacks/VERSIONS.tsv`](skillpacks/VERSIONS.tsv).
+
+### Agent context bloat and unwanted auto-triggering
+
+**What you see:** the agent loads unrelated skills, starts a full spec for a one-line change, or the session fills with skill text before the task begins.
+
+**Why it happens:** every installed skill is something the agent has to consider. Enabling several catalogs together is usually more ceremony than the task needs.
+
+**Fix:** turn unused packs off, rebuild or re-run the skillpack worker, and match ceremony to the task. A small tweak needs no pack. A small feature can use `/grill-me`. Production, security, and irreversible work can take `agent-skills`, `pstack`, and `security-audit`. See the ceremony ladder in [docs/SKILLPACK-WORKFLOW.md](docs/SKILLPACK-WORKFLOW.md).
+
+```nix
+# settings.nix — leave unused packs off
+skillpacks.agent-skills.enable = false;
+```
+
+The share directory can keep the full upstream trees. Only lean `SKILL.md` folders belong in harness directories.
+
+### Why `security-audit`'s `bench/` fixture stays in the share directory
+
+**What you see:** `/etc/vpssetup/skillpacks/security-audit/bench/audit-variants/lean/SKILL.md` exists, but the harness skills directory contains only `security-audit`.
+
+**Why it happens:** the vendored tree is the full Cloudflare repository, including `bench/` and other reference files. Activation copies lean skill directories and skips `bench/`, `tests/`, `site/`, `evals/`, and `fixtures/`. The bench fixture is a benchmark input, not a harness skill.
+
+**Fix:** leave the fixture in the share. Confirm the harness copy:
+
+```bash
+ls /etc/vpssetup/skillpacks/security-audit/skills/security-audit/SKILL.md
+ls /etc/vpssetup/skillpacks/security-audit/bench/audit-variants/lean/SKILL.md
+ls /home/admin/.claude/skills/security-audit/SKILL.md
+```
+
+On the Ubuntu installer the share path is `/usr/local/share/vpssetup/skillpacks/security-audit`.
+
+### Running `bash tests/check_vendored_skillpacks.sh`
+
+Run this from a repository checkout after bumping a pin, changing `skillpacks.source` wiring, or editing the vendored trees:
+
+```bash
+bash tests/check_vendored_skillpacks.sh
+python3 tests/check_vendored_skillpacks.py
+```
+
+The scripts check pack-root layout, `UPSTREAM.json`, `VERSIONS.tsv`, licenses, lean harness copies, and the three source modes, including an offline upstream mock. A failure names the pack or the missing file. Do not "fix" a hash mismatch by editing `VERSIONS.tsv` unless the tree itself was intentionally replaced.
+
+### NixOS opt-in behavior in `settings.nix`
+
+On `main-nixos`, the five vendored upstream packs default to off:
+
+```nix
+skillpacks = {
+  source = "vendored";
+  agent-skills.enable = false;
+  security-audit.enable = false;
+  obsidian-skills.enable = false;
+  elephant-goldfish.enable = false;
+  pstack.enable = false;
+};
+```
+
+**What you see:** a NixOS host has no skill folders after rebuild.
+
+**Why it happens:** activation installs a pack only when its `enable` flag is true. `source = "vendored"` keeps the flake offline. Enabling a pack places the full tree in `/etc/vpssetup/skillpacks/<pack>` and copies only lean skill directories into the admin harness folders.
+
+**Fix:** set the packs you want to `true`, keep `source` on `"vendored"` unless you intend to fetch, and rebuild. Then inspect `~/.claude/skills` and `/etc/vpssetup/skillpacks`.
