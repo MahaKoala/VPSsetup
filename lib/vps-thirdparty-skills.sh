@@ -283,6 +283,24 @@ vps_repair_user_harness_dirs() {
     done
 }
 
+# Installed skill trees must stay readable. umask 077 otherwise leaves
+# SKILL.md at mode 600 and skill directories at mode 700.
+vps_normalize_user_skill_tree() {
+    local path="$1"
+    [[ -n "$path" && -e "$path" && ! -L "$path" ]] || return 0
+    if [[ -d "$path" ]]; then
+        find -P "$path" -type d -exec chmod 755 {} + 2>/dev/null || true
+        find -P "$path" -type f -perm -u+x -exec chmod 755 {} + 2>/dev/null || true
+        find -P "$path" -type f ! -perm -u+x -exec chmod 644 {} + 2>/dev/null || true
+    elif [[ -f "$path" ]]; then
+        if [[ -x "$path" ]]; then
+            chmod 755 "$path" 2>/dev/null || true
+        else
+            chmod 644 "$path" 2>/dev/null || true
+        fi
+    fi
+}
+
 # Create or repair a directory the admin user must be able to read.
 # umask 077 would otherwise leave root-owned mode 700 directories.
 vps_prepare_user_dir() {
@@ -342,6 +360,7 @@ vps_install_owned_skill() {
         chown -R "$VPS_USER:$(id -gn "$VPS_USER")" "$dest_root" "$dest"
         chmod 755 "$dest_root" "$dest"
     fi
+    vps_normalize_user_skill_tree "$dest"
     vps_state_upsert "$pack" "$name" "$dest" "$sha" "$ref"
     return 0
 }

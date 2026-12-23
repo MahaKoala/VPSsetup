@@ -471,6 +471,12 @@ vps_install_category_skills() {
                 if [[ -n "${VPS_USER:-}" ]] && id "$VPS_USER" >/dev/null 2>&1; then
                     chown -R "$VPS_USER:$(id -gn "$VPS_USER")" "$dest" 2>/dev/null || true
                 fi
+                if declare -F vps_normalize_user_skill_tree >/dev/null 2>&1; then
+                    vps_normalize_user_skill_tree "$dest"
+                else
+                    find -P "$dest" -type d -exec chmod 755 {} + 2>/dev/null || true
+                    find -P "$dest" -type f -exec chmod 644 {} + 2>/dev/null || true
+                fi
                 vps_state_upsert "$pack" "$name" "$dest" "$sha" "${SKILLPACK_SOURCE:-vendored}"
             done < <(vps_harness_skill_dirs "$home")
         done < <(vps_category_pack_skill_dirs "$pack" "$pack_dir")
