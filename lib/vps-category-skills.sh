@@ -461,6 +461,15 @@ vps_install_category_skills() {
                         continue
                     fi
                     if [[ "$current" == "$sha" ]]; then
+                        # Content is unchanged, but an earlier umask 077 run
+                        # can leave SKILL.md at 0600. Repair modes in place.
+                        if declare -F vps_normalize_user_skill_tree >/dev/null 2>&1; then
+                            vps_normalize_user_skill_tree "$dest"
+                        else
+                            find -P "$dest" -type d -exec chmod 755 {} + 2>/dev/null || true
+                            find -P "$dest" -type f -perm -u+x -exec chmod 755 {} + 2>/dev/null || true
+                            find -P "$dest" -type f ! -perm -u+x -exec chmod 644 {} + 2>/dev/null || true
+                        fi
                         continue
                     fi
                 fi
@@ -470,6 +479,12 @@ vps_install_category_skills() {
                 cp -a "$staged"/. "$dest"/
                 if [[ -n "${VPS_USER:-}" ]] && id "$VPS_USER" >/dev/null 2>&1; then
                     chown -R "$VPS_USER:$(id -gn "$VPS_USER")" "$dest" 2>/dev/null || true
+                fi
+                if declare -F vps_normalize_user_skill_tree >/dev/null 2>&1; then
+                    vps_normalize_user_skill_tree "$dest"
+                else
+                    find -P "$dest" -type d -exec chmod 755 {} + 2>/dev/null || true
+                    find -P "$dest" -type f -exec chmod 644 {} + 2>/dev/null || true
                 fi
                 vps_state_upsert "$pack" "$name" "$dest" "$sha" "${SKILLPACK_SOURCE:-vendored}"
             done < <(vps_harness_skill_dirs "$home")

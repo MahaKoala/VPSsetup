@@ -91,6 +91,7 @@ subprocess.run(["bash", str(ROOT / "tests" / "check_brew_names.sh")], check=True
 subprocess.run(["bash", str(ROOT / "tests" / "check_thirdparty_skills.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_vendored_skillpacks.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_vendored_harnesses.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_harness_install_perms.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_menu_and_icsds.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_vm13.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_statusline_install.sh")], check=True)

@@ -130,22 +130,24 @@ if [[ -n "$_tools_home" && -f "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-third
     source "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-thirdparty-skills.sh"
     vps_repair_user_harness_dirs "$_tools_home"
 fi
-# The user-side install puts /opt/vps/node/bin on PATH. Reopen that prefix
-# when an earlier run left it mode 700.
-if [[ -e /opt/vps ]]; then
-    if [[ -f "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-menu.sh" ]]; then
-        # shellcheck disable=SC1091
-        source "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-menu.sh"
-    elif [[ -f "$(dirname "$0")/../lib/vps-menu.sh" ]]; then
-        # shellcheck disable=SC1091
-        source "$(dirname "$0")/../lib/vps-menu.sh"
-    elif [[ -f "$(dirname "$0")/lib/vps-menu.sh" ]]; then
-        # shellcheck disable=SC1091
-        source "$(dirname "$0")/lib/vps-menu.sh"
-    fi
-    if declare -F vps_prepare_opt_vps >/dev/null 2>&1; then
-        vps_prepare_opt_vps
-    fi
+# The user-side install reads /usr/local/lib/vpssetup and
+# /usr/local/share/vpssetup, and puts /opt/vps/node/bin on PATH. Reopen those
+# prefixes when an earlier umask 077 run left them mode 700.
+if [[ -f "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-menu.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "${VPS_LIB_DIR:-/usr/local/lib/vpssetup}/vps-menu.sh"
+elif [[ -f "$(dirname "$0")/../lib/vps-menu.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$(dirname "$0")/../lib/vps-menu.sh"
+elif [[ -f "$(dirname "$0")/lib/vps-menu.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$(dirname "$0")/lib/vps-menu.sh"
+fi
+if declare -F vps_prepare_shared_payload >/dev/null 2>&1; then
+    vps_prepare_shared_payload
+fi
+if [[ -e /opt/vps ]] && declare -F vps_prepare_opt_vps >/dev/null 2>&1; then
+    vps_prepare_opt_vps
 fi
 
 # Run the user-side install via stdin heredoc, NOT `bash -lc "$multi-line"`.
@@ -281,9 +283,14 @@ else
 fi
 
 # Ensure ~/.local/bin is in PATH (Claude Code installs there). Idempotent.
+# bash login shells skip ~/.profile when ~/.bash_profile or ~/.bash_login exists.
 LOCAL_BIN_LINE='[ -d "$HOME/.local/bin" ] && case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH";; esac'
 for rc in "$HOME/.profile" "$HOME/.bashrc"; do
     [ -f "$rc" ] || touch "$rc"
+    grep -qxF "$LOCAL_BIN_LINE" "$rc" || printf '\n%s\n' "$LOCAL_BIN_LINE" >> "$rc"
+done
+for rc in "$HOME/.bash_profile" "$HOME/.bash_login"; do
+    [ -f "$rc" ] || continue
     grep -qxF "$LOCAL_BIN_LINE" "$rc" || printf '\n%s\n' "$LOCAL_BIN_LINE" >> "$rc"
 done
 [ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"

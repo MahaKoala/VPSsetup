@@ -140,6 +140,16 @@ vps_skillpack_warn() {
 # Earlier installs left root-owned mode-700 trees inside these directories.
 # Repair them before mattpocock, ECC, or the vendored packs touch them.
 vps_repair_user_harness_dirs "$home"
+if [[ -f "$LIB_DIR/vps-menu.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$LIB_DIR/vps-menu.sh"
+elif [[ -f "$(dirname "$0")/../lib/vps-menu.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$(dirname "$0")/../lib/vps-menu.sh"
+fi
+if declare -F vps_prepare_shared_payload >/dev/null 2>&1; then
+    vps_prepare_shared_payload
+fi
 if declare -F vps_prune_deselected >/dev/null 2>&1; then
     vps_prune_deselected
 fi

@@ -392,6 +392,12 @@ INSTALL_TOOLS="${INSTALL_TOOLS:-0}"
 INSTALL_VIBECODE_CRUSH="${INSTALL_VIBECODE_CRUSH:-0}"
 INSTALL_TUI_TOOLS="${INSTALL_TUI_TOOLS:-1}"
 INSTALL_DOCKER="${INSTALL_DOCKER:-0}"
+INSTALL_OMP="${INSTALL_OMP:-0}"
+INSTALL_MINI_SWE_AGENT="${INSTALL_MINI_SWE_AGENT:-0}"
+INSTALL_PI="${INSTALL_PI:-0}"
+INSTALL_PI_DURABLE="${INSTALL_PI_DURABLE:-0}"
+INSTALL_PI_ROAM="${INSTALL_PI_ROAM:-0}"
+ENABLE_PASSWORDLESS_SUDO="${ENABLE_PASSWORDLESS_SUDO:-1}"
 BREW_PACKAGES="${BREW_PACKAGES:-}"
 
 vps_tui_systemd_active() {
@@ -492,6 +498,152 @@ vps_docker_check() {
     fi
 }
 
+vps_user_home() {
+    local user="$1"
+    getent passwd "$user" | cut -d: -f6
+}
+
+vps_user_has_bin() {
+    local user="$1" name="$2" home
+    home="$(vps_user_home "$user")"
+    [[ -n "$home" ]] || return 1
+    if sudo -Hu "$user" test -x "$home/.local/bin/$name"; then
+        return 0
+    fi
+    sudo -Hu "$user" bash -lc "cd \"\$HOME\" && command -v '$name' >/dev/null" </dev/null
+}
+
+vps_check_admin_sudo() {
+    local user="${VPS_USER:-}" home groups sudoers sudoers_line
+    section "Admin sudo and PATH"
+    if [[ -z "$user" ]] || ! id "$user" >/dev/null 2>&1; then
+        fail "VPS_USER is unset or missing; cannot check sudo access"
+        return 0
+    fi
+    groups="$(id -nG "$user" 2>/dev/null || true)"
+    if [[ " $groups " == *" sudo "* ]]; then
+        ok "$user is in the sudo group"
+    else
+        fail "$user is not in the sudo group"
+    fi
+    sudoers="/etc/sudoers.d/90-${user}"
+    if [[ "${ENABLE_PASSWORDLESS_SUDO:-1}" == "1" ]]; then
+        sudoers_line=""
+        if [[ -r "$sudoers" ]]; then
+            sudoers_line="$(grep -E "^${user} ALL=\\(ALL\\) NOPASSWD:ALL" "$sudoers" || true)"
+        elif command -v sudo >/dev/null 2>&1; then
+            sudoers_line="$(sudo -n grep -E "^${user} ALL=\\(ALL\\) NOPASSWD:ALL" "$sudoers" 2>/dev/null || true)"
+        fi
+        if [[ -n "$sudoers_line" ]]; then
+            ok "passwordless sudo drop-in is present for $user"
+        else
+            fail "ENABLE_PASSWORDLESS_SUDO=1 but $sudoers is missing"
+        fi
+        if sudo -Hu "$user" sudo -n true >/dev/null 2>&1; then
+            ok "$user can run sudo without a password"
+        else
+            fail "$user cannot run sudo -n; harness and admin tasks that need root will fail"
+        fi
+    else
+        ok "passwordless sudo is disabled; $user still needs sudo group membership"
+    fi
+    home="$(vps_user_home "$user")"
+    if [[ -n "$home" ]] && sudo -Hu "$user" bash -lc 'cd "$HOME" && case ":$PATH:" in *":$HOME/.local/bin:"*) exit 0 ;; *) exit 1 ;; esac' </dev/null; then
+        ok "$home/.local/bin is on $user login PATH"
+    else
+        fail "$user login PATH does not include ~/.local/bin"
+    fi
+}
+
+vps_pi_roam_port_closed() {
+    local ufw_out="" listen=""
+    if command -v ufw >/dev/null 2>&1; then
+        ufw_out="$(ufw status 2>/dev/null || true)"
+        if printf '%s\n' "$ufw_out" | grep -Eq '(^|[^0-9])8799(/|[[:space:]])'; then
+            fail "UFW opens pi-roam port 8799"
+            return 1
+        fi
+        ok "UFW does not open pi-roam port 8799"
+    else
+        ok "ufw is not installed; pi-roam port 8799 is not opened in UFW"
+    fi
+    if command -v ss >/dev/null 2>&1; then
+        listen="$(ss -ltnH 2>/dev/null | awk '$4 ~ /:8799$/ {print $4}')"
+        if [[ -n "$listen" ]]; then
+            if printf '%s\n' "$listen" | grep -Evq '^(127\.0\.0\.1|\[::1\]|::1):8799$'; then
+                fail "pi-roam port 8799 is listening on a non-localhost address: $listen"
+                return 1
+            fi
+            ok "pi-roam port 8799 is bound to localhost only"
+        else
+            ok "pi-roam port 8799 is not listening"
+        fi
+    fi
+    return 0
+}
+
+vps_check_optional_harnesses() {
+    local user="${VPS_USER:-}" home unit
+    local any=0
+    if [[ "${INSTALL_OMP:-0}" == "1" || "${INSTALL_MINI_SWE_AGENT:-0}" == "1" \
+        || "${INSTALL_PI:-0}" == "1" || "${INSTALL_PI_DURABLE:-0}" == "1" \
+        || "${INSTALL_PI_ROAM:-0}" == "1" ]]; then
+        any=1
+    fi
+    section "Optional harnesses"
+    if [[ "$any" == "0" ]]; then
+        ok "optional harnesses intentionally disabled"
+        return 0
+    fi
+    if [[ -z "$user" ]] || ! id "$user" >/dev/null 2>&1; then
+        fail "VPS_USER is unset or missing; cannot check optional harnesses"
+        return 0
+    fi
+    home="$(vps_user_home "$user")"
+    if [[ "${INSTALL_OMP:-0}" == "1" ]]; then
+        if vps_user_has_bin "$user" omp; then
+            ok "omp is present and executable as $user"
+        else
+            fail "INSTALL_OMP=1 but omp is missing for $user"
+        fi
+    fi
+    if [[ "${INSTALL_MINI_SWE_AGENT:-0}" == "1" ]]; then
+        if vps_user_has_bin "$user" mini || vps_user_has_bin "$user" mini-swe-agent; then
+            ok "mini-swe-agent is present and executable as $user"
+        else
+            fail "INSTALL_MINI_SWE_AGENT=1 but mini/mini-swe-agent is missing for $user"
+        fi
+    fi
+    if [[ "${INSTALL_PI:-0}" == "1" ]]; then
+        if vps_user_has_bin "$user" pi; then
+            ok "pi is present and executable as $user"
+        else
+            fail "INSTALL_PI=1 but pi is missing for $user"
+        fi
+    fi
+    if [[ "${INSTALL_PI_DURABLE:-0}" == "1" ]]; then
+        if [[ -n "$home" ]] && sudo -Hu "$user" test -d "$home/.local/share/pi-durable/node_modules/@earendil-works/pi-durable"; then
+            ok "pi-durable package is present for $user"
+        else
+            fail "INSTALL_PI_DURABLE=1 but pi-durable is missing for $user"
+        fi
+    fi
+    if [[ "${INSTALL_PI_ROAM:-0}" == "1" ]]; then
+        if vps_user_has_bin "$user" pi-roam; then
+            ok "pi-roam is present and executable as $user"
+        else
+            fail "INSTALL_PI_ROAM=1 but pi-roam is missing for $user"
+        fi
+        unit="${home}/.config/systemd/user/pi-roam.service"
+        if [[ -n "$home" ]] && sudo -Hu "$user" test -f "$unit"; then
+            ok "pi-roam user systemd unit is present"
+        else
+            fail "INSTALL_PI_ROAM=1 but pi-roam user systemd unit is missing"
+        fi
+        vps_pi_roam_port_closed || true
+    fi
+}
+
 if (( LIST_RUNS )); then
     vps_list_runs
     exit 0
@@ -541,6 +693,8 @@ elif swapon --noheadings --show=NAME 2>/dev/null | grep -q '[^[:space:]]'; then
 else
     warn "SWAP_MODE=auto but no swap is currently active (may have been skipped due to disk size)"
 fi
+
+vps_check_admin_sudo
 
 section "Admin password policy"
 if [[ -n "$VPS_USER" ]] && id "$VPS_USER" >/dev/null 2>&1; then
@@ -783,7 +937,8 @@ else
     fi
 
     section "Tool resolution in $VPS_USER's login shell"
-    # Spot-check tools we expect to be installed. -lc loads .profile/.bashrc so
+    # Spot-check tools we expect to be installed. -lc loads the login files
+    # bash actually reads (.bash_profile if present, otherwise .profile) so
     # shellenv + ~/.local/bin PATH lines apply, mirroring a real login.
     for tool in brew node npm gh starship eza bat fzf zoxide claude lazygit; do
         if sudo -Hu "$VPS_USER" bash -lc "cd \$HOME; command -v $tool >/dev/null"; then
@@ -838,6 +993,8 @@ if [[ "$INSTALL_BREW_PACKAGES" == "1" ]]; then
         done
     fi
 fi
+
+vps_check_optional_harnesses
 
 if [[ "$INSTALL_TOOLS" == "1" ]]; then
     section "tmuxai"

@@ -1083,12 +1083,20 @@ vps_docker_install
 # ---------- 8. Shell niceties ----------
 BASHRC="${USER_HOME}/.bashrc"
 PROFILE="${USER_HOME}/.profile"
+BASH_PROFILE="${USER_HOME}/.bash_profile"
+BASH_LOGIN="${USER_HOME}/.bash_login"
 
 # Ensure ~/.local/bin is in PATH for user-local installers (Claude Code,
 # pipx, npm-prefix tools, etc.). Idempotent: the inner `case` skips if the
 # directory is already in PATH, so sourcing the rc twice doesn't duplicate.
+# bash login shells read ~/.bash_profile or ~/.bash_login instead of
+# ~/.profile when those files exist, so the same line has to land there too.
 LOCAL_BIN_LINE='[ -d "$HOME/.local/bin" ] && case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH";; esac'
 for rc in "$PROFILE" "$BASHRC"; do
+    append_line_if_missing "$rc" "$LOCAL_BIN_LINE" "$VPS_USER" "$VPS_USER"
+done
+for rc in "$BASH_PROFILE" "$BASH_LOGIN"; do
+    [[ -f "$rc" ]] || continue
     append_line_if_missing "$rc" "$LOCAL_BIN_LINE" "$VPS_USER" "$VPS_USER"
 done
 

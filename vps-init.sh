@@ -756,6 +756,27 @@ else
             || echo "WARN: $_lib is not at ${VPS_SETUP_REF}; continuing without it." >&2
     done
 fi
+# umask 077 leaves the copied lib and share trees unreadable by $VPS_USER.
+# Reopen them before any worker runs harness or skillpack installs as that user.
+if [[ -f "$_vps_lib_dir/vps-menu.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$_vps_lib_dir/vps-menu.sh"
+fi
+if declare -F vps_prepare_shared_payload >/dev/null 2>&1; then
+    vps_prepare_shared_payload
+else
+    chmod 755 "$_vps_lib_dir" /usr/local/share/vpssetup 2>/dev/null || true
+    if [[ -d "$_vps_lib_dir" ]]; then
+        find -P "$_vps_lib_dir" -type d -exec chmod 755 {} + 2>/dev/null || true
+        find -P "$_vps_lib_dir" -type f -perm -u+x -exec chmod 755 {} + 2>/dev/null || true
+        find -P "$_vps_lib_dir" -type f ! -perm -u+x -exec chmod 644 {} + 2>/dev/null || true
+    fi
+    if [[ -d /usr/local/share/vpssetup ]]; then
+        find -P /usr/local/share/vpssetup -type d -exec chmod 755 {} + 2>/dev/null || true
+        find -P /usr/local/share/vpssetup -type f -perm -u+x -exec chmod 755 {} + 2>/dev/null || true
+        find -P /usr/local/share/vpssetup -type f ! -perm -u+x -exec chmod 644 {} + 2>/dev/null || true
+    fi
+fi
 if [[ -f "$_vps_lib_dir/vps-ui.sh" ]]; then
     # shellcheck disable=SC1091
     source "$_vps_lib_dir/vps-ui.sh"

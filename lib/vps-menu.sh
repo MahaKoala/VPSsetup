@@ -558,6 +558,37 @@ vps_prepare_opt_vps() {
     fi
 }
 
+# Shared installer payload under /usr/local must stay readable by the admin
+# user. vps-init.sh sets umask 077, so mkdir -p leaves these trees mode 700
+# and cp -f leaves scripts mode 600/700. Secrets stay in /etc/vps and home
+# directories; this helper never touches those paths.
+vps_open_shared_tree() {
+    local path="$1"
+    [[ -n "$path" && -e "$path" ]] || return 0
+    if [[ -L "$path" ]]; then
+        echo "ERROR: $path is a symlink; refusing to change it." >&2
+        return 1
+    fi
+    if [[ -d "$path" ]]; then
+        find -P "$path" -type d -exec chmod 755 {} +
+        find -P "$path" -type f -perm -u+x -exec chmod 755 {} +
+        find -P "$path" -type f ! -perm -u+x -exec chmod 644 {} +
+    elif [[ -f "$path" ]]; then
+        if [[ -x "$path" ]]; then
+            chmod 755 "$path"
+        else
+            chmod 644 "$path"
+        fi
+    fi
+}
+
+vps_prepare_shared_payload() {
+    local lib="${VPS_LIB_DIR:-/usr/local/lib/vpssetup}"
+    local share="${VPS_SHARE_DIR:-/usr/local/share/vpssetup}"
+    vps_open_shared_tree "$lib" || return 1
+    vps_open_shared_tree "$share" || return 1
+}
+
 vps_best_node_bin() {
     if [[ -x /opt/vps/node/bin/node ]]; then
         printf '%s\n' /opt/vps/node/bin/node
