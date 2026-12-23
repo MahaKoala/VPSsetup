@@ -1,0 +1,16 @@
+{
+  "pack": "anthropic-skills",
+  "pack_version": "719bc4d",
+  "upstream_url": "https://github.com/anthropics/skills",
+  "upstream_subdir": "",
+  "upstream_commit": "719bc4d770751e89b8937629f83a2f87bcdef070",
+  "upstream_tag": "",
+  "license": "Apache-2.0",
+  "skill_count": 18,
+  "skill_md_count": 18,
+  "flag": "SKILLPACK_DOCS_CREATIVE",
+  "file_count": 480,
+  "tree_sha256": "f42babfaeb6ba8cb8a8b4daabaccf99978f60db807bb034f1464345b1baee055",
+  "vendored_date": "2026-12-23",
+  "full_parity": false
+}

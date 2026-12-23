@@ -1,0 +1,156 @@
+---
+// A deterministic "hairball": 23 nodes, 34 edges, no meaning.
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const nodes = Array.from({ length: 23 }, () => ({ x: 30 + rnd() * 340, y: 24 + rnd() * 232, r: 3 + rnd() * 4 }));
+const edges: [number, number][] = [];
+while (edges.length < 34) {
+  const a = Math.floor(rnd() * 23);
+  const b = Math.floor(rnd() * 23);
+  if (a !== b && !edges.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) edges.push([a, b]);
+}
+const domains = [
+  { name: 'Authentication', color: '#8b6fb0', items: [['fn', 'login()'], ['fn', 'verify_token()'], ['concept', 'session management']] },
+  { name: 'User Lifecycle', color: '#5a9e6f', items: [['fn', 'create_user()'], ['fn', 'get_profile()'], ['concept', 'permissions']] },
+  { name: 'Data Layer', color: '#4a7c9b', items: [['fn', 'db_connect()'], ['mod', 'migrations'], ['mod', 'models']] },
+];
+const kind: Record<string, string> = { fn: 'Function', concept: 'Concept', mod: 'Module' };
+---
+
+<section class="section problem" id="why">
+  <div class="container">
+    <div class="section-head">
+      <span class="label reveal">Why it’s different</span>
+      <h2 class="reveal reveal-d1">Most code graphs show you structure.<br /><span class="accent">We show you meaning.</span></h2>
+      <p class="reveal reveal-d2">
+        Files, functions and edges are a map with no legend. Understand Anything maps your code to the business
+        domains, processes and flows it actually implements.
+      </p>
+    </div>
+
+    <div class="compare">
+      <figure class="panel side reveal">
+        <figcaption class="side-head"><span class="label plain muted-label">Typical code graph</span></figcaption>
+        <svg viewBox="0 0 400 280" class="hairball" aria-label="A tangled graph of unlabeled nodes">
+          {edges.map(([a, b]) => (
+            <line x1={nodes[a].x} y1={nodes[a].y} x2={nodes[b].x} y2={nodes[b].y} />
+          ))}
+          {nodes.map((n) => (
+            <circle cx={n.x} cy={n.y} r={n.r} />
+          ))}
+        </svg>
+        <p class="verdict">23 nodes. 34 edges. <em>Now what?</em></p>
+      </figure>
+
+      <figure class="panel side good reveal reveal-d1">
+        <figcaption class="side-head"><span class="label">Understand Anything</span></figcaption>
+        <div class="domains">
+          {domains.map((d) => (
+            <div class="layer">
+              <span class="layer-name"><i style={`background:${d.color}`}></i>{d.name}</span>
+              <div class="items">
+                {d.items.map(([k, t]) => (
+                  <div class:list={['node', k]}>
+                    <div class="node-meta"><span>{kind[k]}</span></div>
+                    <div class="node-title mono-title">{t}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <p class="verdict good">Auth flow. Session management. <em>Now you understand.</em></p>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<style>
+  .compare {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 20px;
+  }
+
+  .side {
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .side-head {
+    margin-bottom: 14px;
+  }
+
+  .muted-label {
+    color: var(--text-muted);
+  }
+
+  .hairball {
+    flex: 1;
+    width: 100%;
+    min-height: 240px;
+  }
+
+  .hairball line {
+    stroke: rgba(163, 151, 135, 0.28);
+    stroke-width: 1;
+  }
+
+  .hairball circle {
+    fill: #2a2622;
+    stroke: rgba(163, 151, 135, 0.5);
+    stroke-width: 1;
+  }
+
+  .domains {
+    display: grid;
+    gap: 14px;
+    flex: 1;
+  }
+
+  .items {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .mono-title {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+  }
+
+  .verdict {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-neutral);
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+  }
+
+  .verdict em {
+    font-style: normal;
+    color: var(--text-muted);
+  }
+
+  .verdict.good em {
+    color: var(--accent-bright);
+  }
+
+  .good {
+    border-color: var(--line-strong);
+    box-shadow: 0 30px 80px -40px rgba(212, 165, 116, 0.35);
+  }
+
+  @media (max-width: 860px) {
+    .compare {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .items {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

@@ -1,0 +1,12 @@
+# category	pack	prefix	flag	skills_var	source	title
+workflow-plus	superpowers	wf-	SKILLPACK_WORKFLOW_PLUS	VPS_WORKFLOW_PLUS_SKILLS	vendored	Superpowers workflow skills
+workflow-plus	ponytail	wf-	SKILLPACK_WORKFLOW_PLUS	VPS_WORKFLOW_PLUS_SKILLS	vendored	Ponytail lazy-senior skills
+workflow-plus	planning-with-files	wf-	SKILLPACK_WORKFLOW_PLUS	VPS_WORKFLOW_PLUS_SKILLS	vendored	Planning with files
+workflow-plus	i-have-adhd	wf-	SKILLPACK_WORKFLOW_PLUS	VPS_WORKFLOW_PLUS_SKILLS	vendored	ADHD-shaped output
+workflow-plus	prompt-master	wf-	SKILLPACK_WORKFLOW_PLUS	VPS_WORKFLOW_PLUS_SKILLS	vendored	Prompt master
+marketing-business	marketingskills	mkt-	SKILLPACK_MARKETING	VPS_MARKETING_SKILLS	vendored	Marketing skills
+docs-creative	anthropic-skills	docs-	SKILLPACK_DOCS_CREATIVE	VPS_DOCS_CREATIVE_SKILLS	vendored	Apache-licensed Anthropic skills
+design-motion	stitch-skills	motion-	SKILLPACK_DESIGN_MOTION	VPS_DESIGN_MOTION_SKILLS	vendored	Stitch design and motion skills
+design-motion	brag	motion-	SKILLPACK_DESIGN_MOTION	VPS_DESIGN_MOTION_SKILLS	vendored	Brag launch-video skills
+design-motion	understand-anything	motion-	SKILLPACK_DESIGN_MOTION	VPS_DESIGN_MOTION_SKILLS	vendored	Understand Anything skills
+native-guides	vps-native-guides	guide-	SKILLPACK_NATIVE_GUIDES	VPS_NATIVE_GUIDES_SKILLS	vendored	VPSsetup native portable guides

@@ -1,0 +1,16 @@
+{
+  "pack": "marketingskills",
+  "pack_version": "2.14.65",
+  "upstream_url": "https://github.com/coreyhaines31/marketingskills",
+  "upstream_subdir": "",
+  "upstream_commit": "52e78c716af775e50b80f72025413872aa0b09b5",
+  "upstream_tag": "v2.14.65",
+  "license": "MIT",
+  "skill_count": 53,
+  "skill_md_count": 53,
+  "flag": "SKILLPACK_MARKETING",
+  "file_count": 956,
+  "tree_sha256": "f452f927811aa7c5eb117984ac678245d63c6ccc6bd29a54b7631fade9f19670",
+  "vendored_date": "2026-12-23",
+  "full_parity": true
+}

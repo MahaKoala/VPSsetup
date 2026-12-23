@@ -823,7 +823,7 @@ If `ssh.service` is not enabled, keep the root console open and run `sudo system
 
 ## Skillpacks Troubleshooting
 
-Workflow, pack selection, and source modes are in [docs/SKILLPACK-WORKFLOW.md](docs/SKILLPACK-WORKFLOW.md). Pins and harness destinations are in [README_Skillpacks.md](README_Skillpacks.md).
+Workflow, pack selection, and source modes are in [docs/SKILLPACK-WORKFLOW.md](docs/SKILLPACK-WORKFLOW.md). Pins and harness destinations are in [README_Skillpacks.md](README_Skillpacks.md). Model coverage is in [docs/SKILLPACK-MODEL-COMPATIBILITY.md](docs/SKILLPACK-MODEL-COMPATIBILITY.md).
 
 ### Enabled pack not showing up in the harness
 
@@ -888,7 +888,19 @@ sudo nano /etc/vps/bootstrap.env   # set unused SKILLPACK_* flags to 0
 sudo /usr/local/sbin/vps-skillpacks.sh
 ```
 
-The share directory can keep the full upstream trees. Only lean `SKILL.md` folders belong in harness directories.
+The share directory can keep the full upstream trees. Only lean `SKILL.md` folders belong in harness directories. Extra category packs stay off until `extra-skillpacks` is checked and the operator picks skills.
+
+### Stitch skills need the Stitch MCP server and an API key
+
+**What you see:** `motion-generate-design` or another `motion-` Stitch skill is installed, but the agent cannot create or upload a Stitch design.
+
+**Why it happens:** VPSsetup copies the portable Stitch `SKILL.md` directories. Runtime use needs the Stitch MCP server and an API key in the harness. This installer does not install that server or write the key.
+
+**Fix:** configure the Stitch MCP server in the selected harness, put the API key in the harness secret store, then retry the skill. Leave the skill unchecked if that runtime is not available.
+
+### Held or excluded skill sources
+
+These sources are not vendored: unlicensed `anthropics/skills` `doc-coauthoring`, `remotion-dev/skills`, `googleworkspace/cli`, Claude-BugHunter, Hermes-only plugins (`limbic`, `bibliotheque` / `mediarag`, `advanced-delegation`), and `claude-mem`. Do not copy them into a harness by hand on a shared VPS.
 
 ### Why `security-audit`'s `bench/` fixture stays in the share directory
 

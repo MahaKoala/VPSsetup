@@ -1,6 +1,6 @@
 # Third-party skillpacks
 
-**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Menu](README_InstallerMenu.md) · [ICSDS](README_ICSDS.md) · [Skillpack workflow](docs/SKILLPACK-WORKFLOW.md) · [Troubleshooting](README_Troubleshooting.md)
+**Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Menu](README_InstallerMenu.md) · [ICSDS](README_ICSDS.md) · [Skillpack workflow](docs/SKILLPACK-WORKFLOW.md) · [Model compatibility](docs/SKILLPACK-MODEL-COMPATIBILITY.md) · [Troubleshooting](README_Troubleshooting.md)
 
 Matt Pocock, ECC, The Agency, and wshobson/agents are off unless you turn them on in the installer menu, export the flag, or use a preset. `dev` enables Matt Pocock, The Agency, and wshobson with `WSHOBSON_PLUGINS=starter`. `full-ai` enables those plus ECC. Minimal, and a run with no preset, leave The Agency and wshobson off. The five vendored upstream packs (`agent-skills`, `security-audit`, `obsidian-skills`, `elephant-goldfish`, and `pstack`) stay off in every preset. `v1.3.0` is the current stable release and includes these packs. For the AI-assisted workflow, diagrams, pack matrix, and ceremony ladder, see [docs/SKILLPACK-WORKFLOW.md](docs/SKILLPACK-WORKFLOW.md).
 
@@ -139,11 +139,27 @@ Each included repo is pinned to a tag or a commit. The installer downloads that 
 | Claude Code, Codex, Gemini, opencode, Crush | `design-<id>/` in that harness's skills directory. Codex and Gemini share `~/.agents/skills`. opencode uses its own skills directory only when those two are not selected. |
 | tmuxai | The same skill directory when tmuxai skills are enabled. Otherwise `SKILL.md` is knowledge-base context at `~/.config/tmuxai/kb/design-skills/<id>.md`. |
 
+## Extra skillpacks by category
+
+These packs stay off in every preset. The menu row is `extra-skillpacks`. Checking it opens a category list, then a pack and skill list. Nothing in those lists starts checked. `SKILLPACK_SOURCE` selects `vendored`, `upstream`, or `upstream-latest` for the vendored trees. Installed directories use the prefixes `wf-`, `mkt-`, `docs-`, `motion-`, and `guide-`.
+
+| Category | Flag | Packs | Skills installed |
+|---|---|---|---|
+| `workflow-plus` | `SKILLPACK_WORKFLOW_PLUS` | `superpowers`, `ponytail`, `planning-with-files`, `i-have-adhd`, `prompt-master` | 15 + 7 (`skills/` only) + canonical planning skill + main ADHD skill + 1 prompt skill |
+| `marketing-business` | `SKILLPACK_MARKETING` | `marketingskills` | 53 |
+| `docs-creative` | `SKILLPACK_DOCS_CREATIVE` | `anthropic-skills` | 18 Apache-2.0 skills. `doc-coauthoring` is excluded. |
+| `design-motion` | `SKILLPACK_DESIGN_MOTION` | `stitch-skills`, `brag`, `understand-anything` | 13 + 2 + 10. Stitch runtime needs the Stitch MCP server and an API key. |
+| `native-guides` | `SKILLPACK_NATIVE_GUIDES` | `vps-native-guides` | `motion-stack-picker`, `multi-model-prompting` |
+
+The stitch pin at tag `v1.0` contains 13 `SKILL.md` directories. Selection lists live in `VPS_WORKFLOW_PLUS_SKILLS`, `VPS_MARKETING_SKILLS`, `VPS_DOCS_CREATIVE_SKILLS`, `VPS_DESIGN_MOTION_SKILLS`, and `VPS_NATIVE_GUIDES_SKILLS` (`none`, `all`, or `pack/skill` ids). Catalog rows are in [`skillpacks/categories.tsv`](skillpacks/categories.tsv). Model coverage is in [docs/SKILLPACK-MODEL-COMPATIBILITY.md](docs/SKILLPACK-MODEL-COMPATIBILITY.md).
+
+Held or excluded: unlicensed `doc-coauthoring`, `remotion-dev/skills`, `googleworkspace/cli`, Claude-BugHunter, Hermes-only plugins, and `claude-mem`.
+
 ## Vendored upstream packs
 
 These five packs are copied into this repository. Pins, licenses, and skill counts are in [`skillpacks/VERSIONS.tsv`](skillpacks/VERSIONS.tsv) and in each pack's `UPSTREAM.json`. Every pack stays off until the menu, `INSTALL_SKILLPACKS`, or its flag selects it.
 
-`SKILLPACK_SOURCE` chooses where `vps-skillpacks.sh` reads each of those five packs. The same choice is `--source` on `vps-init.sh` and `vps-skillpacks.sh`, and the installer menu asks for it after one of the five packs is checked.
+`SKILLPACK_SOURCE` chooses where `vps-skillpacks.sh` reads each of those five packs and the extra categorized packs. The same choice is `--source` on `vps-init.sh` and `vps-skillpacks.sh`, and the installer menu asks for it after one of those packs, or `extra-skillpacks`, is checked.
 
 | `SKILLPACK_SOURCE` | What is installed |
 |---|---|

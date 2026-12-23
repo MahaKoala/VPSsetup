@@ -112,6 +112,16 @@ OPTION_FLAG_NAMES=(
     WSHOBSON_PLUGINS
     SKILLPACK_DESIGN
     VPS_DESIGN_SKILLS
+    SKILLPACK_WORKFLOW_PLUS
+    VPS_WORKFLOW_PLUS_SKILLS
+    SKILLPACK_MARKETING
+    VPS_MARKETING_SKILLS
+    SKILLPACK_DOCS_CREATIVE
+    VPS_DOCS_CREATIVE_SKILLS
+    SKILLPACK_DESIGN_MOTION
+    VPS_DESIGN_MOTION_SKILLS
+    SKILLPACK_NATIVE_GUIDES
+    VPS_NATIVE_GUIDES_SKILLS
     SKILLPACK_AGENT_SKILLS
     SKILLPACK_SECURITY_AUDIT
     SKILLPACK_OBSIDIAN
@@ -695,7 +705,8 @@ mkdir -p "$_vps_lib_dir"
 _script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
 if [[ -f "$_script_dir/lib/vps-menu.sh" ]]; then
     cp -f "$_script_dir/lib/vps-menu.sh" "$_script_dir/lib/vps-thirdparty-skills.sh" \
-        "$_script_dir/lib/vps-design-skills.sh" "$_script_dir/lib/vps-ui.sh" \
+        "$_script_dir/lib/vps-design-skills.sh" "$_script_dir/lib/vps-category-skills.sh" \
+        "$_script_dir/lib/vps-ui.sh" \
         "$_script_dir/lib/vps-harnesses.sh" \
         "$_vps_lib_dir/" 2>/dev/null || true
     if [[ -d "$_script_dir/icsds" ]]; then
@@ -739,7 +750,7 @@ else
         echo "WARN: context archive for ${VPS_SETUP_REF} was not downloaded. Menu and ICSDS stay on built-in prompts." >&2
     fi
     rm -f "$_archive"
-    for _lib in lib/vps-menu.sh lib/vps-thirdparty-skills.sh lib/vps-design-skills.sh lib/vps-ui.sh lib/vps-harnesses.sh; do
+    for _lib in lib/vps-menu.sh lib/vps-thirdparty-skills.sh lib/vps-design-skills.sh lib/vps-category-skills.sh lib/vps-ui.sh lib/vps-harnesses.sh; do
         curl -fLsS --retry 3 --connect-timeout 10 --max-time 120 \
             "$BASE/$_lib" -o "$_vps_lib_dir/${_lib##*/}" </dev/null \
             || echo "WARN: $_lib is not at ${VPS_SETUP_REF}; continuing without it." >&2
@@ -809,6 +820,11 @@ for _persist_name in SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC \
     ECC_PROFILE ECC_REF ECC_CLAUDE_HOOKS SKILLPACK_AGENCY AGENCY_AGENTS_REF \
     SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS \
     SKILLPACK_DESIGN VPS_DESIGN_SKILLS \
+    SKILLPACK_WORKFLOW_PLUS VPS_WORKFLOW_PLUS_SKILLS \
+    SKILLPACK_MARKETING VPS_MARKETING_SKILLS \
+    SKILLPACK_DOCS_CREATIVE VPS_DOCS_CREATIVE_SKILLS \
+    SKILLPACK_DESIGN_MOTION VPS_DESIGN_MOTION_SKILLS \
+    SKILLPACK_NATIVE_GUIDES VPS_NATIVE_GUIDES_SKILLS \
     SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN \
     SKILLPACK_EGM SKILLPACK_PSTACK SKILLPACK_SOURCE \
     INSTALL_BREW INSTALL_GEMINI_CLI \
@@ -858,7 +874,7 @@ if [[ "${STAGE_DEEPSEEK_SUPERAGENT:-0}" == "1" ]]; then
     vps_ui_step "Optional stage: DeepSeek Super-Agent source only"
     "$SBIN_DIR/vps-deepseek-superagent.sh"
 fi
-if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" || "${SKILLPACK_AGENT_SKILLS:-0}" == "1" || "${SKILLPACK_SECURITY_AUDIT:-0}" == "1" || "${SKILLPACK_OBSIDIAN:-0}" == "1" || "${SKILLPACK_EGM:-0}" == "1" || "${SKILLPACK_PSTACK:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" || ( -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ) ]]; then
+if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" || "${SKILLPACK_AGENT_SKILLS:-0}" == "1" || "${SKILLPACK_SECURITY_AUDIT:-0}" == "1" || "${SKILLPACK_OBSIDIAN:-0}" == "1" || "${SKILLPACK_EGM:-0}" == "1" || "${SKILLPACK_PSTACK:-0}" == "1" || "${SKILLPACK_WORKFLOW_PLUS:-0}" == "1" || "${SKILLPACK_MARKETING:-0}" == "1" || "${SKILLPACK_DOCS_CREATIVE:-0}" == "1" || "${SKILLPACK_DESIGN_MOTION:-0}" == "1" || "${SKILLPACK_NATIVE_GUIDES:-0}" == "1" || -n "${INSTALL_SKILLPACKS:-}" || ( -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ) || ( -n "${VPS_WORKFLOW_PLUS_SKILLS:-}" && "${VPS_WORKFLOW_PLUS_SKILLS}" != "none" ) || ( -n "${VPS_MARKETING_SKILLS:-}" && "${VPS_MARKETING_SKILLS}" != "none" ) || ( -n "${VPS_DOCS_CREATIVE_SKILLS:-}" && "${VPS_DOCS_CREATIVE_SKILLS}" != "none" ) || ( -n "${VPS_DESIGN_MOTION_SKILLS:-}" && "${VPS_DESIGN_MOTION_SKILLS}" != "none" ) || ( -n "${VPS_NATIVE_GUIDES_SKILLS:-}" && "${VPS_NATIVE_GUIDES_SKILLS}" != "none" ) ]]; then
     vps_ui_step "Skillpacks"
     # A skillpack or one ECC target must not skip ICSDS, the checklist, or
     # the rest of the install. Failures are warnings in VerifyChecklist.

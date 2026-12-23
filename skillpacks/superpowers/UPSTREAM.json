@@ -1,0 +1,16 @@
+{
+  "pack": "superpowers",
+  "pack_version": "7.1.0",
+  "upstream_url": "https://github.com/obra/superpowers",
+  "upstream_subdir": "",
+  "upstream_commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+  "upstream_tag": "v7.1.0",
+  "license": "MIT",
+  "skill_count": 15,
+  "skill_md_count": 15,
+  "flag": "SKILLPACK_WORKFLOW_PLUS",
+  "file_count": 239,
+  "tree_sha256": "77b7a928045d80301a4a94a4768822875753b790f47955249bfa4909e2e5b7f8",
+  "vendored_date": "2026-12-23",
+  "full_parity": true
+}

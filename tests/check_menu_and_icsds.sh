@@ -139,3 +139,61 @@ if icsds_tar_safe "$tmp/escape.tar.gz"; then
     exit 1
 fi
 echo "PASS: unsafe archive paths are rejected"
+
+# shellcheck disable=SC1091
+source "$ROOT/lib/vps-category-skills.sh"
+grep -q 'extra-skillpacks|Extra skillpacks by category (workflow, marketing, documents, motion, guides) \[off\]' "$ROOT/lib/vps-menu.sh"
+VPS_PRESET=minimal vps_apply_preset minimal
+[[ "${SKILLPACK_WORKFLOW_PLUS:-0}" == 0 && "${SKILLPACK_MARKETING:-0}" == 0 && "${SKILLPACK_NATIVE_GUIDES:-0}" == 0 ]]
+VPS_PRESET=dev vps_apply_preset dev
+[[ "${SKILLPACK_DOCS_CREATIVE:-0}" == 0 && "${VPS_DESIGN_MOTION_SKILLS:-none}" == none ]]
+VPS_PRESET=full-ai vps_apply_preset full-ai
+[[ "${SKILLPACK_WORKFLOW_PLUS:-0}" == 0 && "${SKILLPACK_DESIGN_MOTION:-0}" == 0 ]]
+echo "PASS: presets leave extra category skillpacks off"
+
+vps_menu_sync_from_selection packs "icsds-core extra-skillpacks"
+state="$(vps_menu_state_for packs)"
+# Checking the row alone does not select skills; the category picker does that.
+# After sync with only the row checked, saved category flags stay until the picker.
+SKILLPACK_WORKFLOW_PLUS=1
+VPS_WORKFLOW_PLUS_SKILLS=superpowers/brainstorming
+state="$(vps_menu_state_for packs)"
+case " $state " in
+    *" extra-skillpacks "*) ;;
+    *) echo "FAIL: saved extra skillpacks were not pre-checked: $state" >&2; exit 1 ;;
+esac
+vps_menu_sync_from_selection packs "icsds-core"
+[[ "${SKILLPACK_WORKFLOW_PLUS:-0}" == 0 && "${VPS_WORKFLOW_PLUS_SKILLS:-none}" == none ]]
+echo "PASS: the skillpack checklist exposes extra-skillpacks and clears it when unchecked"
+
+catalog_count="$(vps_category_catalog | wc -l)"
+[[ "$catalog_count" == 11 ]]
+vps_category_ids | grep -qx workflow-plus
+echo "PASS: categories.tsv lists the extra skillpack categories"
+
+tmp_home="$tmp/category-home"
+mkdir -p "$tmp_home"
+INSTALL_CLAUDE_CODE=1
+INSTALL_CODEX=0
+INSTALL_GEMINI_CLI=0
+INSTALL_OPENCODE=0
+INSTALL_CRUSH_CLI=0
+INSTALL_VIBECODE_CRUSH=0
+INSTALL_TMUXAI=0
+VPS_SKILLPACK_STATE="$tmp/category-installed.tsv"
+VPS_SKILLPACK_SHARE="$ROOT/skillpacks"
+SKILLPACK_NATIVE_GUIDES=1
+VPS_NATIVE_GUIDES_SKILLS=vps-native-guides/motion-stack-picker
+SKILLPACK_SOURCE=vendored
+# The category installer uses harness helpers from the third-party library.
+# shellcheck disable=SC1091
+source "$ROOT/lib/vps-thirdparty-skills.sh"
+vps_install_category_skills "$tmp_home"
+[[ -f "$tmp_home/.claude/skills/guide-motion-stack-picker/SKILL.md" ]]
+grep -q '^name: guide-motion-stack-picker$' "$tmp_home/.claude/skills/guide-motion-stack-picker/SKILL.md"
+[[ ! -e "$tmp_home/.claude/skills/guide-multi-model-prompting" ]]
+SKILLPACK_NATIVE_GUIDES=0
+VPS_NATIVE_GUIDES_SKILLS=none
+vps_install_category_skills "$tmp_home"
+[[ ! -e "$tmp_home/.claude/skills/guide-motion-stack-picker" ]]
+echo "PASS: native guides install with the guide- prefix and uninstall when unchecked"

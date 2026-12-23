@@ -100,6 +100,7 @@ subprocess.run(["bash", str(ROOT / "tests" / "check_docker.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_bootstrap_run_logs.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_ui_color.sh")], check=True)
 subprocess.run(["python3", str(ROOT / "tests" / "check_markdown_links.py")], check=True)
+subprocess.run(["python3", str(ROOT / "tests" / "check_skillpack_compat.py")], check=True)
 
 bootstrap_text = (ROOT / "vps-bootstrap.sh").read_text()
 tools_text = (ROOT / "vps-tools.sh").read_text()

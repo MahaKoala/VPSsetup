@@ -121,6 +121,7 @@ flowchart TB
     HOME --> TRB[README_Troubleshooting.md]
     HOME --> SK[README_Skillpacks.md]
     SK --> WF[docs/SKILLPACK-WORKFLOW.md]
+    SK --> MC[docs/SKILLPACK-MODEL-COMPATIBILITY.md]
     HOME --> IC[README_ICSDS.md]
     HOME --> CR[README_VibecodeCrush.md]
     HOME --> SSH[README_SSHIDscript.md]
@@ -630,6 +631,7 @@ These are deliberately *not* automated in the scripts above because they require
 | [README_InstallerMenu.md](README_InstallerMenu.md) | whiptail / numbered installer menu and presets |
 | [README_Skillpacks.md](README_Skillpacks.md) | Optional Matt Pocock, ECC, Agency, wshobson, design, and vendored upstream skillpacks |
 | [docs/SKILLPACK-WORKFLOW.md](docs/SKILLPACK-WORKFLOW.md) | AI skillpack workflow, pack matrix, ceremony ladder, and source modes |
+| [docs/SKILLPACK-MODEL-COMPATIBILITY.md](docs/SKILLPACK-MODEL-COMPATIBILITY.md) | December 2026 model matrix and portable skill rules |
 | [README_ICSDS.md](README_ICSDS.md) | ICSDS agent context install and harness adapters |
 | [README_SSHIDscript.md](README_SSHIDscript.md) | `addnew-sshid-key.sh` / `addupdate-sshid-key.sh` |
 | [README_FirstLoginPassword.md](README_FirstLoginPassword.md) | SSH-key-only default and optional password prompt |

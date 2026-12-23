@@ -15,6 +15,16 @@ VENDORED_UPSTREAM_PACKS = {
     "obsidian-skills",
     "elephant-goldfish",
     "pstack",
+    "superpowers",
+    "ponytail",
+    "planning-with-files",
+    "i-have-adhd",
+    "prompt-master",
+    "marketingskills",
+    "anthropic-skills",
+    "stitch-skills",
+    "brag",
+    "understand-anything",
 }
 
 missing = []

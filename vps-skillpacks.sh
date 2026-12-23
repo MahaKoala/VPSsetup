@@ -35,6 +35,11 @@ skill_flag_names=(
     ECC_REF ECC_CLAUDE_HOOKS SKILLPACK_AGENCY AGENCY_AGENTS_REF
     SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS
     SKILLPACK_DESIGN VPS_DESIGN_SKILLS
+    SKILLPACK_WORKFLOW_PLUS VPS_WORKFLOW_PLUS_SKILLS
+    SKILLPACK_MARKETING VPS_MARKETING_SKILLS
+    SKILLPACK_DOCS_CREATIVE VPS_DOCS_CREATIVE_SKILLS
+    SKILLPACK_DESIGN_MOTION VPS_DESIGN_MOTION_SKILLS
+    SKILLPACK_NATIVE_GUIDES VPS_NATIVE_GUIDES_SKILLS
     SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN
     SKILLPACK_EGM SKILLPACK_PSTACK SKILLPACK_SOURCE
     INSTALL_CLAUDE_CODE INSTALL_CODEX INSTALL_GEMINI_CLI
@@ -77,6 +82,13 @@ elif [[ -f "$(dirname "$0")/../lib/vps-design-skills.sh" ]]; then
     # shellcheck disable=SC1091
     source "$(dirname "$0")/../lib/vps-design-skills.sh"
 fi
+if [[ -f "$LIB_DIR/vps-category-skills.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$LIB_DIR/vps-category-skills.sh"
+elif [[ -f "$(dirname "$0")/../lib/vps-category-skills.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$(dirname "$0")/../lib/vps-category-skills.sh"
+fi
 
 : "${VPS_USER:=maha}"
 : "${SKILLPACK_MATTPOCOCK:=0}"
@@ -88,6 +100,16 @@ fi
 : "${WSHOBSON_PLUGINS:=starter}"
 : "${SKILLPACK_DESIGN:=0}"
 : "${VPS_DESIGN_SKILLS:=none}"
+: "${SKILLPACK_WORKFLOW_PLUS:=0}"
+: "${VPS_WORKFLOW_PLUS_SKILLS:=none}"
+: "${SKILLPACK_MARKETING:=0}"
+: "${VPS_MARKETING_SKILLS:=none}"
+: "${SKILLPACK_DOCS_CREATIVE:=0}"
+: "${VPS_DOCS_CREATIVE_SKILLS:=none}"
+: "${SKILLPACK_DESIGN_MOTION:=0}"
+: "${VPS_DESIGN_MOTION_SKILLS:=none}"
+: "${SKILLPACK_NATIVE_GUIDES:=0}"
+: "${VPS_NATIVE_GUIDES_SKILLS:=none}"
 : "${SKILLPACK_AGENT_SKILLS:=0}"
 : "${SKILLPACK_SECURITY_AUDIT:=0}"
 : "${SKILLPACK_OBSIDIAN:=0}"
@@ -427,6 +449,13 @@ fi
 if declare -F vps_design_enabled >/dev/null 2>&1 && vps_design_enabled; then
     echo "=== design skills (${VPS_DESIGN_SKILLS:-none}) ==="
     vps_install_design_skills "$home" || true
+fi
+
+if declare -F vps_install_category_skills >/dev/null 2>&1; then
+    if vps_category_any_enabled; then
+        echo "=== extra skillpacks by category (${SKILLPACK_SOURCE:-vendored}) ==="
+    fi
+    vps_install_category_skills "$home" || true
 fi
 
 install_vendored_skillpacks() {

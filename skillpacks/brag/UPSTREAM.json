@@ -1,0 +1,16 @@
+{
+  "pack": "brag",
+  "pack_version": "0.6.0",
+  "upstream_url": "https://github.com/latent-spaces/brag",
+  "upstream_subdir": "",
+  "upstream_commit": "06379432a9243c951dfcc051153be18d2d261044",
+  "upstream_tag": "v0.6.0",
+  "license": "MIT",
+  "skill_count": 2,
+  "skill_md_count": 2,
+  "flag": "SKILLPACK_DESIGN_MOTION",
+  "file_count": 367,
+  "tree_sha256": "e63652d4f2513b4b92467187d335c96a61dde2e402dba2b6d56e54e338c4d24d",
+  "vendored_date": "2026-12-23",
+  "full_parity": true
+}

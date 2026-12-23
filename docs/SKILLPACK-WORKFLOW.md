@@ -1,6 +1,6 @@
 # AI Skillpack Workflow
 
-**Docs:** [Home](../README.md) · [Skillpacks](../README_Skillpacks.md) · [Troubleshooting](../README_Troubleshooting.md) · [Installer](../README_SingleFileVPSinit.md)
+**Docs:** [Home](../README.md) · [Skillpacks](../README_Skillpacks.md) · [Model compatibility](SKILLPACK-MODEL-COMPATIBILITY.md) · [Troubleshooting](../README_Troubleshooting.md) · [Installer](../README_SingleFileVPSinit.md)
 
 This guide is the operator workflow for VPSsetup skillpacks. It is grounded in Rob Shocks' comparison [*Pocock vs Pstack vs Osmani: Which Skill Pack Wins?*](https://www.youtube.com/watch?v=sU9MW8Ycq2M) (Switch Dimension, 7 October 2026) and in the live installer flags on this branch.
 
@@ -273,11 +273,16 @@ Every pack below is off unless a preset, the installer menu, `INSTALL_SKILLPACKS
 | `agency-agents` | During | Which specialist persona should own this? | `git` | Multi-agent rosters, about 270 agents | `SKILLPACK_AGENCY=1` |
 | `wshobson` | During | Which plugin set matches this stack? | `git` | Starter plugins for Python, JS/TS, essentials, scanning | `SKILLPACK_WSHOBSON=1` |
 | `design-skills` | During / UI | Does this interface look and behave as intended? | `git` | UI work; nothing starts checked | `SKILLPACK_DESIGN=1` |
+| `superpowers` and other `workflow-plus` packs | Before and during | Which extra workflow skill should run? | `vendored` | Optional process skills; off in every preset | `SKILLPACK_WORKFLOW_PLUS=1` |
+| `marketingskills` | During / go-to-market | Which marketing skill matches this task? | `vendored` | Copy, SEO, launch, and research; off by default | `SKILLPACK_MARKETING=1` |
+| `anthropic-skills` | During / docs | Can the agent write this document or canvas? | `vendored` | Apache-licensed document and creative skills | `SKILLPACK_DOCS_CREATIVE=1` |
+| `stitch-skills`, `brag`, `understand-anything` | During / motion | Which design or explanation skill fits? | `vendored` | Motion and design; Stitch needs MCP + API key | `SKILLPACK_DESIGN_MOTION=1` |
+| `vps-native-guides` | Before | Which motion stack or prompt shape should we use? | `vendored` | Native portable guides; off by default | `SKILLPACK_NATIVE_GUIDES=1` |
 | `pqc` | After / ops | Is this host ready for post-quantum crypto? | `git` | `main-pqc` only; read-only checklist | `SKILLPACK_PQC=1` |
 
 Pins for the five vendored upstream packs live in [`skillpacks/VERSIONS.tsv`](../skillpacks/VERSIONS.tsv) and in each pack's `UPSTREAM.json`. The catalog of ids, including the git-fetched packs, is [`skillpacks/manifest.tsv`](../skillpacks/manifest.tsv). `pqc` is listed on [`main-pqc`](https://github.com/MahaKoala/VPSsetup/blob/main-pqc/skillpacks/manifest.tsv).
 
-`SKILLPACK_SOURCE` applies only to the five vendored upstream packs: `agent-skills`, `security-audit`, `obsidian-skills`, `elephant-goldfish`, and `pstack`. Git packs still download their recorded pin.
+`SKILLPACK_SOURCE` applies to the five vendored upstream packs (`agent-skills`, `security-audit`, `obsidian-skills`, `elephant-goldfish`, and `pstack`) and to the extra categorized packs in [`skillpacks/categories.tsv`](../skillpacks/categories.tsv). Git packs still download their recorded pin. Model coverage is in [SKILLPACK-MODEL-COMPATIBILITY.md](SKILLPACK-MODEL-COMPATIBILITY.md).
 
 ## Ceremony matches stakes
 
@@ -469,6 +474,7 @@ The pack flag is not enough. At least one harness must be selected, `vps-skillpa
 ## Related documentation
 
 - [README_Skillpacks.md](../README_Skillpacks.md) — pins, harness destinations, and bump steps
+- [SKILLPACK-MODEL-COMPATIBILITY.md](SKILLPACK-MODEL-COMPATIBILITY.md) — December 2026 model matrix and portable skill rules
 - [README_Troubleshooting.md](../README_Troubleshooting.md) — install and skillpack recovery
 - [README.md](../README.md) — installer overview and documentation map
 - [skillpacks/VERSIONS.tsv](../skillpacks/VERSIONS.tsv) — vendored upstream pins

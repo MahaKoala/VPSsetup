@@ -1,0 +1,16 @@
+{
+  "pack": "vps-native-guides",
+  "pack_version": "0.1.0",
+  "upstream_url": "https://github.com/MahaKoala/VPSsetup",
+  "upstream_subdir": "skillpacks/vps-native-guides",
+  "upstream_commit": "local",
+  "upstream_tag": "",
+  "license": "repo",
+  "skill_count": 2,
+  "skill_md_count": 2,
+  "flag": "SKILLPACK_NATIVE_GUIDES",
+  "file_count": 4,
+  "tree_sha256": "2c46406024991c211a053181d4fb5ea2206286402a70c826caa4cc4657fbc3c5",
+  "vendored_date": "2026-12-23",
+  "full_parity": true
+}

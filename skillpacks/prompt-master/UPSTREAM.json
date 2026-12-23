@@ -1,0 +1,16 @@
+{
+  "pack": "prompt-master",
+  "pack_version": "1.8.2",
+  "upstream_url": "https://github.com/nidhinjs/prompt-master",
+  "upstream_subdir": "",
+  "upstream_commit": "b9f82f6173b93bc6a2663c131262aa49150ca045",
+  "upstream_tag": "",
+  "license": "MIT",
+  "skill_count": 1,
+  "skill_md_count": 1,
+  "flag": "SKILLPACK_WORKFLOW_PLUS",
+  "file_count": 5,
+  "tree_sha256": "0d3d82c94454f4d01ffde5818650b533317a7812aa6982c98185768604c76a01",
+  "vendored_date": "2026-12-23",
+  "full_parity": true
+}

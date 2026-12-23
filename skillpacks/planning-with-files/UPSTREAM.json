@@ -1,0 +1,16 @@
+{
+  "pack": "planning-with-files",
+  "pack_version": "3.35.0",
+  "upstream_url": "https://github.com/OthmanAdi/planning-with-files",
+  "upstream_subdir": "",
+  "upstream_commit": "c4f7d19c38c5459c7e37c4ac66399a403963338a",
+  "upstream_tag": "v3.35.0",
+  "license": "MIT",
+  "skill_count": 1,
+  "skill_md_count": 19,
+  "flag": "SKILLPACK_WORKFLOW_PLUS",
+  "file_count": 950,
+  "tree_sha256": "5b0154520b9477c38e87f6f0a68e5f554d1b29a4f79bbc1eca53bd279031bdf3",
+  "vendored_date": "2026-12-23",
+  "full_parity": true
+}
