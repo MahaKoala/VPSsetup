@@ -201,6 +201,65 @@ sudo -u "$testuser" test -r "$home/.agents/skills/docs-prompt-master/SKILL.md" \
     || fail "$testuser cannot read installed category SKILL.md"
 echo "PASS: category SKILL.md stays readable under umask 077"
 
+# Unchanged re-run must still repair leftover umask 077 modes.
+sudo bash -c "set -euo pipefail
+umask 077
+source '$ROOT/lib/vps-thirdparty-skills.sh'
+source '$ROOT/lib/vps-harnesses.sh'
+source '$ROOT/lib/vps-category-skills.sh'
+INSTALL_CLAUDE_CODE=1
+INSTALL_CODEX=0
+INSTALL_GEMINI_CLI=0
+INSTALL_OPENCODE=0
+INSTALL_CRUSH_CLI=0
+INSTALL_VIBECODE_CRUSH=0
+INSTALL_TMUXAI=0
+INSTALL_OMP=0
+INSTALL_PI=0
+INSTALL_PI_ROAM=0
+VPS_USER='$testuser'
+VPS_SKILLPACK_STATE='$tmp/category-rerun.tsv'
+VPS_SKILLPACK_SHARE='$ROOT/skillpacks'
+SKILLPACK_SOURCE=vendored
+SKILLPACK_NATIVE_GUIDES=1
+VPS_NATIVE_GUIDES_SKILLS=vps-native-guides/motion-stack-picker
+vps_install_category_skills '$home'
+"
+skill_dir="$home/.claude/skills/guide-motion-stack-picker"
+sudo test -f "$skill_dir/SKILL.md" || fail "category installer did not write guide-motion-stack-picker"
+sudo chmod 700 "$skill_dir"
+sudo chmod 600 "$skill_dir/SKILL.md"
+sudo bash -c "set -euo pipefail
+umask 077
+source '$ROOT/lib/vps-thirdparty-skills.sh'
+source '$ROOT/lib/vps-harnesses.sh'
+source '$ROOT/lib/vps-category-skills.sh'
+INSTALL_CLAUDE_CODE=1
+INSTALL_CODEX=0
+INSTALL_GEMINI_CLI=0
+INSTALL_OPENCODE=0
+INSTALL_CRUSH_CLI=0
+INSTALL_VIBECODE_CRUSH=0
+INSTALL_TMUXAI=0
+INSTALL_OMP=0
+INSTALL_PI=0
+INSTALL_PI_ROAM=0
+VPS_USER='$testuser'
+VPS_SKILLPACK_STATE='$tmp/category-rerun.tsv'
+VPS_SKILLPACK_SHARE='$ROOT/skillpacks'
+SKILLPACK_SOURCE=vendored
+SKILLPACK_NATIVE_GUIDES=1
+VPS_NATIVE_GUIDES_SKILLS=vps-native-guides/motion-stack-picker
+vps_install_category_skills '$home'
+"
+[[ "$(sudo stat -c %a "$skill_dir")" == 755 ]] \
+    || fail "unchanged category re-run left skill directory mode $(sudo stat -c %a "$skill_dir"), expected 755"
+[[ "$(sudo stat -c %a "$skill_dir/SKILL.md")" == 644 ]] \
+    || fail "unchanged category re-run left SKILL.md mode $(sudo stat -c %a "$skill_dir/SKILL.md"), expected 644"
+sudo -u "$testuser" test -r "$skill_dir/SKILL.md" \
+    || fail "$testuser cannot read repaired category SKILL.md"
+echo "PASS: unchanged category re-run repairs leftover 0600 SKILL.md files"
+
 # Checklist helpers: missing selected harnesses must fail, not warn.
 fns="$(extract_fns "$ROOT/VerifyChecklist.sh" vps_)"
 [[ -n "$fns" ]] || fail "could not extract VerifyChecklist helpers"

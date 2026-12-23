@@ -345,6 +345,8 @@ vps_install_owned_skill() {
         local recorded
         recorded="$(vps_state_sha "$pack" "$dest")"
         if [[ "$current" == "$recorded" && "$recorded" == "$sha" ]]; then
+            # Unchanged content still needs mode repair after umask 077.
+            vps_normalize_user_skill_tree "$dest"
             return 0
         fi
         if [[ -n "$current" && "$current" != "$recorded" ]]; then
@@ -714,6 +716,7 @@ vps_install_agency_tree() {
                 continue
             fi
             if [[ "$current" == "$sha" ]]; then
+                vps_normalize_user_skill_tree "$dest"
                 continue
             fi
         fi
@@ -1137,6 +1140,7 @@ vps_install_wshobson_tree() {
                     continue
                 fi
                 if [[ "$current" == "$sha" ]]; then
+                    vps_normalize_user_skill_tree "$dest"
                     continue
                 fi
             fi

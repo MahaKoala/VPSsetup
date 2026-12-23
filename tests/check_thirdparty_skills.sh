@@ -49,6 +49,17 @@ vps_install_mattpocock_tree "$src" "$home" v1.3.2
 [[ "$(stat -c %Y "$home/.claude/skills/demo-skill/SKILL.md")" == "$stamp" ]]
 echo "PASS: re-install does not rewrite an unchanged managed skill"
 
+chmod 700 "$home/.claude/skills/demo-skill"
+chmod 600 "$home/.claude/skills/demo-skill/SKILL.md"
+vps_install_mattpocock_tree "$src" "$home" v1.3.2
+[[ "$(stat -c %a "$home/.claude/skills/demo-skill")" == 755 ]] \
+    || { echo "FAIL: unchanged re-install left skill directory mode $(stat -c %a "$home/.claude/skills/demo-skill")" >&2; exit 1; }
+[[ "$(stat -c %a "$home/.claude/skills/demo-skill/SKILL.md")" == 644 ]] \
+    || { echo "FAIL: unchanged re-install left SKILL.md mode $(stat -c %a "$home/.claude/skills/demo-skill/SKILL.md")" >&2; exit 1; }
+[[ "$(stat -c %Y "$home/.claude/skills/demo-skill/SKILL.md")" == "$stamp" ]] \
+    || { echo "FAIL: unchanged re-install rewrote SKILL.md" >&2; exit 1; }
+echo "PASS: unchanged re-install repairs leftover 0600 managed SKILL.md files"
+
 user_home="$tmp/userhome"
 mkdir -p "$user_home/.claude/skills/demo-skill"
 printf '%s\n' 'user owned' > "$user_home/.claude/skills/demo-skill/SKILL.md"

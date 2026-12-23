@@ -339,8 +339,14 @@ vps_install_design_skills() {
                 fi
                 recorded="$(vps_state_sha design-skills "$dest")"
                 current="$(vps_sha256_file "$marker")"
-                if [[ "$current" != "$recorded" || "$current" == "$sha" ]]; then
-                    [[ "$current" != "$recorded" ]] && echo "NOTE: leaving edited $dest" >&2
+                if [[ "$current" != "$recorded" ]]; then
+                    echo "NOTE: leaving edited $dest" >&2
+                    continue
+                fi
+                if [[ "$current" == "$sha" ]]; then
+                    if declare -F vps_normalize_user_skill_tree >/dev/null 2>&1; then
+                        vps_normalize_user_skill_tree "$dest"
+                    fi
                     continue
                 fi
             fi
@@ -365,6 +371,8 @@ vps_install_design_skills() {
                     pending_name+=("$name")
                     pending_sha+=("$sha")
                     pending_ref+=("$ref")
+                elif [[ -e "$dest" ]] && declare -F vps_normalize_user_skill_tree >/dev/null 2>&1; then
+                    vps_normalize_user_skill_tree "$dest"
                 fi
             else
                 echo "NOTE: leaving existing $dest" >&2
