@@ -92,6 +92,16 @@ fi
 
 sudo useradd -m -s /bin/bash "$testuser"
 home="$(getent passwd "$testuser" | cut -d: -f6)"
+# Match vps-bootstrap.sh: login and interactive shells must see ~/.local/bin
+# even when the image skel profile does not add that directory.
+local_bin_line='[ -d "$HOME/.local/bin" ] && case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH";; esac'
+for rc in "$home/.profile" "$home/.bashrc"; do
+    sudo touch "$rc"
+    if ! sudo grep -qxF "$local_bin_line" "$rc"; then
+        printf '\n%s\n' "$local_bin_line" | sudo tee -a "$rc" >/dev/null
+    fi
+    sudo chown "$testuser:$testuser" "$rc"
+done
 
 secret_dir="$tmp/secrets"
 mkdir -p "$secret_dir"
