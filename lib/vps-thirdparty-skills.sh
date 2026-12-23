@@ -93,12 +93,15 @@ vps_sha256_tree() {
     )
 }
 
-# Selected harness ids: claude codex gemini opencode crush tmuxai
+# Selected harness ids: claude codex gemini opencode crush tmuxai omp pi pi-roam
 vps_selected_harnesses() {
     [[ "${INSTALL_CLAUDE_CODE:-0}" == "1" ]] && printf '%s\n' claude
     [[ "${INSTALL_CODEX:-0}" == "1" ]] && printf '%s\n' codex
     [[ "${INSTALL_GEMINI_CLI:-0}" == "1" ]] && printf '%s\n' gemini
     [[ "${INSTALL_OPENCODE:-0}" == "1" ]] && printf '%s\n' opencode
+    [[ "${INSTALL_OMP:-0}" == "1" ]] && printf '%s\n' omp
+    [[ "${INSTALL_PI:-0}" == "1" ]] && printf '%s\n' pi
+    [[ "${INSTALL_PI_ROAM:-0}" == "1" ]] && printf '%s\n' pi-roam
     if [[ "${INSTALL_CRUSH_CLI:-0}" == "1" || "${INSTALL_VIBECODE_CRUSH:-0}" == "1" ]]; then
         printf '%s\n' crush
     fi
@@ -133,7 +136,7 @@ vps_harness_skill_dirs() {
     done < <(vps_selected_harnesses "$home")
     local have_agents=0
     for harness in "${selected[@]}"; do
-        [[ "$harness" == "codex" || "$harness" == "gemini" ]] && have_agents=1
+        [[ "$harness" == "codex" || "$harness" == "gemini" || "$harness" == "pi" ]] && have_agents=1
     done
     for harness in "${selected[@]}"; do
         case "$harness" in
@@ -151,6 +154,15 @@ vps_harness_skill_dirs() {
                 ;;
             crush) printf '%s\n' "$home/.config/crush/skills" ;;
             tmuxai) printf '%s\n' "$home/.config/tmuxai/skills" ;;
+            omp) printf '%s\n' "$home/.omp/agent/skills" ;;
+            pi)
+                printf '%s\n' "$home/.pi/agent/skills"
+                if [[ "$shared" == "0" ]]; then
+                    printf '%s\n' "$home/.agents/skills"
+                    shared=1
+                fi
+                ;;
+            pi-roam) printf '%s\n' "$home/.config/pi/skills" ;;
         esac
     done
 }
@@ -257,7 +269,15 @@ vps_repair_user_harness_dirs() {
         "$home/.config/tmuxai" \
         "$home/.config/tmuxai/kb" \
         "$home/.config/tmuxai/skills" \
-        "$home/.config/icsds"
+        "$home/.config/icsds" \
+        "$home/.omp" \
+        "$home/.omp/agent" \
+        "$home/.omp/agent/skills" \
+        "$home/.pi" \
+        "$home/.pi/agent" \
+        "$home/.pi/agent/skills" \
+        "$home/.config/pi" \
+        "$home/.config/pi/skills"
     do
         vps_repair_harness_tree "$dir" "$user" "$group"
     done
@@ -1110,6 +1130,8 @@ vps_install_wshobson_tree() {
     if [[ ${#pending_dest[@]} -eq 0 ]]; then
         if [[ "${INSTALL_CLAUDE_CODE:-0}" != "1" && "${INSTALL_CODEX:-0}" != "1" \
             && "${INSTALL_GEMINI_CLI:-0}" != "1" && "${INSTALL_OPENCODE:-0}" != "1" \
+            && "${INSTALL_OMP:-0}" != "1" && "${INSTALL_PI:-0}" != "1" \
+            && "${INSTALL_PI_ROAM:-0}" != "1" \
             && "${INSTALL_CRUSH_CLI:-0}" != "1" && "${INSTALL_VIBECODE_CRUSH:-0}" != "1" \
             && "${INSTALL_TMUXAI:-0}" != "1" ]]; then
             vps_agency_warn "wshobson/agents selected but no harness is installed"

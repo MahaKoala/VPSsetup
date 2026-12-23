@@ -1,0 +1,13 @@
+{
+  "harness": "mini-swe-agent",
+  "version": "3.1.0",
+  "tag": "v3.1.0",
+  "commit": "eea7bc9f9c5eed05a176203c4eb8734c95d26e1e",
+  "upstream_url": "https://github.com/SWE-agent/mini-swe-agent",
+  "fork_url": "https://github.com/MahaKoala/mini-swe-agent",
+  "license": "MIT",
+  "snapshot_mode": "full",
+  "file_count": 235,
+  "tree_sha256": "087264b5cad7b91760ba6b4a57fa8224545b79a3abb6f5e5ebceb765c8bb65fb",
+  "snapshot_date": "2026-12-23"
+}

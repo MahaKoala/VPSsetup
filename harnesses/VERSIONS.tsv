@@ -1,0 +1,6 @@
+# harness	version	tag	commit	upstream_url	fork_url	license	snapshot_mode	file_count	tree_sha256	snapshot_date
+omp	19.8.11	v19.8.11	6259f6795b7c0f28665ff973957047270044e850	https://github.com/can1357/oh-my-pi	https://github.com/MahaKoala/oh-my-pi	MIT	metadata	2	e9533d22c0199a2edd49879811e75873f9880e8388c159d5c73a8d27350c7644	2026-12-23
+mini-swe-agent	3.1.0	v3.1.0	eea7bc9f9c5eed05a176203c4eb8734c95d26e1e	https://github.com/SWE-agent/mini-swe-agent	https://github.com/MahaKoala/mini-swe-agent	MIT	full	235	087264b5cad7b91760ba6b4a57fa8224545b79a3abb6f5e5ebceb765c8bb65fb	2026-12-23
+pi	1.11.0	v1.11.0	968e93846beaa5c881d32ed95dd8b7be072e323f	https://github.com/earendil-works/pi	https://github.com/MahaKoala/pi	MIT	metadata-only	2	85d9535ace538c060a4ef15cd8bb7d16d7ef86fab494871dfcc960642d589af6	2026-12-23
+pi-durable	1.11.0	v1.11.0	968e93846beaa5c881d32ed95dd8b7be072e323f	https://github.com/earendil-works/pi	https://github.com/MahaKoala/pi	MIT	metadata-only	1	3e533e77359207afd0157d262cc0d7b38040932d8baab7e53d8297b2fbd6d7d0	2026-12-23
+pi-roam	1.11.0	v1.11.0	968e93846beaa5c881d32ed95dd8b7be072e323f	https://github.com/earendil-works/pi	https://github.com/MahaKoala/pi	MIT	metadata-only	1	3e533e77359207afd0157d262cc0d7b38040932d8baab7e53d8297b2fbd6d7d0	2026-12-23
