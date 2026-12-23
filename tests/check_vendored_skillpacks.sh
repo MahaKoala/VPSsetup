@@ -169,6 +169,116 @@ done
     || fail "obsidian-skills is missing plugins/obsidian/skills"
 echo "PASS: vendored packs keep complete upstream trees at the pack root"
 
+# Extra categorized packs stay off by default. Their trees, pins, and lean
+# install counts still have to match VERSIONS.tsv and categories.tsv.
+# shellcheck disable=SC1091
+source "$ROOT/lib/vps-category-skills.sh"
+[[ -f "$ROOT/skillpacks/categories.tsv" ]] || fail "skillpacks/categories.tsv is missing"
+declare -A category_commit=(
+    [superpowers]=522986dabe61efd8bee711a6ffe30df679cf6195
+    [ponytail]=4b36f09c2754e7663f93afe1ee8b79b684e59356
+    [planning-with-files]=c4f7d19c38c5459c7e37c4ac66399a403963338a
+    [i-have-adhd]=8347fdd7968f65f25748708f3baa59626b42dce5
+    [prompt-master]=b9f82f6173b93bc6a2663c131262aa49150ca045
+    [marketingskills]=52e78c716af775e50b80f72025413872aa0b09b5
+    [anthropic-skills]=719bc4d770751e89b8937629f83a2f87bcdef070
+    [stitch-skills]=2c93fbcf00bfde9b02b8f7322a1148cdd6cba02a
+    [brag]=06379432a9243c951dfcc051153be18d2d261044
+    [understand-anything]=526d0b2a29bb4d63855e4f11e1bb2d9f6d219370
+)
+declare -A category_license=(
+    [superpowers]=MIT
+    [ponytail]=MIT
+    [planning-with-files]=MIT
+    [i-have-adhd]=MIT
+    [prompt-master]=MIT
+    [marketingskills]=MIT
+    [anthropic-skills]=Apache-2.0
+    [stitch-skills]=Apache-2.0
+    [brag]=MIT
+    [understand-anything]=MIT
+)
+declare -A category_lean=(
+    [superpowers]=15
+    [ponytail]=7
+    [planning-with-files]=1
+    [i-have-adhd]=1
+    [prompt-master]=1
+    [marketingskills]=53
+    [anthropic-skills]=18
+    [stitch-skills]=13
+    [brag]=2
+    [understand-anything]=10
+)
+for pack in superpowers ponytail planning-with-files i-have-adhd prompt-master \
+    marketingskills anthropic-skills stitch-skills brag understand-anything; do
+    grep -q $'^'"$pack"$'\t' "$manifest" || fail "manifest is missing $pack"
+    grep -q $'^'"$pack"$'\t' "$versions" || fail "VERSIONS.tsv is missing $pack"
+    grep -q $'\t'"$pack"$'\t' "$ROOT/skillpacks/categories.tsv" || fail "categories.tsv is missing $pack"
+    pack_dir="$ROOT/skillpacks/$pack"
+    [[ -d "$pack_dir" ]] || fail "skillpacks/$pack is missing"
+    [[ -f "$pack_dir/LICENSE" ]] || fail "skillpacks/$pack/LICENSE is missing"
+    [[ -f "$pack_dir/UPSTREAM.json" ]] || fail "skillpacks/$pack/UPSTREAM.json is missing"
+    [[ ! -d "$pack_dir/.git" ]] || fail "skillpacks/$pack still contains .git"
+    python3 - "$pack_dir" "$pack" "${category_commit[$pack]}" "${category_license[$pack]}" "$versions" <<'PY'
+import hashlib, json, os, sys
+from pathlib import Path
+
+pack_dir = Path(sys.argv[1])
+pack, commit, license_name, versions_path = sys.argv[2:6]
+data = json.load(open(pack_dir / "UPSTREAM.json", encoding="utf-8"))
+if data["upstream_commit"] != commit:
+    raise SystemExit(f"{pack} commit is {data['upstream_commit']}, expected {commit}")
+if data["license"] != license_name:
+    raise SystemExit(f"{pack} license is {data['license']}, expected {license_name}")
+entries = []
+for dirpath, dirnames, filenames in os.walk(pack_dir, followlinks=False):
+    dirnames[:] = [d for d in dirnames if d != ".git"]
+    rel_dir = os.path.relpath(dirpath, pack_dir)
+    for name in dirnames:
+        path = Path(dirpath) / name
+        rel = name if rel_dir == "." else f"{rel_dir}/{name}"
+        if path.is_symlink():
+            entries.append(("L", rel.replace("\\", "/"), os.readlink(path)))
+    for name in filenames:
+        if name == "UPSTREAM.json" and rel_dir == ".":
+            continue
+        path = Path(dirpath) / name
+        rel = name if rel_dir == "." else f"{rel_dir}/{name}"
+        rel = rel.replace("\\", "/")
+        if path.is_symlink():
+            entries.append(("L", rel, os.readlink(path)))
+        elif path.is_file():
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            mode = oct(path.stat().st_mode & 0o777)
+            entries.append(("F", rel, f"{mode}:{digest}"))
+entries.sort(key=lambda item: item[1])
+blob = "".join(f"{kind}\t{rel}\t{payload}\n" for kind, rel, payload in entries)
+file_count = sum(1 for kind, _, _ in entries if kind == "F")
+tree_sha = hashlib.sha256(blob.encode()).hexdigest()
+if int(data["file_count"]) != file_count:
+    raise SystemExit(f"{pack} file_count is {data['file_count']}, tree has {file_count}")
+if data["tree_sha256"] != tree_sha:
+    raise SystemExit(f"{pack} tree_sha256 does not match the vendored tree")
+versions = Path(versions_path).read_text(encoding="utf-8")
+if commit not in versions or tree_sha not in versions:
+    raise SystemExit(f"VERSIONS.tsv does not pin {pack} to {commit} / {tree_sha}")
+print(f"PASS: {pack} category pack matches the pin and vendored tree")
+PY
+    lean_count="$(vps_category_pack_skill_dirs "$pack" "$pack_dir" | wc -l)"
+    [[ "$lean_count" == "${category_lean[$pack]}" ]] \
+        || fail "$pack lean skill count is $lean_count, expected ${category_lean[$pack]}"
+done
+[[ ! -d "$ROOT/skillpacks/anthropic-skills/skills/doc-coauthoring" ]] \
+    || fail "anthropic-skills still vendors unlicensed doc-coauthoring"
+[[ -d "$ROOT/skillpacks/vps-native-guides/motion-stack-picker" ]] \
+    || fail "native motion-stack-picker guide is missing"
+[[ -d "$ROOT/skillpacks/vps-native-guides/multi-model-prompting" ]] \
+    || fail "native multi-model-prompting guide is missing"
+grep -q 'SKILLPACK_WORKFLOW_PLUS' "$ROOT/bootstrap.env" || fail "bootstrap.env is missing SKILLPACK_WORKFLOW_PLUS"
+grep -q 'vps-category-skills.sh' "$ROOT/vps-init.sh" || fail "vps-init.sh does not copy vps-category-skills.sh"
+echo "PASS: extra category skillpacks keep pinned trees and lean install counts"
+
 grep -q 'SKILLPACK_SOURCE' "$ROOT/bootstrap.env" || fail "bootstrap.env is missing SKILLPACK_SOURCE"
 grep -q 'SKILLPACK_SOURCE' "$ROOT/vps-init.sh" || fail "vps-init.sh is missing SKILLPACK_SOURCE"
 grep -q -- '--source' "$ROOT/vps-init.sh" || fail "vps-init.sh is missing --source"

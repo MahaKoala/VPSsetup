@@ -1,0 +1,167 @@
+---
+const base = import.meta.env.BASE_URL;
+const demoUrl = `${base.endsWith('/') ? base : base + '/'}demo/index.html`;
+const structural = ['Hierarchical drill-down', 'Fuzzy search', 'Filter by type', '26+ file types'];
+const meaning = ['Domain mapping', 'Business flows', 'Process steps', 'AI-generated tours'];
+---
+
+<section class="hero">
+  <div class="container hero-copy">
+    <span class="label reveal">Open source · Free forever</span>
+    <h1 class="reveal reveal-d1">Graphs that teach<br />the codebase.</h1>
+    <p class="lede reveal reveal-d2">
+      Other tools show you a hairball. Understand Anything turns any repository into an interactive
+      knowledge graph — structure, business logic and guided tours — that people and agents can learn from.
+    </p>
+    <div class="ctas reveal reveal-d2">
+      <a class="btn btn-primary" href="#install">Get started</a>
+      <a class="btn btn-outline" href={demoUrl} target="_blank" rel="noopener">Open the demo full screen</a>
+    </div>
+    <p class="trend reveal reveal-d3"><span>#1</span> Repository of the Day on GitHub Trending</p>
+  </div>
+
+  <div class="container demo-wrap" id="live-demo">
+    <div class="window demo reveal reveal-d2">
+      <div class="window-bar"><i></i><i></i><i></i><span>Live demo · the real dashboard, exploring Google's microservices-demo</span></div>
+      <div class="frame">
+        <iframe src={`${demoUrl}?onboard=off`} title="Understand Anything — live demo"></iframe>
+      </div>
+    </div>
+
+    <div class="tags reveal">
+      {structural.map((t) => <span class="pill">{t}</span>)}
+      {meaning.map((t) => <span class="pill gold">{t}</span>)}
+    </div>
+
+    <p class="works reveal">
+      Works with <b>Claude Code</b><i>·</i><b>Codex</b><i>·</i><b>Gemini CLI</b><i>·</i><b>OpenCode</b><i>·</i>and more
+    </p>
+  </div>
+</section>
+
+<style>
+  .hero {
+    padding: 72px 0 40px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -260px;
+    width: 1100px;
+    height: 700px;
+    transform: translateX(-50%);
+    background: radial-gradient(closest-side, rgba(212, 165, 116, 0.16), transparent 70%);
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  .hero-copy {
+    text-align: center;
+    max-width: 900px;
+  }
+
+  h1 {
+    font-size: clamp(3rem, 8.4vw, 6.2rem);
+    line-height: 0.98;
+    letter-spacing: -0.02em;
+    margin-top: 22px;
+  }
+
+  .lede {
+    max-width: 660px;
+    margin: 26px auto 0;
+    font-size: clamp(1.02rem, 1.6vw, 1.18rem);
+    color: var(--text-secondary);
+  }
+
+  .ctas {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 34px;
+  }
+
+  .trend {
+    margin-top: 22px;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+  }
+
+  .trend span {
+    color: var(--accent);
+    margin-right: 6px;
+  }
+
+  .demo-wrap {
+    max-width: 1320px;
+    margin-top: 64px;
+    scroll-margin-top: 88px;
+  }
+
+  .frame {
+    position: relative;
+    aspect-ratio: 16 / 9.2;
+    background: var(--root);
+  }
+
+  .frame iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 28px;
+  }
+
+  .works {
+    margin-top: 24px;
+    text-align: center;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+  }
+
+  .works b {
+    color: var(--text-secondary);
+    font-weight: 400;
+  }
+
+  .works i {
+    font-style: normal;
+    margin: 0 10px;
+    color: var(--line-strong);
+  }
+
+  @media (max-width: 720px) {
+    .frame {
+      aspect-ratio: 3 / 4;
+    }
+  }
+
+  @media (max-width: 680px) {
+    .hero {
+      padding-top: 48px;
+    }
+
+    .demo-wrap {
+      margin-top: 44px;
+    }
+
+    h1 br {
+      display: none;
+    }
+  }
+</style>

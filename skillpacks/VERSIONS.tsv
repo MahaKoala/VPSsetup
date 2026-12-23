@@ -4,3 +4,14 @@ security-audit	v1.0.0	https://github.com/cloudflare/security-audit-skill	-	ff891
 obsidian-skills	v1.0.0	https://github.com/obsidianmd/obsidian-skills	-	43d0e1faa2c671b07264cfd5e2406d6f5745eba5	-	MIT	7	7	30	cb6bf2339c2814adc80caad511980e82c7f5ba0ae4179eccecec3ccfe392ee49	2026-12-21
 elephant-goldfish	0.2.0	https://github.com/google/elephant-goldfish-model	-	636786c9706f999006deaf9d729e50580b3ae885	-	Apache-2.0	10	10	356	dc738120c26e272d0967d30e0b2777dadf69467ab9fd2e7c4d4496dcaae69e62	2026-12-21
 pstack	0.15.51	https://github.com/cursor/plugins	pstack	6e5454d3122958dd6a90e7299668a37cf2440ec3	-	MIT	63	63	643	f103b059935eadff4429100ecc751ea99e202ede5792cf1061faa1b08a9aaa9e	2026-12-21
+superpowers	7.1.0	https://github.com/obra/superpowers	-	522986dabe61efd8bee711a6ffe30df679cf6195	v7.1.0	MIT	15	15	239	77b7a928045d80301a4a94a4768822875753b790f47955249bfa4909e2e5b7f8	2026-12-23
+ponytail	5.4.0	https://github.com/DietrichGebert/ponytail	-	4b36f09c2754e7663f93afe1ee8b79b684e59356	v5.4.0	MIT	7	14	230	0dfcbcbb73c307f4d4a191e5a392e14516fbade0174b2fe38499ab0faecd1aca	2026-12-23
+planning-with-files	3.35.0	https://github.com/OthmanAdi/planning-with-files	-	c4f7d19c38c5459c7e37c4ac66399a403963338a	v3.35.0	MIT	1	19	950	5b0154520b9477c38e87f6f0a68e5f554d1b29a4f79bbc1eca53bd279031bdf3	2026-12-23
+i-have-adhd	0.5.0	https://github.com/ayghri/i-have-adhd	-	8347fdd7968f65f25748708f3baa59626b42dce5	v0.5.0	MIT	1	2	88	6eef6bee3360ae3ab4bdd9b4b3ca8ddb038ad2d80bd694eb52dbb2a5e289808d	2026-12-23
+prompt-master	1.8.2	https://github.com/nidhinjs/prompt-master	-	b9f82f6173b93bc6a2663c131262aa49150ca045	-	MIT	1	1	5	0d3d82c94454f4d01ffde5818650b533317a7812aa6982c98185768604c76a01	2026-12-23
+marketingskills	2.14.65	https://github.com/coreyhaines31/marketingskills	-	52e78c716af775e50b80f72025413872aa0b09b5	v2.14.65	MIT	53	53	957	c016c3286623f4bf45678f2a4cc5746aaa4fcdff9555d6197e9b9829f5fef794	2026-12-23
+anthropic-skills	719bc4d	https://github.com/anthropics/skills	-	719bc4d770751e89b8937629f83a2f87bcdef070	-	Apache-2.0	18	18	480	f42babfaeb6ba8cb8a8b4daabaccf99978f60db807bb034f1464345b1baee055	2026-12-23
+stitch-skills	1.0	https://github.com/google-labs-code/stitch-skills	-	2c93fbcf00bfde9b02b8f7322a1148cdd6cba02a	v1.0	Apache-2.0	13	13	72	ed59434a978bbcb46c77ec5aa89ba631e6ea7dfa9a9ac5687020613da5ff03be	2026-12-23
+brag	0.6.0	https://github.com/latent-spaces/brag	-	06379432a9243c951dfcc051153be18d2d261044	v0.6.0	MIT	2	2	367	7f09738006ae2d121b605e1be69e370522a010dd9e746291bf064b222b46ae89	2026-12-23
+understand-anything	2.10.6	https://github.com/KnowifyLab/Understand-Anything	-	526d0b2a29bb4d63855e4f11e1bb2d9f6d219370	v2.10.6	MIT	10	10	618	b27825e36560ef41bd8c3c7cd85171fc00fb66cfbfcf0d6502e53a1a7bf08d96	2026-12-23
+vps-native-guides	0.1.0	https://github.com/MahaKoala/VPSsetup	skillpacks/vps-native-guides	local	-	repo	2	2	4	2c46406024991c211a053181d4fb5ea2206286402a70c826caa4cc4657fbc3c5	2026-12-23

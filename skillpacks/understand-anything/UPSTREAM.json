@@ -1,0 +1,16 @@
+{
+  "pack": "understand-anything",
+  "pack_version": "2.10.6",
+  "upstream_url": "https://github.com/KnowifyLab/Understand-Anything",
+  "upstream_subdir": "",
+  "upstream_commit": "526d0b2a29bb4d63855e4f11e1bb2d9f6d219370",
+  "upstream_tag": "v2.10.6",
+  "license": "MIT",
+  "skill_count": 10,
+  "skill_md_count": 10,
+  "flag": "SKILLPACK_DESIGN_MOTION",
+  "file_count": 618,
+  "tree_sha256": "b27825e36560ef41bd8c3c7cd85171fc00fb66cfbfcf0d6502e53a1a7bf08d96",
+  "vendored_date": "2026-12-23",
+  "full_parity": true
+}

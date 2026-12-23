@@ -1,0 +1,16 @@
+{
+  "pack": "i-have-adhd",
+  "pack_version": "0.5.0",
+  "upstream_url": "https://github.com/ayghri/i-have-adhd",
+  "upstream_subdir": "",
+  "upstream_commit": "8347fdd7968f65f25748708f3baa59626b42dce5",
+  "upstream_tag": "v0.5.0",
+  "license": "MIT",
+  "skill_count": 1,
+  "skill_md_count": 2,
+  "flag": "SKILLPACK_WORKFLOW_PLUS",
+  "file_count": 88,
+  "tree_sha256": "6eef6bee3360ae3ab4bdd9b4b3ca8ddb038ad2d80bd694eb52dbb2a5e289808d",
+  "vendored_date": "2026-12-23",
+  "full_parity": true
+}
