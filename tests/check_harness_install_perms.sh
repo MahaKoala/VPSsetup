@@ -73,6 +73,10 @@ grep -q 'vps_check_admin_sudo' "$ROOT/VerifyChecklist.sh" \
     || fail "VerifyChecklist.sh does not check admin sudo access"
 grep -q 'vps_check_optional_harnesses' "$ROOT/VerifyChecklist.sh" \
     || fail "VerifyChecklist.sh is missing vps_check_optional_harnesses"
+grep -q '\.bash_profile' "$ROOT/vps-bootstrap.sh" \
+    || fail "vps-bootstrap.sh does not put ~/.local/bin on PATH when ~/.bash_profile exists"
+grep -q '\.bash_profile' "$ROOT/vps-tools.sh" \
+    || fail "vps-tools.sh does not put ~/.local/bin on PATH when ~/.bash_profile exists"
 echo "PASS: installer and checklist wiring names shared payload, harness, and sudo checks"
 
 sudo -n true >/dev/null 2>&1 || fail "passwordless sudo is required for this test"
@@ -92,11 +96,26 @@ fi
 
 sudo useradd -m -s /bin/bash "$testuser"
 home="$(getent passwd "$testuser" | cut -d: -f6)"
+# bash login shells read ~/.bash_profile instead of ~/.profile when it exists.
+# GitHub-hosted Ubuntu images ship an nvm loader in /etc/skel/.bash_profile, so
+# a PATH line written only to ~/.profile never runs under `bash -lc`.
+if ! sudo test -f "$home/.bash_profile"; then
+    printf '%s\n' '[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh" # This loads nvm' \
+        | sudo tee "$home/.bash_profile" >/dev/null
+    sudo chown "$testuser:$testuser" "$home/.bash_profile"
+fi
 # Match vps-bootstrap.sh: login and interactive shells must see ~/.local/bin
 # even when the image skel profile does not add that directory.
 local_bin_line='[ -d "$HOME/.local/bin" ] && case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH";; esac'
 for rc in "$home/.profile" "$home/.bashrc"; do
     sudo touch "$rc"
+    if ! sudo grep -qxF "$local_bin_line" "$rc"; then
+        printf '\n%s\n' "$local_bin_line" | sudo tee -a "$rc" >/dev/null
+    fi
+    sudo chown "$testuser:$testuser" "$rc"
+done
+for rc in "$home/.bash_profile" "$home/.bash_login"; do
+    sudo test -f "$rc" || continue
     if ! sudo grep -qxF "$local_bin_line" "$rc"; then
         printf '\n%s\n' "$local_bin_line" | sudo tee -a "$rc" >/dev/null
     fi

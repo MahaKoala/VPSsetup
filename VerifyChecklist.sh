@@ -937,7 +937,8 @@ else
     fi
 
     section "Tool resolution in $VPS_USER's login shell"
-    # Spot-check tools we expect to be installed. -lc loads .profile/.bashrc so
+    # Spot-check tools we expect to be installed. -lc loads the login files
+    # bash actually reads (.bash_profile if present, otherwise .profile) so
     # shellenv + ~/.local/bin PATH lines apply, mirroring a real login.
     for tool in brew node npm gh starship eza bat fzf zoxide claude lazygit; do
         if sudo -Hu "$VPS_USER" bash -lc "cd \$HOME; command -v $tool >/dev/null"; then

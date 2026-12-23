@@ -586,7 +586,7 @@ These are points worth being explicit about — non-obvious choices and *why*.
 - **`brew shellenv bash`** instead of bare `brew shellenv`. Removes shell-detection ambiguity in non-interactive contexts (cron, systemd `User=`, scripts).
 - **Tap-aware brew install loop.** `BREW_PACKAGES` accepts both bare formula names (`starship`, `jq`) and tap-prefixed forms (`oven-sh/bun/bun`, `charmbracelet/tap/crush`). The install loop strips the leaf for the local "already installed" check (`brew list --formula` only accepts simple names) but passes the full path to `brew install`.
 - **Node.js:** install via Homebrew (`node` formula). Brew gives one consistent install path across all VPSs. The `nvm` route is left as opt-in (`INSTALL_NODE_LTS=1`) for projects that need to pin specific Node versions per-project.
-- **`~/.local/bin` in user PATH.** `vps-bootstrap.sh` writes an idempotent guard (`case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH=…;; esac`) into `~/.profile` and `~/.bashrc`. `[ -d "$HOME/.local/bin" ] &&` guard means non-existent dirs don't pollute PATH on a fresh box.
+- **`~/.local/bin` in user PATH.** `vps-bootstrap.sh` writes an idempotent guard (`case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH=…;; esac`) into `~/.profile` and `~/.bashrc`, and into `~/.bash_profile` or `~/.bash_login` when those login files already exist. bash skips `~/.profile` in that case, so a line written only to `~/.profile` would leave `~/.local/bin` off the login PATH. `[ -d "$HOME/.local/bin" ] &&` guard means non-existent dirs don't pollute PATH on a fresh box.
 
 ### AI tooling
 

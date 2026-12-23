@@ -283,9 +283,14 @@ else
 fi
 
 # Ensure ~/.local/bin is in PATH (Claude Code installs there). Idempotent.
+# bash login shells skip ~/.profile when ~/.bash_profile or ~/.bash_login exists.
 LOCAL_BIN_LINE='[ -d "$HOME/.local/bin" ] && case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH";; esac'
 for rc in "$HOME/.profile" "$HOME/.bashrc"; do
     [ -f "$rc" ] || touch "$rc"
+    grep -qxF "$LOCAL_BIN_LINE" "$rc" || printf '\n%s\n' "$LOCAL_BIN_LINE" >> "$rc"
+done
+for rc in "$HOME/.bash_profile" "$HOME/.bash_login"; do
+    [ -f "$rc" ] || continue
     grep -qxF "$LOCAL_BIN_LINE" "$rc" || printf '\n%s\n' "$LOCAL_BIN_LINE" >> "$rc"
 done
 [ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
