@@ -80,6 +80,16 @@ vps_apply_preset() {
             WSHOBSON_PLUGINS=starter
             SKILLPACK_DESIGN=0
             VPS_DESIGN_SKILLS=none
+            SKILLPACK_WORKFLOW_PLUS=0
+            VPS_WORKFLOW_PLUS_SKILLS=none
+            SKILLPACK_MARKETING=0
+            VPS_MARKETING_SKILLS=none
+            SKILLPACK_DOCS_CREATIVE=0
+            VPS_DOCS_CREATIVE_SKILLS=none
+            SKILLPACK_DESIGN_MOTION=0
+            VPS_DESIGN_MOTION_SKILLS=none
+            SKILLPACK_NATIVE_GUIDES=0
+            VPS_NATIVE_GUIDES_SKILLS=none
             SKILLPACK_AGENT_SKILLS=0
             SKILLPACK_SECURITY_AUDIT=0
             SKILLPACK_OBSIDIAN=0
@@ -111,6 +121,16 @@ vps_apply_preset() {
             WSHOBSON_PLUGINS=starter
             SKILLPACK_DESIGN=0
             VPS_DESIGN_SKILLS=none
+            SKILLPACK_WORKFLOW_PLUS=0
+            VPS_WORKFLOW_PLUS_SKILLS=none
+            SKILLPACK_MARKETING=0
+            VPS_MARKETING_SKILLS=none
+            SKILLPACK_DOCS_CREATIVE=0
+            VPS_DOCS_CREATIVE_SKILLS=none
+            SKILLPACK_DESIGN_MOTION=0
+            VPS_DESIGN_MOTION_SKILLS=none
+            SKILLPACK_NATIVE_GUIDES=0
+            VPS_NATIVE_GUIDES_SKILLS=none
             SKILLPACK_AGENT_SKILLS=0
             SKILLPACK_SECURITY_AUDIT=0
             SKILLPACK_OBSIDIAN=0
@@ -138,6 +158,16 @@ vps_apply_preset() {
             WSHOBSON_PLUGINS=starter
             SKILLPACK_DESIGN=0
             VPS_DESIGN_SKILLS=none
+            SKILLPACK_WORKFLOW_PLUS=0
+            VPS_WORKFLOW_PLUS_SKILLS=none
+            SKILLPACK_MARKETING=0
+            VPS_MARKETING_SKILLS=none
+            SKILLPACK_DOCS_CREATIVE=0
+            VPS_DOCS_CREATIVE_SKILLS=none
+            SKILLPACK_DESIGN_MOTION=0
+            VPS_DESIGN_MOTION_SKILLS=none
+            SKILLPACK_NATIVE_GUIDES=0
+            VPS_NATIVE_GUIDES_SKILLS=none
             SKILLPACK_AGENT_SKILLS=0
             SKILLPACK_SECURITY_AUDIT=0
             SKILLPACK_OBSIDIAN=0
@@ -456,6 +486,11 @@ vps_menu_managed_names() {
         ECC_PROFILE ECC_REF ECC_CLAUDE_HOOKS SKILLPACK_AGENCY AGENCY_AGENTS_REF \
         SKILLPACK_WSHOBSON WSHOBSON_AGENTS_REF WSHOBSON_PLUGINS \
         SKILLPACK_DESIGN VPS_DESIGN_SKILLS \
+        SKILLPACK_WORKFLOW_PLUS VPS_WORKFLOW_PLUS_SKILLS \
+        SKILLPACK_MARKETING VPS_MARKETING_SKILLS \
+        SKILLPACK_DOCS_CREATIVE VPS_DOCS_CREATIVE_SKILLS \
+        SKILLPACK_DESIGN_MOTION VPS_DESIGN_MOTION_SKILLS \
+        SKILLPACK_NATIVE_GUIDES VPS_NATIVE_GUIDES_SKILLS \
         SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN \
         SKILLPACK_EGM SKILLPACK_PSTACK SKILLPACK_SOURCE
 }
@@ -594,7 +629,7 @@ codex=${INSTALL_CODEX:-0} opencode=${INSTALL_OPENCODE:-0}
 crush_cli=${INSTALL_CRUSH_CLI:-0} crush_config=${INSTALL_VIBECODE_CRUSH:-0}
 tmuxai=${INSTALL_TMUXAI:-0} gemini=${INSTALL_GEMINI_CLI:-0} ollama=${INSTALL_OLLAMA:-0}
 icsds=${INSTALL_ICSDS:-0} source=${ICSDS_SOURCE:-vendored} repo=${ICSDS_REPO:-} ref=${ICSDS_REF:-}
-skillpacks=${INSTALL_SKILLPACKS:-} mattpocock=${SKILLPACK_MATTPOCOCK:-0} ecc=${SKILLPACK_ECC:-0} agency=${SKILLPACK_AGENCY:-0} wshobson=${SKILLPACK_WSHOBSON:-0} wshobson_plugins=${WSHOBSON_PLUGINS:-starter} design=${SKILLPACK_DESIGN:-0} design_skills=${VPS_DESIGN_SKILLS:-none} agent_skills=${SKILLPACK_AGENT_SKILLS:-0} security_audit=${SKILLPACK_SECURITY_AUDIT:-0} obsidian=${SKILLPACK_OBSIDIAN:-0} egm=${SKILLPACK_EGM:-0} pstack=${SKILLPACK_PSTACK:-0} skillpack_source=${SKILLPACK_SOURCE:-vendored} profile=${ECC_PROFILE:-core} hooks=${ECC_CLAUDE_HOOKS:-off}
+skillpacks=${INSTALL_SKILLPACKS:-} mattpocock=${SKILLPACK_MATTPOCOCK:-0} ecc=${SKILLPACK_ECC:-0} agency=${SKILLPACK_AGENCY:-0} wshobson=${SKILLPACK_WSHOBSON:-0} wshobson_plugins=${WSHOBSON_PLUGINS:-starter} design=${SKILLPACK_DESIGN:-0} design_skills=${VPS_DESIGN_SKILLS:-none} extra_workflow=${SKILLPACK_WORKFLOW_PLUS:-0} extra_marketing=${SKILLPACK_MARKETING:-0} extra_docs=${SKILLPACK_DOCS_CREATIVE:-0} extra_motion=${SKILLPACK_DESIGN_MOTION:-0} extra_guides=${SKILLPACK_NATIVE_GUIDES:-0} agent_skills=${SKILLPACK_AGENT_SKILLS:-0} security_audit=${SKILLPACK_SECURITY_AUDIT:-0} obsidian=${SKILLPACK_OBSIDIAN:-0} egm=${SKILLPACK_EGM:-0} pstack=${SKILLPACK_PSTACK:-0} skillpack_source=${SKILLPACK_SOURCE:-vendored} profile=${ECC_PROFILE:-core} hooks=${ECC_CLAUDE_HOOKS:-off}
 docker=${INSTALL_DOCKER:-0} node_lts=${INSTALL_NODE_LTS:-0} deepseek=${STAGE_DEEPSEEK_SUPERAGENT:-0}
 Unchecking a skillpack, a design skill, or a wshobson plugin removes the files that item installed when they still match the install record. Other unchecked items stay installed. An edited file is left in place. A token is never written to bootstrap.env.
 EOF
@@ -656,6 +691,7 @@ vps_menu_sync_from_selection() {
             SKILLPACK_OBSIDIAN=0
             SKILLPACK_EGM=0
             SKILLPACK_PSTACK=0
+            local extra_skillpacks_on=0
             for id in $selected; do
                 case "$id" in
                     icsds-core|vps-ops|agent-skills|security-audit|obsidian-skills|elephant-goldfish|pstack)
@@ -666,6 +702,7 @@ vps_menu_sync_from_selection() {
                     agency-agents) SKILLPACK_AGENCY=1 ;;
                     wshobson) SKILLPACK_WSHOBSON=1 ;;
                     design-skills) SKILLPACK_DESIGN=1 ;;
+                    extra-skillpacks) extra_skillpacks_on=1 ;;
                 esac
             done
             [[ " ${INSTALL_SKILLPACKS} " == *" agent-skills "* ]] && SKILLPACK_AGENT_SKILLS=1
@@ -676,6 +713,18 @@ vps_menu_sync_from_selection() {
             INSTALL_SKILLPACKS="${INSTALL_SKILLPACKS% }"
             if [[ "${SKILLPACK_DESIGN:-0}" != "1" ]]; then
                 VPS_DESIGN_SKILLS=none
+            fi
+            if [[ "$extra_skillpacks_on" != "1" ]]; then
+                SKILLPACK_WORKFLOW_PLUS=0
+                VPS_WORKFLOW_PLUS_SKILLS=none
+                SKILLPACK_MARKETING=0
+                VPS_MARKETING_SKILLS=none
+                SKILLPACK_DOCS_CREATIVE=0
+                VPS_DOCS_CREATIVE_SKILLS=none
+                SKILLPACK_DESIGN_MOTION=0
+                VPS_DESIGN_MOTION_SKILLS=none
+                SKILLPACK_NATIVE_GUIDES=0
+                VPS_NATIVE_GUIDES_SKILLS=none
             fi
             ;;
         extras)
@@ -753,6 +802,16 @@ vps_menu_state_for() {
             esac
             if [[ "${SKILLPACK_DESIGN:-0}" == 1 ]] || [[ -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ]]; then
                 state+="design-skills "
+            fi
+            if [[ "${SKILLPACK_WORKFLOW_PLUS:-0}" == 1 || "${SKILLPACK_MARKETING:-0}" == 1 \
+                || "${SKILLPACK_DOCS_CREATIVE:-0}" == 1 || "${SKILLPACK_DESIGN_MOTION:-0}" == 1 \
+                || "${SKILLPACK_NATIVE_GUIDES:-0}" == 1 \
+                || ( -n "${VPS_WORKFLOW_PLUS_SKILLS:-}" && "${VPS_WORKFLOW_PLUS_SKILLS}" != "none" ) \
+                || ( -n "${VPS_MARKETING_SKILLS:-}" && "${VPS_MARKETING_SKILLS}" != "none" ) \
+                || ( -n "${VPS_DOCS_CREATIVE_SKILLS:-}" && "${VPS_DOCS_CREATIVE_SKILLS}" != "none" ) \
+                || ( -n "${VPS_DESIGN_MOTION_SKILLS:-}" && "${VPS_DESIGN_MOTION_SKILLS}" != "none" ) \
+                || ( -n "${VPS_NATIVE_GUIDES_SKILLS:-}" && "${VPS_NATIVE_GUIDES_SKILLS}" != "none" ) ]]; then
+                state+="extra-skillpacks "
             fi
             ;;
         extras)
@@ -1020,10 +1079,11 @@ vps_menu_plain_screen() {
                 "ecc|Everything Claude Code MIT v2.2.3" \
                 "agency-agents|The Agency agents MIT pinned commit" \
                 "wshobson|wshobson/agents MIT starter plugins" \
-                "design-skills|Design skills, pick which, off by default")"
+                "design-skills|Design skills, pick which, off by default" \
+                "extra-skillpacks|Extra skillpacks by category (workflow, marketing, documents, motion, guides) [off]")"
             if [[ "$result" == __BACK__ ]]; then VPS_MENU_NEXT=5; return 0; fi
             vps_menu_sync_from_selection packs "$result"
-            if [[ "${SKILLPACK_AGENT_SKILLS:-0}" == "1" || "${SKILLPACK_SECURITY_AUDIT:-0}" == "1" || "${SKILLPACK_OBSIDIAN:-0}" == "1" || "${SKILLPACK_EGM:-0}" == "1" || "${SKILLPACK_PSTACK:-0}" == "1" ]]; then
+            if [[ "${SKILLPACK_AGENT_SKILLS:-0}" == "1" || "${SKILLPACK_SECURITY_AUDIT:-0}" == "1" || "${SKILLPACK_OBSIDIAN:-0}" == "1" || "${SKILLPACK_EGM:-0}" == "1" || "${SKILLPACK_PSTACK:-0}" == "1" || " $result " == *" extra-skillpacks "* ]]; then
                 if vps_ui_whiptail; then
                     local source_choice=""
                     set +e
@@ -1146,6 +1206,27 @@ vps_menu_plain_screen() {
                         VPS_DESIGN_SKILLS=none
                     else
                         VPS_DESIGN_SKILLS="$design_result"
+                    fi
+                fi
+            fi
+            if [[ " $result " == *" extra-skillpacks "* ]]; then
+                if ! declare -F vps_category_menu_select >/dev/null 2>&1; then
+                    local category_lib
+                    category_lib="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vps-category-skills.sh"
+                    if [[ -f "$category_lib" ]]; then
+                        # shellcheck disable=SC1090
+                        source "$category_lib"
+                    elif [[ -f /usr/local/lib/vpssetup/vps-category-skills.sh ]]; then
+                        # shellcheck disable=SC1091
+                        source /usr/local/lib/vpssetup/vps-category-skills.sh
+                    fi
+                fi
+                if declare -F vps_category_menu_select >/dev/null 2>&1; then
+                    local category_pick
+                    category_pick="$(vps_category_menu_select)"
+                    if [[ "$category_pick" == __BACK__ ]]; then
+                        VPS_MENU_NEXT=6
+                        return 0
                     fi
                 fi
             fi

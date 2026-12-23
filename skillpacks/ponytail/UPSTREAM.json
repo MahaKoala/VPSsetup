@@ -1,0 +1,16 @@
+{
+  "pack": "ponytail",
+  "pack_version": "5.4.0",
+  "upstream_url": "https://github.com/DietrichGebert/ponytail",
+  "upstream_subdir": "",
+  "upstream_commit": "4b36f09c2754e7663f93afe1ee8b79b684e59356",
+  "upstream_tag": "v5.4.0",
+  "license": "MIT",
+  "skill_count": 7,
+  "skill_md_count": 14,
+  "flag": "SKILLPACK_WORKFLOW_PLUS",
+  "file_count": 230,
+  "tree_sha256": "0dfcbcbb73c307f4d4a191e5a392e14516fbade0174b2fe38499ab0faecd1aca",
+  "vendored_date": "2026-12-23",
+  "full_parity": true
+}

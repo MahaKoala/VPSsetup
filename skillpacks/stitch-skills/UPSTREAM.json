@@ -1,0 +1,16 @@
+{
+  "pack": "stitch-skills",
+  "pack_version": "1.0",
+  "upstream_url": "https://github.com/google-labs-code/stitch-skills",
+  "upstream_subdir": "",
+  "upstream_commit": "2c93fbcf00bfde9b02b8f7322a1148cdd6cba02a",
+  "upstream_tag": "v1.0",
+  "license": "Apache-2.0",
+  "skill_count": 13,
+  "skill_md_count": 13,
+  "flag": "SKILLPACK_DESIGN_MOTION",
+  "file_count": 72,
+  "tree_sha256": "ed59434a978bbcb46c77ec5aa89ba631e6ea7dfa9a9ac5687020613da5ff03be",
+  "vendored_date": "2026-12-23",
+  "full_parity": true
+}

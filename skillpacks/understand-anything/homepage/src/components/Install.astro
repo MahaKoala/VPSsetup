@@ -1,0 +1,98 @@
+<section class="section install" id="install">
+  <div class="container">
+    <div class="section-head">
+      <span class="label reveal">Install</span>
+      <h2 class="reveal reveal-d1">Get started in <span class="accent">30 seconds.</span></h2>
+    </div>
+    <div class="window box reveal reveal-d1">
+      <div class="window-bar">
+        <i></i><i></i><i></i><span>Claude Code</span>
+        <button class="copy" id="copy-btn" type="button" aria-label="Copy commands">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+          <span data-copy-label>Copy</span>
+        </button>
+      </div>
+      <pre id="install-snippet"><code><span class="c">/plugin marketplace add</span> KnowifyLab/Understand-Anything
+<span class="c">/plugin install</span> understand-anything
+<span class="c">/understand</span></code></pre>
+    </div>
+    <p class="note reveal reveal-d2">
+      Works with <b>Claude Code</b>, <b>Codex</b>, <b>OpenCode</b>, <b>Gemini CLI</b> and more.
+      <a href="https://github.com/KnowifyLab/Understand-Anything#readme" target="_blank" rel="noopener noreferrer">Setup for every platform ↗</a>
+    </p>
+  </div>
+</section>
+
+<script>
+  const btn = document.getElementById('copy-btn');
+  const snippet = document.getElementById('install-snippet');
+  btn?.addEventListener('click', async () => {
+    await navigator.clipboard.writeText((snippet?.textContent || '').trim());
+    const label = btn.querySelector('[data-copy-label]');
+    if (label) {
+      label.textContent = 'Copied';
+      setTimeout(() => (label.textContent = 'Copy'), 1800);
+    }
+  });
+</script>
+
+<style>
+  .box {
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  .copy {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+
+  .copy:hover {
+    color: var(--accent-bright);
+    border-color: var(--line-strong);
+  }
+
+  pre {
+    margin: 0;
+    padding: 22px 24px;
+    font-family: var(--font-mono);
+    font-size: 0.92rem;
+    line-height: 1.95;
+    color: var(--text);
+    background: #0c0c0c;
+    overflow-x: auto;
+  }
+
+  pre .c {
+    color: var(--accent);
+  }
+
+  .note {
+    margin-top: 22px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.93rem;
+  }
+
+  .note b {
+    color: var(--text-secondary);
+    font-weight: 400;
+  }
+
+  .note a {
+    display: inline-block;
+    margin-left: 6px;
+    color: var(--accent);
+  }
+</style>

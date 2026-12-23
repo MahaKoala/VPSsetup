@@ -926,7 +926,7 @@ vps_pack_files_present() {
     return 0
 }
 
-if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" || "${SKILLPACK_AGENT_SKILLS:-0}" == "1" || "${SKILLPACK_SECURITY_AUDIT:-0}" == "1" || "${SKILLPACK_OBSIDIAN:-0}" == "1" || "${SKILLPACK_EGM:-0}" == "1" || "${SKILLPACK_PSTACK:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agency-agents "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" wshobson "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agent-skills "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" security-audit "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" obsidian-skills "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" elephant-goldfish "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" pstack "* ]] || [[ -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ]]; then
+if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${SKILLPACK_AGENCY:-0}" == "1" || "${SKILLPACK_WSHOBSON:-0}" == "1" || "${SKILLPACK_DESIGN:-0}" == "1" || "${SKILLPACK_AGENT_SKILLS:-0}" == "1" || "${SKILLPACK_SECURITY_AUDIT:-0}" == "1" || "${SKILLPACK_OBSIDIAN:-0}" == "1" || "${SKILLPACK_EGM:-0}" == "1" || "${SKILLPACK_PSTACK:-0}" == "1" || "${SKILLPACK_WORKFLOW_PLUS:-0}" == "1" || "${SKILLPACK_MARKETING:-0}" == "1" || "${SKILLPACK_DOCS_CREATIVE:-0}" == "1" || "${SKILLPACK_DESIGN_MOTION:-0}" == "1" || "${SKILLPACK_NATIVE_GUIDES:-0}" == "1" ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agency-agents "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" wshobson "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" agent-skills "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" security-audit "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" obsidian-skills "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" elephant-goldfish "* ]] || [[ " ${INSTALL_SKILLPACKS:-} " == *" pstack "* ]] || [[ -n "${VPS_DESIGN_SKILLS:-}" && "${VPS_DESIGN_SKILLS}" != "none" ]]; then
     section "Third-party skillpacks"
     state_file="${VPS_SKILLPACK_STATE:-/var/lib/vps/skillpacks/installed.tsv}"
     if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" ]]; then
@@ -1020,6 +1020,30 @@ if [[ "${SKILLPACK_MATTPOCOCK:-0}" == "1" || "${SKILLPACK_ECC:-0}" == "1" || "${
             2) warn "design skills selected (${VPS_DESIGN_SKILLS:-none}) but not recorded in $state_file" ;;
         esac
     fi
+    for category_pack in superpowers ponytail planning-with-files i-have-adhd prompt-master marketingskills anthropic-skills stitch-skills brag understand-anything vps-native-guides; do
+        category_on=0
+        case "$category_pack" in
+            superpowers|ponytail|planning-with-files|i-have-adhd|prompt-master)
+                [[ "${SKILLPACK_WORKFLOW_PLUS:-0}" == "1" ]] && category_on=1
+                ;;
+            marketingskills) [[ "${SKILLPACK_MARKETING:-0}" == "1" ]] && category_on=1 ;;
+            anthropic-skills) [[ "${SKILLPACK_DOCS_CREATIVE:-0}" == "1" ]] && category_on=1 ;;
+            stitch-skills|brag|understand-anything) [[ "${SKILLPACK_DESIGN_MOTION:-0}" == "1" ]] && category_on=1 ;;
+            vps-native-guides) [[ "${SKILLPACK_NATIVE_GUIDES:-0}" == "1" ]] && category_on=1 ;;
+        esac
+        [[ "$category_on" == 1 ]] || continue
+        vps_pack_files_present "$category_pack"
+        case "$?" in
+            0) ok "$category_pack category skill files are present" ;;
+            2) ;;
+        esac
+        source_record="$(dirname "$state_file")/sources.tsv"
+        if [[ -f "$source_record" ]] && grep -q $'^'"$category_pack"$'\t' "$source_record"; then
+            source_line="$(awk -F '\t' -v pack="$category_pack" '$1==pack {print $2" "$3" "$4" "$5; exit}' "$source_record")"
+            ok "$category_pack source $source_line"
+        fi
+    done
+    unset category_pack category_on
 fi
 if [[ -s /var/lib/vps/skillpack.warn ]]; then
     section "Skillpack warnings"
