@@ -28,6 +28,9 @@ for path in sorted(ROOT.rglob("*.md")):
         and rel.parts[1] in VENDORED_UPSTREAM_PACKS
     ):
         continue
+    # Vendored harness snapshots keep upstream relative links.
+    if rel.parts and rel.parts[0] == "harnesses":
+        continue
     text = path.read_text(encoding="utf-8")
     for raw in LINK.findall(text):
         target = raw.strip().split()[0].strip("<>")

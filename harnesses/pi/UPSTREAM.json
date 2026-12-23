@@ -1,0 +1,14 @@
+{
+  "harness": "pi",
+  "version": "1.11.0",
+  "tag": "v1.11.0",
+  "commit": "968e93846beaa5c881d32ed95dd8b7be072e323f",
+  "upstream_url": "https://github.com/earendil-works/pi",
+  "fork_url": "https://github.com/MahaKoala/pi",
+  "license": "MIT",
+  "snapshot_mode": "metadata-only",
+  "file_count": 2,
+  "tree_sha256": "85d9535ace538c060a4ef15cd8bb7d16d7ef86fab494871dfcc960642d589af6",
+  "snapshot_date": "2026-12-23",
+  "notes": "Metadata-only snapshot. The pi source tree is not vendored. Install the pinned v1.11.0 release and verify it against SHA256SUMS."
+}

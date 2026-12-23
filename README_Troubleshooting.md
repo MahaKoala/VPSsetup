@@ -906,6 +906,30 @@ ls ~/.claude/skills/security-audit/SKILL.md
 
 On NixOS the share path is `/etc/vpssetup/skillpacks/security-audit`.
 
+## Optional harnesses
+
+`INSTALL_OMP`, `INSTALL_MINI_SWE_AGENT`, `INSTALL_PI`, `INSTALL_PI_DURABLE`, and `INSTALL_PI_ROAM` stay `0` unless you set them or check them in the menu. `HARNESS_SOURCE` defaults to `upstream`. A `[STATUS] warn` line that names a fallback means the previous source failed and the installer continued. `harnesses/pi/` is metadata-only: LICENSE, `UPSTREAM.json`, and the `v1.11.0` `SHA256SUMS`. The pi source tree is not stored in this repository.
+
+`pi-roam` listens on `127.0.0.1:8799` only. Do not open port 8799 in UFW. Never run `pi install npm:pi-roam`.
+
+Switch start mode after install:
+
+```bash
+# auto-start the localhost user service
+systemctl --user enable --now pi-roam
+# leave it installed and start it yourself
+systemctl --user disable --now pi-roam
+# or re-run tools with a mode
+sudo env INSTALL_PI_ROAM=1 PI_ROAM_MODE=auto /usr/local/sbin/vps-tools.sh
+sudo env INSTALL_PI_ROAM=1 PI_ROAM_MODE=manual /usr/local/sbin/vps-tools.sh
+```
+
+If `systemctl --user` cannot reach the user bus, the unit is still written. Start the server with `pi-roam` or `~/.local/bin/pi-roam server --port 8799`.
+
+```bash
+bash tests/check_vendored_harnesses.sh
+```
+
 ### Running `bash tests/check_vendored_skillpacks.sh`
 
 Run this from a repository checkout after bumping a pin, changing `SKILLPACK_SOURCE` wiring, or editing the vendored trees:

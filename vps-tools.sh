@@ -30,6 +30,8 @@ preserve_option_flags() {
         SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN \
         SKILLPACK_EGM SKILLPACK_PSTACK SKILLPACK_SOURCE \
         VPS_MENU VPS_MENU_UI INSTALL_GEMINI_CLI \
+        INSTALL_OMP INSTALL_MINI_SWE_AGENT INSTALL_PI INSTALL_PI_DURABLE INSTALL_PI_ROAM \
+        HARNESS_SOURCE PI_ROAM_MODE \
         INSTALL_CLI_TOOLS INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_CODEX \
         INSTALL_CLAUDE_CODE INSTALL_CLAUDE_STATUSLINE INSTALL_TMUXAI INSTALL_OLLAMA \
         ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF ICSDS_TOKEN_FILE \
@@ -156,6 +158,14 @@ sudo -Hu "$VPS_USER" \
     INSTALL_CLI_TOOLS="${INSTALL_CLI_TOOLS:-0}" \
     INSTALL_TMUXAI="${INSTALL_TMUXAI:-0}" \
     INSTALL_GEMINI_CLI="${INSTALL_GEMINI_CLI:-0}" \
+    INSTALL_OMP="${INSTALL_OMP:-0}" \
+    INSTALL_MINI_SWE_AGENT="${INSTALL_MINI_SWE_AGENT:-0}" \
+    INSTALL_PI="${INSTALL_PI:-0}" \
+    INSTALL_PI_DURABLE="${INSTALL_PI_DURABLE:-0}" \
+    INSTALL_PI_ROAM="${INSTALL_PI_ROAM:-0}" \
+    HARNESS_SOURCE="${HARNESS_SOURCE:-upstream}" \
+    PI_ROAM_MODE="${PI_ROAM_MODE:-manual}" \
+    VPS_HARNESS_SHARE="${VPS_HARNESS_SHARE:-/usr/local/share/vpssetup/harnesses}" \
     bash -l -s <<'INNER_EOF'
 set +e   # don't abort the whole tools run if one upstream is flaky
 cd "$HOME"
@@ -243,6 +253,25 @@ if [ "${INSTALL_GEMINI_CLI:-0}" = 1 ]; then
         fi
     else
         _st warn "gemini-cli" "npm not found; Node >= 18 is required"
+    fi
+fi
+
+echo "--- optional harnesses ---"
+mkdir -p "$HOME/.local/bin"
+export PATH="$HOME/.local/bin:$PATH"
+if [ -f /usr/local/lib/vpssetup/vps-harnesses.sh ]; then
+    # shellcheck disable=SC1091
+    . /usr/local/lib/vpssetup/vps-harnesses.sh
+    vps_install_selected_harnesses
+elif [ -f "$(dirname "$0")/lib/vps-harnesses.sh" ]; then
+    # shellcheck disable=SC1091
+    . "$(dirname "$0")/lib/vps-harnesses.sh"
+    vps_install_selected_harnesses
+else
+    if [ "${INSTALL_OMP:-0}" = 1 ] || [ "${INSTALL_MINI_SWE_AGENT:-0}" = 1 ] \
+        || [ "${INSTALL_PI:-0}" = 1 ] || [ "${INSTALL_PI_DURABLE:-0}" = 1 ] \
+        || [ "${INSTALL_PI_ROAM:-0}" = 1 ]; then
+        _st warn "harnesses" "lib/vps-harnesses.sh is missing"
     fi
 fi
 
@@ -524,6 +553,19 @@ if [[ -n "$USER_HOME" ]]; then
             printf '[STATUS] warn|symlink %s|source not found at %s\n' "$bin" "$src"
         fi
     done
+fi
+
+# User linger lets a systemd --user unit start at boot for PI_ROAM_MODE=auto.
+if [[ "${INSTALL_PI_ROAM:-0}" == "1" && "${PI_ROAM_MODE:-manual}" == "auto" ]]; then
+    if command -v loginctl >/dev/null 2>&1; then
+        if loginctl enable-linger "$VPS_USER" >/dev/null 2>&1; then
+            printf '[STATUS] ok|pi-roam linger|enabled for %s\n' "$VPS_USER"
+        else
+            printf '[STATUS] warn|pi-roam linger|could not enable linger; start the user service after login\n'
+        fi
+    else
+        printf '[STATUS] warn|pi-roam linger|loginctl not found; start pi-roam manually if the user bus is down\n'
+    fi
 fi
 
 # Ollama runs as a system daemon, not under $VPS_USER

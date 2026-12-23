@@ -121,6 +121,13 @@ OPTION_FLAG_NAMES=(
     VPS_MENU
     VPS_MENU_UI
     INSTALL_GEMINI_CLI
+    INSTALL_OMP
+    INSTALL_MINI_SWE_AGENT
+    INSTALL_PI
+    INSTALL_PI_DURABLE
+    INSTALL_PI_ROAM
+    HARNESS_SOURCE
+    PI_ROAM_MODE
     INSTALL_ICSDS
     ICSDS_SCOPE
     ICSDS_SOURCE
@@ -581,6 +588,27 @@ case "$SKILLPACK_SOURCE" in
         exit 1
         ;;
 esac
+: "${HARNESS_SOURCE:=upstream}"
+case "$HARNESS_SOURCE" in
+    snapshot|fork|upstream) ;;
+    *)
+        vps_ui_fail "HARNESS_SOURCE must be snapshot, fork, or upstream"
+        exit 1
+        ;;
+esac
+: "${PI_ROAM_MODE:=manual}"
+case "$PI_ROAM_MODE" in
+    manual|auto) ;;
+    *)
+        vps_ui_fail "PI_ROAM_MODE must be manual or auto"
+        exit 1
+        ;;
+esac
+: "${INSTALL_OMP:=0}"
+: "${INSTALL_MINI_SWE_AGENT:=0}"
+: "${INSTALL_PI:=0}"
+: "${INSTALL_PI_DURABLE:=0}"
+: "${INSTALL_PI_ROAM:=0}"
 : "${VPS_USER:=maha}"
 : "${SSH_ID:=mahakoala}"
 : "${SSH_ID_TYPED_KEYS:=ED25519 ECDSA RSA}"
@@ -668,11 +696,16 @@ _script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
 if [[ -f "$_script_dir/lib/vps-menu.sh" ]]; then
     cp -f "$_script_dir/lib/vps-menu.sh" "$_script_dir/lib/vps-thirdparty-skills.sh" \
         "$_script_dir/lib/vps-design-skills.sh" "$_script_dir/lib/vps-ui.sh" \
+        "$_script_dir/lib/vps-harnesses.sh" \
         "$_vps_lib_dir/" 2>/dev/null || true
     if [[ -d "$_script_dir/icsds" ]]; then
         mkdir -p /usr/local/share/vpssetup
-        rm -rf /usr/local/share/vpssetup/icsds /usr/local/share/vpssetup/skillpacks
+        rm -rf /usr/local/share/vpssetup/icsds /usr/local/share/vpssetup/skillpacks \
+            /usr/local/share/vpssetup/harnesses
         cp -a "$_script_dir/icsds" "$_script_dir/skillpacks" /usr/local/share/vpssetup/
+        if [[ -d "$_script_dir/harnesses" ]]; then
+            cp -a "$_script_dir/harnesses" /usr/local/share/vpssetup/
+        fi
     fi
 else
     # The context files ride in the GitHub archive of this same ref. A separate
@@ -694,8 +727,10 @@ else
             _root="$(find "$_top" -mindepth 1 -maxdepth 1 -type d -print -quit)"
             mkdir -p "$_vps_lib_dir" /usr/local/share/vpssetup
             cp -f "$_root/lib/"*.sh "$_vps_lib_dir/" 2>/dev/null || true
-            rm -rf /usr/local/share/vpssetup/icsds /usr/local/share/vpssetup/skillpacks
+            rm -rf /usr/local/share/vpssetup/icsds /usr/local/share/vpssetup/skillpacks \
+                /usr/local/share/vpssetup/harnesses
             cp -a "$_root/icsds" "$_root/skillpacks" /usr/local/share/vpssetup/ 2>/dev/null || true
+            cp -a "$_root/harnesses" /usr/local/share/vpssetup/ 2>/dev/null || true
             rm -rf "$_top"
         else
             echo "WARN: context archive for ${VPS_SETUP_REF} failed the path check." >&2
@@ -704,7 +739,7 @@ else
         echo "WARN: context archive for ${VPS_SETUP_REF} was not downloaded. Menu and ICSDS stay on built-in prompts." >&2
     fi
     rm -f "$_archive"
-    for _lib in lib/vps-menu.sh lib/vps-thirdparty-skills.sh lib/vps-design-skills.sh lib/vps-ui.sh; do
+    for _lib in lib/vps-menu.sh lib/vps-thirdparty-skills.sh lib/vps-design-skills.sh lib/vps-ui.sh lib/vps-harnesses.sh; do
         curl -fLsS --retry 3 --connect-timeout 10 --max-time 120 \
             "$BASE/$_lib" -o "$_vps_lib_dir/${_lib##*/}" </dev/null \
             || echo "WARN: $_lib is not at ${VPS_SETUP_REF}; continuing without it." >&2
@@ -777,6 +812,8 @@ for _persist_name in SKILLPACK_MATTPOCOCK MATTPOCOCK_SKILLS_REF SKILLPACK_ECC \
     SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN \
     SKILLPACK_EGM SKILLPACK_PSTACK SKILLPACK_SOURCE \
     INSTALL_BREW INSTALL_GEMINI_CLI \
+    INSTALL_OMP INSTALL_MINI_SWE_AGENT INSTALL_PI INSTALL_PI_DURABLE INSTALL_PI_ROAM \
+    HARNESS_SOURCE PI_ROAM_MODE \
     INSTALL_ICSDS ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF ICSDS_TOKEN_FILE \
     INSTALL_SKILLPACKS VPS_MENU_UI; do
     upper="${_persist_name^^}"
@@ -806,6 +843,9 @@ if [[ "${INSTALL_TOOLS:-0}" == "1" || "${INSTALL_TOOLS_EFFECTIVE:-0}" == "1" \
     || "${INSTALL_CODEX:-0}" == "1" || "${INSTALL_CLAUDE_CODE:-0}" == "1" \
     || "${INSTALL_CLAUDE_STATUSLINE:-0}" == "1" || "${INSTALL_TMUXAI:-0}" == "1" \
     || "${INSTALL_OLLAMA:-0}" == "1" || "${INSTALL_GEMINI_CLI:-0}" == "1" \
+    || "${INSTALL_OMP:-0}" == "1" || "${INSTALL_MINI_SWE_AGENT:-0}" == "1" \
+    || "${INSTALL_PI:-0}" == "1" || "${INSTALL_PI_DURABLE:-0}" == "1" \
+    || "${INSTALL_PI_ROAM:-0}" == "1" \
     || "${INSTALL_CLI_TOOLS:-0}" == "1" ]]; then
     vps_ui_step "Stage 4: optional development tools"
     "$SBIN_DIR/vps-tools.sh"

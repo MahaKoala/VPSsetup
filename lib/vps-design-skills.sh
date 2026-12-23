@@ -376,7 +376,8 @@ vps_install_design_skills() {
         if [[ "${INSTALL_CLAUDE_CODE:-0}" != "1" && "${INSTALL_CODEX:-0}" != "1" \
             && "${INSTALL_GEMINI_CLI:-0}" != "1" && "${INSTALL_OPENCODE:-0}" != "1" \
             && "${INSTALL_CRUSH_CLI:-0}" != "1" && "${INSTALL_VIBECODE_CRUSH:-0}" != "1" \
-            && "${INSTALL_TMUXAI:-0}" != "1" ]]; then
+            && "${INSTALL_TMUXAI:-0}" != "1" && "${INSTALL_OMP:-0}" != "1" \
+            && "${INSTALL_PI:-0}" != "1" && "${INSTALL_PI_ROAM:-0}" != "1" ]]; then
             vps_agency_warn "design skills selected but no harness is installed"
             fails=1
         fi

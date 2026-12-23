@@ -66,6 +66,12 @@ vps_apply_preset() {
             INSTALL_TMUXAI=0
             INSTALL_OLLAMA=0
             INSTALL_GEMINI_CLI=0
+            INSTALL_OMP=0
+            INSTALL_MINI_SWE_AGENT=0
+            INSTALL_PI=0
+            INSTALL_PI_DURABLE=0
+            INSTALL_PI_ROAM=0
+            PI_ROAM_MODE=manual
             INSTALL_ICSDS=0
             INSTALL_VIBECODE_CRUSH=0
             INSTALL_TOOLS=0
@@ -100,6 +106,12 @@ vps_apply_preset() {
             INSTALL_TMUXAI=0
             INSTALL_OLLAMA=0
             INSTALL_GEMINI_CLI=0
+            INSTALL_OMP=0
+            INSTALL_MINI_SWE_AGENT=0
+            INSTALL_PI=0
+            INSTALL_PI_DURABLE=0
+            INSTALL_PI_ROAM=0
+            PI_ROAM_MODE=manual
             INSTALL_ICSDS=0
             INSTALL_VIBECODE_CRUSH=0
             INSTALL_TOOLS=0
@@ -146,6 +158,12 @@ vps_apply_preset() {
             ECC_PROFILE="${ECC_PROFILE:-core}"
             ECC_CLAUDE_HOOKS="${ECC_CLAUDE_HOOKS:-off}"
             INSTALL_GEMINI_CLI=0
+            INSTALL_OMP=0
+            INSTALL_MINI_SWE_AGENT=0
+            INSTALL_PI=0
+            INSTALL_PI_DURABLE=0
+            INSTALL_PI_ROAM=0
+            PI_ROAM_MODE=manual
             INSTALL_OLLAMA=0
             INSTALL_DOCKER=0
             STAGE_DEEPSEEK_SUPERAGENT=0
@@ -169,6 +187,13 @@ vps_resolve_inherit() {
         fi
     done
     : "${INSTALL_GEMINI_CLI:=0}"
+    : "${INSTALL_OMP:=0}"
+    : "${INSTALL_MINI_SWE_AGENT:=0}"
+    : "${INSTALL_PI:=0}"
+    : "${INSTALL_PI_DURABLE:=0}"
+    : "${INSTALL_PI_ROAM:=0}"
+    : "${HARNESS_SOURCE:=upstream}"
+    : "${PI_ROAM_MODE:=manual}"
     : "${INSTALL_ICSDS:=0}"
     : "${ICSDS_SCOPE:=user}"
     : "${ICSDS_SOURCE:=vendored}"
@@ -179,7 +204,8 @@ vps_resolve_inherit() {
     INSTALL_TOOLS_EFFECTIVE=0
     for name in INSTALL_CLI_TOOLS INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_CODEX \
         INSTALL_CLAUDE_CODE INSTALL_CLAUDE_STATUSLINE INSTALL_TMUXAI INSTALL_OLLAMA \
-        INSTALL_GEMINI_CLI; do
+        INSTALL_GEMINI_CLI INSTALL_OMP INSTALL_MINI_SWE_AGENT INSTALL_PI \
+        INSTALL_PI_DURABLE INSTALL_PI_ROAM; do
         if [[ "${!name}" == "1" ]]; then
             # shellcheck disable=SC2034
             INSTALL_TOOLS_EFFECTIVE=1
@@ -197,6 +223,8 @@ vps_apply_brew_dependencies() {
     if [[ "${INSTALL_BREW_PACKAGES:-0}" == "1" || "${INSTALL_CLI_TOOLS:-0}" == "1" \
         || "${INSTALL_OPENCODE:-0}" == "1" || "${INSTALL_CRUSH_CLI:-0}" == "1" \
         || "${INSTALL_CODEX:-0}" == "1" || "${INSTALL_GEMINI_CLI:-0}" == "1" \
+        || "${INSTALL_PI:-0}" == "1" || "${INSTALL_PI_DURABLE:-0}" == "1" \
+        || "${INSTALL_PI_ROAM:-0}" == "1" \
         || "${SKILLPACK_ECC:-0}" == "1" ]]; then
         need_brew=1
     fi
@@ -446,6 +474,8 @@ vps_menu_managed_names() {
         INSTALL_BREW INSTALL_BREW_PACKAGES INSTALL_TOOLS INSTALL_CLI_TOOLS \
         INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_CODEX INSTALL_CLAUDE_CODE \
         INSTALL_CLAUDE_STATUSLINE INSTALL_TMUXAI INSTALL_OLLAMA INSTALL_GEMINI_CLI \
+        INSTALL_OMP INSTALL_MINI_SWE_AGENT INSTALL_PI INSTALL_PI_DURABLE INSTALL_PI_ROAM \
+        HARNESS_SOURCE PI_ROAM_MODE \
         INSTALL_ICSDS INSTALL_VIBECODE_CRUSH INSTALL_DOCKER INSTALL_NODE_LTS \
         INSTALL_TAILSCALE INSTALL_TUI_TOOLS STAGE_DEEPSEEK_SUPERAGENT INSTALL_SKILLPACKS \
         BREW_PACKAGES ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF \
@@ -593,6 +623,7 @@ claude=${INSTALL_CLAUDE_CODE:-0} statusline=${INSTALL_CLAUDE_STATUSLINE:-0}
 codex=${INSTALL_CODEX:-0} opencode=${INSTALL_OPENCODE:-0}
 crush_cli=${INSTALL_CRUSH_CLI:-0} crush_config=${INSTALL_VIBECODE_CRUSH:-0}
 tmuxai=${INSTALL_TMUXAI:-0} gemini=${INSTALL_GEMINI_CLI:-0} ollama=${INSTALL_OLLAMA:-0}
+omp=${INSTALL_OMP:-0} mini_swe=${INSTALL_MINI_SWE_AGENT:-0} pi=${INSTALL_PI:-0} pi_durable=${INSTALL_PI_DURABLE:-0} pi_roam=${INSTALL_PI_ROAM:-0} harness_source=${HARNESS_SOURCE:-upstream} pi_roam_mode=${PI_ROAM_MODE:-manual}
 icsds=${INSTALL_ICSDS:-0} source=${ICSDS_SOURCE:-vendored} repo=${ICSDS_REPO:-} ref=${ICSDS_REF:-}
 skillpacks=${INSTALL_SKILLPACKS:-} mattpocock=${SKILLPACK_MATTPOCOCK:-0} ecc=${SKILLPACK_ECC:-0} agency=${SKILLPACK_AGENCY:-0} wshobson=${SKILLPACK_WSHOBSON:-0} wshobson_plugins=${WSHOBSON_PLUGINS:-starter} design=${SKILLPACK_DESIGN:-0} design_skills=${VPS_DESIGN_SKILLS:-none} agent_skills=${SKILLPACK_AGENT_SKILLS:-0} security_audit=${SKILLPACK_SECURITY_AUDIT:-0} obsidian=${SKILLPACK_OBSIDIAN:-0} egm=${SKILLPACK_EGM:-0} pstack=${SKILLPACK_PSTACK:-0} skillpack_source=${SKILLPACK_SOURCE:-vendored} profile=${ECC_PROFILE:-core} hooks=${ECC_CLAUDE_HOOKS:-off}
 docker=${INSTALL_DOCKER:-0} node_lts=${INSTALL_NODE_LTS:-0} deepseek=${STAGE_DEEPSEEK_SUPERAGENT:-0}
@@ -629,6 +660,11 @@ vps_menu_sync_from_selection() {
             INSTALL_VIBECODE_CRUSH=0
             INSTALL_TMUXAI=0
             INSTALL_GEMINI_CLI=0
+            INSTALL_OMP=0
+            INSTALL_MINI_SWE_AGENT=0
+            INSTALL_PI=0
+            INSTALL_PI_DURABLE=0
+            INSTALL_PI_ROAM=0
             INSTALL_OLLAMA=0
             for id in $selected; do
                 case "$id" in
@@ -640,6 +676,11 @@ vps_menu_sync_from_selection() {
                     crush-config) INSTALL_VIBECODE_CRUSH=1 ;;
                     tmuxai) INSTALL_TMUXAI=1 ;;
                     gemini) INSTALL_GEMINI_CLI=1 ;;
+                    omp) INSTALL_OMP=1 ;;
+                    mini-swe-agent) INSTALL_MINI_SWE_AGENT=1 ;;
+                    pi) INSTALL_PI=1 ;;
+                    pi-durable) INSTALL_PI_DURABLE=1 ;;
+                    pi-roam) INSTALL_PI_ROAM=1 ;;
                     ollama) INSTALL_OLLAMA=1 ;;
                 esac
             done
@@ -712,6 +753,11 @@ vps_menu_state_for() {
             [[ "${INSTALL_VIBECODE_CRUSH:-0}" == 1 ]] && state+="crush-config "
             [[ "${INSTALL_TMUXAI:-0}" == 1 ]] && state+="tmuxai "
             [[ "${INSTALL_GEMINI_CLI:-0}" == 1 ]] && state+="gemini "
+            [[ "${INSTALL_OMP:-0}" == 1 ]] && state+="omp "
+            [[ "${INSTALL_MINI_SWE_AGENT:-0}" == 1 ]] && state+="mini-swe-agent "
+            [[ "${INSTALL_PI:-0}" == 1 ]] && state+="pi "
+            [[ "${INSTALL_PI_DURABLE:-0}" == 1 ]] && state+="pi-durable "
+            [[ "${INSTALL_PI_ROAM:-0}" == 1 ]] && state+="pi-roam "
             [[ "${INSTALL_OLLAMA:-0}" == 1 ]] && state+="ollama "
             ;;
         packs)
@@ -942,9 +988,68 @@ vps_menu_plain_screen() {
                 "crush-config|Crush vibe-coding config" \
                 "tmuxai|tmuxai" \
                 "gemini|Gemini CLI (off by default)" \
-                "ollama|Ollama")"
+                "ollama|Ollama" \
+                "omp|omp MIT v19.8.11 (off by default)" \
+                "mini-swe-agent|mini-swe-agent MIT v3.1.0 (off by default)" \
+                "pi|pi MIT v1.11.0 (off by default)" \
+                "pi-durable|pi-durable library MIT v1.11.0 (off by default)" \
+                "pi-roam|pi-roam MIT v1.11.0 localhost 8799 (off by default)")"
             if [[ "$result" == __BACK__ ]]; then VPS_MENU_NEXT=3; return 0; fi
             vps_menu_sync_from_selection harness "$result"
+            if [[ "${INSTALL_OMP:-0}" == "1" || "${INSTALL_MINI_SWE_AGENT:-0}" == "1" || "${INSTALL_PI:-0}" == "1" || "${INSTALL_PI_DURABLE:-0}" == "1" || "${INSTALL_PI_ROAM:-0}" == "1" ]]; then
+                if vps_ui_whiptail; then
+                    local harness_source_choice=""
+                    set +e
+                    harness_source_choice="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" \
+                        --default-item "${HARNESS_SOURCE:-upstream}" --menu \
+                        "Harness source. Default tries the official provider first." 16 78 3 \
+                        upstream "official provider, then MahaKoala fork, then snapshot" \
+                        fork "MahaKoala fork, then upstream, then snapshot" \
+                        snapshot "vendored mini-swe-agent tree, or omp/pi release checksums" \
+                        3>&1 1>&2 2>&3 </dev/tty)"
+                    set -e
+                    [[ -n "$harness_source_choice" ]] && HARNESS_SOURCE="$harness_source_choice"
+                else
+                    vps_menu_say "Harness source [${HARNESS_SOURCE:-upstream}] (upstream, fork, or snapshot). Enter keeps the current value."
+                    line="$(vps_menu_read)"
+                    if [[ -n "$line" ]]; then
+                        case "$line" in
+                            upstream|fork|snapshot) HARNESS_SOURCE="$line" ;;
+                            1) HARNESS_SOURCE=upstream ;;
+                            2) HARNESS_SOURCE=fork ;;
+                            3) HARNESS_SOURCE=snapshot ;;
+                            *) vps_menu_say "WARN: keeping HARNESS_SOURCE=${HARNESS_SOURCE:-upstream}" ;;
+                        esac
+                    fi
+                fi
+                : "${HARNESS_SOURCE:=upstream}"
+            fi
+            if [[ "${INSTALL_PI_ROAM:-0}" == "1" ]]; then
+                if vps_ui_whiptail; then
+                    local roam_mode_choice=""
+                    set +e
+                    roam_mode_choice="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" \
+                        --default-item "${PI_ROAM_MODE:-manual}" --menu \
+                        "pi-roam start mode. The user service stays on 127.0.0.1:8799." 14 78 2 \
+                        manual "install the localhost unit and leave it stopped" \
+                        auto "enable and start the localhost user service" \
+                        3>&1 1>&2 2>&3 </dev/tty)"
+                    set -e
+                    [[ -n "$roam_mode_choice" ]] && PI_ROAM_MODE="$roam_mode_choice"
+                else
+                    vps_menu_say "pi-roam start mode [${PI_ROAM_MODE:-manual}] (manual or auto). Enter keeps the current value."
+                    line="$(vps_menu_read)"
+                    if [[ -n "$line" ]]; then
+                        case "$line" in
+                            manual|auto) PI_ROAM_MODE="$line" ;;
+                            1) PI_ROAM_MODE=manual ;;
+                            2) PI_ROAM_MODE=auto ;;
+                            *) vps_menu_say "WARN: keeping PI_ROAM_MODE=${PI_ROAM_MODE:-manual}" ;;
+                        esac
+                    fi
+                fi
+                : "${PI_ROAM_MODE:=manual}"
+            fi
             VPS_MENU_NEXT=5
             ;;
         5)

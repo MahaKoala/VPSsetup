@@ -124,6 +124,8 @@ preserve_option_flags() {
         SKILLPACK_AGENT_SKILLS SKILLPACK_SECURITY_AUDIT SKILLPACK_OBSIDIAN \
         SKILLPACK_EGM SKILLPACK_PSTACK SKILLPACK_SOURCE \
         VPS_MENU VPS_MENU_UI INSTALL_GEMINI_CLI \
+        INSTALL_OMP INSTALL_MINI_SWE_AGENT INSTALL_PI INSTALL_PI_DURABLE INSTALL_PI_ROAM \
+        HARNESS_SOURCE PI_ROAM_MODE \
         INSTALL_CLI_TOOLS INSTALL_OPENCODE INSTALL_CRUSH_CLI INSTALL_CODEX \
         INSTALL_CLAUDE_CODE INSTALL_CLAUDE_STATUSLINE INSTALL_TMUXAI INSTALL_OLLAMA \
         ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF ICSDS_TOKEN_FILE \
@@ -745,7 +747,7 @@ EOF
     fi
 fi
 
-if [[ "${SKILLPACK_ECC:-0}" == "1" || "${VPS_ENSURE_NODE:-0}" == "1" || "${INSTALL_CODEX:-0}" == "1" || "${INSTALL_GEMINI_CLI:-0}" == "1" ]]; then
+if [[ "${SKILLPACK_ECC:-0}" == "1" || "${VPS_ENSURE_NODE:-0}" == "1" || "${INSTALL_CODEX:-0}" == "1" || "${INSTALL_GEMINI_CLI:-0}" == "1" || "${INSTALL_PI:-0}" == "1" || "${INSTALL_PI_DURABLE:-0}" == "1" || "${INSTALL_PI_ROAM:-0}" == "1" ]]; then
     if [[ -f /usr/local/lib/vpssetup/vps-menu.sh ]]; then
         # shellcheck disable=SC1091
         source /usr/local/lib/vpssetup/vps-menu.sh

@@ -133,6 +133,10 @@ flowchart TB
 
 Vendored upstream skillpacks keep the full upstream tree at `skillpacks/<pack>/`, with `UPSTREAM.json` beside that tree. Pins are in [`skillpacks/VERSIONS.tsv`](skillpacks/VERSIONS.tsv). `SKILLPACK_SOURCE` chooses the install tree: `vendored` (default) copies this repository's dated pin, `upstream` clones the recorded `upstream_url` at `upstream_commit`, and `upstream-latest` shallow-clones the provider default branch. The same choice is `--source` on `vps-init.sh` and `vps-skillpacks.sh`. Every mode stores the full tree in `/usr/local/share/vpssetup/skillpacks/<pack>` and copies only lean skill directories into the selected harness skill directories. `security-audit` installs one skill; the `bench/` fixture `SKILL.md` stays in the share. For the AI-assisted workflow, pack matrix, and when to enable each pack, see [docs/SKILLPACK-WORKFLOW.md](docs/SKILLPACK-WORKFLOW.md).
 
+Optional harnesses `omp`, `mini-swe-agent`, `pi`, `pi-durable`, and `pi-roam` stay off in `minimal`, `dev`, and `full-ai`, same as Gemini CLI. Pins live in [`harnesses/VERSIONS.tsv`](harnesses/VERSIONS.tsv). `HARNESS_SOURCE` defaults to `upstream`: try the official provider first, then the MahaKoala fork, then the in-repo snapshot, logging `[STATUS] warn` on each fallback. `HARNESS_SOURCE=fork` and `HARNESS_SOURCE=snapshot` are explicit overrides. `omp` is a metadata snapshot (LICENSE, `UPSTREAM.json`, and pinned `SHA256SUMS.txt`); the large oh-my-pi tree is not vendored. `pi`, `pi-durable`, and `pi-roam` are metadata-only as well: `harnesses/pi/` keeps LICENSE, `UPSTREAM.json`, and the upstream `v1.11.0` `SHA256SUMS` from the GitHub release. The pi source tree is not vendored. `HARNESS_SOURCE=snapshot` for `omp` and `pi` installs the pinned release after verifying those checksums, preferring the MahaKoala fork asset and then upstream. `mini-swe-agent` keeps a full dated tree and is the final snapshot fallback. Forks: [MahaKoala/oh-my-pi](https://github.com/MahaKoala/oh-my-pi), [MahaKoala/mini-swe-agent](https://github.com/MahaKoala/mini-swe-agent), [MahaKoala/pi](https://github.com/MahaKoala/pi).
+
+`pi-roam` always writes `~/.config/systemd/user/pi-roam.service` bound to `127.0.0.1:8799` when `INSTALL_PI_ROAM=1`. Port 8799 is never opened on UFW. `PI_ROAM_MODE=manual` (default) leaves that unit disabled and stopped. `PI_ROAM_MODE=auto` runs `systemctl --user daemon-reload && systemctl --user enable --now pi-roam.service`, and warns if the systemd user bus is unavailable. Switch later with `systemctl --user enable --now pi-roam` or `systemctl --user disable --now pi-roam`, or re-run with `PI_ROAM_MODE=auto` or `PI_ROAM_MODE=manual`. Never run `pi install npm:pi-roam`; that package is an unrelated third-party tmux extension. The official roam installer is `https://pi.dev/roam/install.sh`.
+
 ```mermaid
 flowchart LR
     SHARE[skillpacks vendored trees] --> INSTALL[vps-skillpacks.sh]
@@ -522,6 +526,8 @@ For deeper coverage of failure modes, recovery commands, and how to read `Verify
 | [`cloud-init.yaml`](cloud-init.yaml) | Minimal provider user-data, calls common installer; **Crush is not enabled by default** |
 | [`tailscale.json`](tailscale.json) | Reference Tailscale ACL: tag owners, SSH access policy |
 | [`CustomConfigs/`](CustomConfigs/) | Bundle for the Claude Code statusline (downloaded by `vps-tools.sh`) |
+| [`harnesses/`](harnesses/) | Optional harness pins and licenses; full mini-swe-agent snapshot; metadata-only omp and pi pins |
+| [`lib/vps-harnesses.sh`](lib/vps-harnesses.sh) | Optional omp, mini-swe-agent, pi, pi-durable, and pi-roam installers |
 
 ### Filesystem layout after a successful run
 
@@ -586,6 +592,7 @@ These are points worth being explicit about — non-obvious choices and *why*.
 - **Installer paths:** brew taps where they exist (`opencode`, `crush`); `npm i -g @openai/codex` for Codex (no Linux brew formula); `claude.ai/install.sh` for Claude Code (no Linux cask). Failed installs do not abort the rest of the tools step — each step emits a `[STATUS] warn` line so the operator sees what broke.
 - **Claude Code system-wide symlink.** Claude's installer writes to `~/.local/bin/claude` per-user, so root has no PATH access by default. After Claude install, `vps-tools.sh` creates `/usr/local/bin/claude` as a symlink to `<user>/.local/bin/claude`. Both root and the VPS user can now run `claude`; each user gets their own state under their own `$HOME/.config/claude` dir.
 - **Custom statusline (CustomConfigs).** `vps-tools.sh` fetches `CustomConfigs/claude-statusline-export.tar.gz` after Claude installs, then runs the bundled `install.sh` **twice — once as root, once as `$VPS_USER` via `sudo -Hu`** — so `~/.claude/settings.json` is configured under both `/root/.claude` and `/home/<user>/.claude`. The temp extraction dir is `chown`'d between runs so the user can read it. Settings merge via `jq` with a timestamped backup. See [CustomConfigs/README.md](CustomConfigs/README.md).
+- **Optional harnesses.** `INSTALL_OMP`, `INSTALL_MINI_SWE_AGENT`, `INSTALL_PI`, `INSTALL_PI_DURABLE`, and `INSTALL_PI_ROAM` default to `0`. `vps-tools.sh` installs the selected ones as `$VPS_USER`. `pi-roam` stays on localhost port 8799.
 
 ### Install reporting
 
