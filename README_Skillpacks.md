@@ -25,14 +25,14 @@ flowchart LR
 
 ```bash
 TAG=v1.3.0
-sudo env VPS_SETUP_REF="$TAG" VPS_MENU=1 bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/vpssetup/$TAG/vps-init.sh)"
+sudo env VPS_SETUP_REF="$TAG" VPS_MENU=1 bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/$TAG/vps-init.sh)"
 ```
 
 Without the menu:
 
 ```bash
 TAG=v1.3.0
-sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/vpssetup/$TAG/vps-init.sh)"
+sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/$TAG/vps-init.sh)"
 ```
 
 ## Matt Pocock skills
@@ -74,6 +74,7 @@ Choosing ECC turns Homebrew on and installs Node.js 18 or newer. Homebrew `node`
 - Pin: commit `dca2ec4dfad654e7e0b355786aa79566ecdeb7d1` (main on 2026-12-03). The repository has no release and no tag.
 - Flags: `SKILLPACK_AGENCY=1`, or `agency-agents` in `INSTALL_SKILLPACKS`
 - Ref override: `AGENCY_AGENTS_REF` (the commit pin is checked only for that SHA)
+- Presets: on in `dev` and `full-ai`; off in `minimal` / no preset
 
 The installer downloads the GitHub archive of that commit and checks the archive member names before extracting. It does not run upstream `scripts/install.sh`. That script is interactive and can write project files and tools this installer does not ship. Conversion follows `scripts/convert.sh` and only writes inside the extracted archive. Copies then run as the admin user with the current directory set to that user's home. A failed harness is a line in `/var/lib/vps/skillpack.warn` and does not stop the other harnesses. A file you already had, or edited after install, is left in place. A second run does not rewrite unchanged files.
 
@@ -99,7 +100,7 @@ Filenames in shared directories start with `agency-` (`~/.claude/agents/agency-â
 - Selection: `WSHOBSON_PLUGINS=starter` (default) or `all`, or a comma-separated plugin list
 - Ref override: `WSHOBSON_AGENTS_REF`
 
-`starter` installs the four plugins in the upstream quick start: `python-development`, `javascript-typescript`, `developer-essentials`, and `security-scanning` (8 agents, 36 skills, 5 commands). `all` installs every local plugin. The menu asks which one, and `all` warns before it copies the catalog. Off in every preset.
+`starter` installs the four plugins in the upstream quick start: `python-development`, `javascript-typescript`, `developer-essentials`, and `security-scanning` (8 agents, 36 skills, 5 commands). `all` installs every local plugin. The menu asks which one, and `all` warns before it copies the catalog. On in presets `dev` and `full-ai` (`WSHOBSON_PLUGINS=starter`); off in `minimal` and when no preset is set.
 
 The installer downloads the GitHub archive of that commit. It does not run `make install-*`. Those targets need `uv` and Python 3.12 and write harness config through upstream adapters. Plugin hooks and MCP manifests are not copied, because hooks can run commands. Agents, skills, and commands are copied as the admin user with the current directory set to that user's home. A failed destination is a line in `/var/lib/vps/skillpack.warn`. Narrowing `WSHOBSON_PLUGINS`, or turning the pack off, removes the recorded files for plugins that are no longer selected. A file outside that record, or one you edited after install, stays.
 

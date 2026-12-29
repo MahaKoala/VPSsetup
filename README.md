@@ -31,7 +31,7 @@ Interactive wizard (recommended on a TTY):
 sudo env VPS_SETUP_REF=main bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh)"
 ```
 
-The wizard opens on a Preset screen. `minimal` is the hardened core plus Tailscale and the TUI tools. `dev` adds Homebrew and starter skillpacks. `full-ai` adds the default AI CLIs, ICSDS, and ECC. Each label is generated from the flags that preset applies. Nothing installs until the review screen is confirmed. See [the installer menu](README_InstallerMenu.md).
+The wizard opens on a Preset screen. `minimal` is the hardened core plus Tailscale and the TUI tools. `dev` adds Homebrew plus Matt Pocock, Agency, and wshobson starter. `full-ai` adds the default AI CLIs, ICSDS, and ECC. Docker and the status dashboard stay off in every named preset. Each label is generated from the flags that preset applies. Nothing installs until the review screen is confirmed. Flags and defaults: [installer guide](README_SingleFileVPSinit.md#configuration-highlights). Menu details: [installer menu](README_InstallerMenu.md).
 
 Non-interactive one-liner (supply a public-key source first):
 
@@ -126,6 +126,7 @@ flowchart TB
     SK --> MC[docs/SKILLPACK-MODEL-COMPATIBILITY.md]
     HOME --> IC[README_ICSDS.md]
     HOME --> CR[README_VibecodeCrush.md]
+    HOME --> DASH[README_Dashboard.md]
     HOME --> SSH[README_SSHIDscript.md]
     HOME --> PW[README_FirstLoginPassword.md]
     HOME --> HZ[docs/HETZNER.md]
@@ -175,8 +176,11 @@ flowchart LR
   - [End-of-install report](#end-of-install-report-path-a-only)
 - [Verify the result](#-verify-the-result)
 - [Connect with your real user](#-connect-with-your-real-user)
+- [Root SSH lockdown](#-root-ssh-lockdown)
 - [Lock SSH to the tailnet](#-lock-ssh-to-the-tailnet)
 - [SSH-key-only initial login](#-ssh-key-only-initial-login)
+- [Optional Crush vibe-coding worker](#-optional-crush-vibe-coding-worker)
+- [Optional Tailscale status dashboard](#-optional-tailscale-status-dashboard)
 - [Claude Code statusline](#-claude-code-statusline)
 - [Safety guarantees](#-safety-guarantees)
 - [Re-running & idempotency](#-re-running--idempotency)
@@ -217,18 +221,18 @@ You will want these in hand:
 
 The one-line installer downloads the **shared** worker scripts, then runs swap, bootstrap, hardening, and optional tools. Unlike the old design, `vps-init.sh` does **not** embed separate worker copies.
 
-Releases are semver tags. Pin installs to a tag instead of `main`. `v1.3.0` is the current stable release. It includes the installer menu, ICSDS agent context, the Matt Pocock and ECC skillpacks, and optional skillpacks that stay off until you select them: The Agency (`msitarzewski/agency-agents`, MIT), the wshobson/agents plugin marketplace (MIT, starter plugins by default), a design-skills pack whose individual skills start unchecked, and five vendored upstream packs (`agent-skills`, `security-audit`, `obsidian-skills`, `elephant-goldfish`, and `pstack`) pinned in `skillpacks/VERSIONS.tsv`. See [skillpacks](README_Skillpacks.md).
+Releases are semver tags. Pin installs to a tag instead of `main`. `v1.3.0` is the current stable release. It includes the installer menu, ICSDS agent context, and optional skillpacks. Defaults leave every skillpack off. Preset `dev` turns on Matt Pocock, The Agency (`msitarzewski/agency-agents`, MIT), and wshobson/agents with `WSHOBSON_PLUGINS=starter`. Preset `full-ai` adds those plus ECC (`affaan-m/ecc`). Design skills and the five vendored upstream packs (`agent-skills`, `security-audit`, `obsidian-skills`, `elephant-goldfish`, and `pstack`) stay off in every preset until you select them. Pins live in `skillpacks/VERSIONS.tsv`. See [skillpacks](README_Skillpacks.md) and [the installer menu](README_InstallerMenu.md).
 
 ```bash
 TAG=v1.3.0
-sudo env VPS_SETUP_REF="$TAG" VPS_MENU=1 bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/vpssetup/$TAG/vps-init.sh)"
+sudo env VPS_SETUP_REF="$TAG" VPS_MENU=1 bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/$TAG/vps-init.sh)"
 ```
 
 The same installer without the menu:
 
 ```bash
 TAG=v1.3.0
-sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/vpssetup/$TAG/vps-init.sh)"
+sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/$TAG/vps-init.sh)"
 ```
 
 Do not pipe `vps-init.sh` into bash. A child installer can read the rest of that pipe and skip later stages. Download it, or run the process substitution inside the root shell as above.
@@ -259,27 +263,39 @@ If you'd rather see and edit each file before running, or if `bash <(curl …)` 
 mkdir -p /etc/vps /usr/local/sbin
 TAG="${TAG:-v1.3.0}"
 BASE="https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}"
-curl -fsSL $BASE/bootstrap.env    -o /etc/vps/bootstrap.env
-curl -fsSL $BASE/vps-init.sh      -o /usr/local/sbin/vps-init.sh
-curl -fsSL $BASE/vps-bootstrap.sh -o /usr/local/sbin/vps-bootstrap.sh
-curl -fsSL $BASE/vps-harden.sh    -o /usr/local/sbin/vps-harden.sh
-curl -fsSL $BASE/vps-tools.sh     -o /usr/local/sbin/vps-tools.sh
+curl -fsSL $BASE/bootstrap.env              -o /etc/vps/bootstrap.env
+curl -fsSL $BASE/vps-init.sh                -o /usr/local/sbin/vps-init.sh
+curl -fsSL $BASE/vps-swap.sh                -o /usr/local/sbin/vps-swap.sh
+curl -fsSL $BASE/vps-bootstrap.sh           -o /usr/local/sbin/vps-bootstrap.sh
+curl -fsSL $BASE/vps-harden.sh              -o /usr/local/sbin/vps-harden.sh
+curl -fsSL $BASE/vps-finalize-lockdown.sh   -o /usr/local/sbin/vps-finalize-lockdown.sh
+curl -fsSL $BASE/vps-tools.sh               -o /usr/local/sbin/vps-tools.sh
+curl -fsSL $BASE/vps-skillpacks.sh          -o /usr/local/sbin/vps-skillpacks.sh
+curl -fsSL $BASE/vps-icsds.sh               -o /usr/local/sbin/vps-icsds.sh
+curl -fsSL $BASE/VerifyChecklist.sh         -o /usr/local/sbin/VerifyChecklist.sh
 chmod 600 /etc/vps/bootstrap.env
-chmod 755 /usr/local/sbin/vps-init.sh
-chmod +x /usr/local/sbin/vps-bootstrap.sh /usr/local/sbin/vps-harden.sh /usr/local/sbin/vps-tools.sh
+chmod 755 /usr/local/sbin/vps-init.sh /usr/local/sbin/vps-swap.sh \
+  /usr/local/sbin/vps-bootstrap.sh /usr/local/sbin/vps-harden.sh \
+  /usr/local/sbin/vps-finalize-lockdown.sh /usr/local/sbin/vps-tools.sh \
+  /usr/local/sbin/vps-skillpacks.sh /usr/local/sbin/vps-icsds.sh \
+  /usr/local/sbin/VerifyChecklist.sh
 
 # 2. Edit the config — at minimum fill VPS_USER, SSH_ID/SSH_GH_USER, TAILSCALE_AUTHKEY
 nano /etc/vps/bootstrap.env
 
-# 3. Run, in order
-/usr/local/sbin/vps-bootstrap.sh   # user, hostname, SSH keys, Homebrew, base tooling
-/usr/local/sbin/vps-harden.sh      # SSH lockdown, UFW, fail2ban, sysctl, Tailscale
-/usr/local/sbin/vps-tools.sh       # Claude Code + statusline, AI/agent tooling
+# 3. Run the core pipeline (or just: sudo /usr/local/sbin/vps-init.sh)
+/usr/local/sbin/vps-swap.sh
+/usr/local/sbin/vps-bootstrap.sh           # user, hostname, SSH keys, optional Homebrew
+/usr/local/sbin/vps-harden.sh              # SSH, UFW, fail2ban, sysctl, Tailscale
+# Optional when flags enable them:
+# /usr/local/sbin/vps-tools.sh             # INSTALL_TOOLS=1 or individual CLI flags
+# /usr/local/sbin/vps-skillpacks.sh        # SKILLPACK_*=1 or INSTALL_SKILLPACKS
+# /usr/local/sbin/vps-icsds.sh             # INSTALL_ICSDS=1
 ```
 
-Path B copies `vps-init.sh` to `/usr/local/sbin/vps-init.sh` so the report commands above work after a manual install. Path A stages every worker, including `vps-init.sh`, from the same `VPS_SETUP_REF`.
+Path B copies `vps-init.sh` to `/usr/local/sbin/vps-init.sh` so the report commands above work after a manual install. Prefer Path A when possible: it stages every worker (including finalize-lockdown, fail2ban helpers, skillpacks, ICSDS, and optional dashboard/Crush) from the same `VPS_SETUP_REF`.
 
-[`firstrun.sh`](firstrun.sh) is the same flow as a single copy-pasteable script — handy if your VPS console has no easy way to paste a multi-line block. As of the current revision it includes `vps-tools.sh` in the run order, so a fresh VPS via `firstrun.sh` ships fully tooled.
+[`firstrun.sh`](firstrun.sh) is a thin launcher: it downloads `vps-init.sh` from `VPS_SETUP_REF` and runs it with the same flags. Optional tools, skillpacks, and the dashboard install only when a preset, the menu, or an explicit flag turns them on (defaults leave Homebrew and AI tooling off).
 
 If you skipped `vps-tools.sh` and want to add AI tooling later (or refresh it), it's a stand-alone re-runnable step — pull the latest and run as root:
 
@@ -314,7 +330,7 @@ sudo /usr/local/sbin/vps-init.sh --log /var/log/vps-bootstrap/latest.log
 sudo tail -n 100 /var/log/vps-bootstrap/latest.log
 ```
 
-`VerifyChecklist.sh` reports separately on swap, SSH-key validity, password policy, SSH, UFW, Fail2Ban, Tailscale, TUI tools, optional Docker, `/opt/vps` Node/skillpack paths, and optional developer tools. When `INSTALL_TUI_TOOLS=0` or `INSTALL_DOCKER=0`, those sets are reported as intentionally disabled. `/opt/vps` is kept mode `755` and owned by root so the admin user can traverse Node and ECC checkouts. Read warnings carefully; a successful script exit is not proof that a client can actually connect through its private key.
+`VerifyChecklist.sh` reports separately on swap, SSH-key validity, password policy, SSH, UFW, Fail2Ban, Tailscale, TUI tools, optional Docker, `/opt/vps` Node/skillpack paths, and optional developer tools. When `INSTALL_TUI_TOOLS=0` or `INSTALL_DOCKER=0`, those sets are reported as intentionally disabled. `/opt/vps` is kept mode `755` and owned by root so the admin user can traverse Node and ECC checkouts. `vps-init.sh` sets `umask 077` for secrets under `/etc/vps`; helpers then reopen shared trees (`/opt/vps`, `/usr/local/lib/vpssetup`, `/usr/local/share/vpssetup`) because Ubuntu 26.04's uutils `install -d` applies that umask to parent directories (GNU coreutils does not). Read warnings carefully; a successful script exit is not proof that a client can actually connect through its private key.
 
 The Landlock section reports the running kernel ABI, whether `landlock` is listed in `/sys/kernel/security/lsm` when that file is readable, and `uname -r`. ABI 4 adds TCP bind/connect sandboxing; ABI 10 adds UDP bind/connect-send. A low ABI is informational unless an optional sandboxed AI CLI is installed for `$VPS_USER`, in which case the checklist warns. Landlock that is disabled or blocked (including by container seccomp) is a warning, never a failure, and does not change the exit code. Raising the ABI means booting a newer kernel, for example an Ubuntu HWE kernel or a newer distro release. See [Landlock userspace API](https://docs.kernel.org/userspace-api/landlock.html).
 
@@ -373,7 +389,27 @@ ssh <your-user>@<server-ip>
 ssh <your-user>@<tailscale-hostname>
 ```
 
-The host's tailnet hostname follows the pattern `<prefix>-<role>-<id>` (e.g. `deployeddigital-dev-abc12345`). Run `tailscale status` to see it.
+The host's tailnet hostname follows the pattern `<prefix>-<role>-<id>` (e.g. `deployeddigital-dev-abc12345`). Run `tailscale status` to see it. Keep the original root session open until this key login succeeds.
+
+---
+
+## 🔐 Root SSH lockdown
+
+Hardening is intentionally two-phase so a mistyped key cannot strand you:
+
+1. **First harden pass.** Writes `/etc/ssh/sshd_config.d/01-vps-hardening.conf` with `PermitRootLogin prohibit-password` and keeps `root` in `AllowUsers` (even when `PERMIT_ROOT_LOGIN=no`). Password auth stays off. A legacy `99-vps-hardening.conf` is migrated to `01-` when present.
+2. **Timer.** `vps-finalize-lockdown.timer` runs about once a minute (cron fallback when systemd is not pid 1).
+3. **Trigger.** sshd records `Accepted publickey for $VPS_USER from …` (`journalctl -t sshd` / `-t sshd-session`, or the same line in `auth.log`).
+4. **Lockdown.** `vps-finalize-lockdown.sh` sets `PermitRootLogin no`, removes `root` from `AllowUsers`, requires `sshd -t` to pass, reloads ssh, writes `/var/lib/vps/root-ssh-locked`, and disables the timer.
+
+Check or force the step:
+
+```bash
+sudo /usr/local/sbin/vps-finalize-lockdown.sh --check
+sudo /usr/local/sbin/vps-finalize-lockdown.sh
+```
+
+**Recovery (console or rescue):** edit `/etc/ssh/sshd_config.d/01-vps-hardening.conf` to restore `PermitRootLogin prohibit-password` and add `root` back to `AllowUsers`, remove `/var/lib/vps/root-ssh-locked` if you need the timer to re-arm later, then `sshd -t && systemctl reload ssh`. Prefer the provider console over guessing public SSH. See [troubleshooting](README_Troubleshooting.md).
 
 ---
 
@@ -387,7 +423,7 @@ echo 'TAILNET_SSH_VERIFIED="1"' | sudo tee -a /etc/vps/bootstrap.env
 sudo /usr/local/sbin/vps-harden.sh
 ```
 
-The harden script **refuses to run** if you set `PUBLIC_SSH_ALLOWED=0` before you set `TAILNET_SSH_VERIFIED=1` after testing another session, or if Tailscale is disconnected — it won't lock you out. After it succeeds, the `--- SSH access summary ---` block at the bottom shows the verified tailnet rule and confirms root key access is still available as the recovery hatch.
+The harden script **refuses** if you set `PUBLIC_SSH_ALLOWED=0` before `TAILNET_SSH_VERIFIED=1` after testing another session, or if Tailscale is disconnected. After it succeeds, the `--- SSH access summary ---` block shows the verified tailnet rule. Root SSH remains available only until the [root SSH lockdown](#-root-ssh-lockdown) above completes.
 
 ---
 
@@ -460,7 +496,7 @@ The harden script has several layers of lockout protection. Worth knowing what e
 - **Pre-flight key check.** Before tightening anything, the script verifies that at least one of `/home/<user>/.ssh/authorized_keys` or `/root/.ssh/authorized_keys` is non-empty. If both are empty and password auth is being disabled → **abort** with a clear error.
 - **Per-path warnings.** If `PermitRootLogin` allows root login but `/root/.ssh/authorized_keys` is empty → **warn** that the saved root key won't actually work. If `<user>` has no keys but root does → warn that only root SSH will work after hardening.
 - **Current-session warning.** If the harden script is running inside an SSH session and the new `AllowUsers` list would exclude the user you're currently logged in as → **warn** explicitly: `Open a NEW shell as '<user>' (or root) BEFORE closing this session.`
-- **Drop-in rollback on validation failure.** The script backs up the existing `99-vps-hardening.conf`, writes the new one, and runs `sshd -t`. If `sshd -t` rejects the new drop-in → restore the previous one (or remove ours if there was no prior version) and exit. A broken sshd config is never left in place.
+- **Drop-in rollback on validation failure.** The script backs up the existing `01-vps-hardening.conf` (migrating a legacy `99-vps-hardening.conf` when present), writes the new one, and runs `sshd -t`. If `sshd -t` rejects the new drop-in → restore the previous one (or remove ours if there was no prior version) and exit. A broken sshd config is never left in place.
 - **UFW lockout gate.** `PUBLIC_SSH_ALLOWED=0` requires `tailscale status` to succeed before UFW is enabled (so you can't blindly enable a firewall with no SSH path to the box).
 - **Tailnet rule verification.** When the lockdown removes the public SSH rule, it first checks `ufw status` for the `tailscale0 ... ALLOW` rule. If that rule isn't visible, the public rule is left in place.
 
@@ -496,7 +532,9 @@ For deeper coverage of failure modes, recovery commands, and how to read `Verify
 | `ERROR: refusing to disable password auth — neither <user> nor /root/.ssh/authorized_keys has any keys` | No SSH key sources were resolved during bootstrap — re-run `vps-bootstrap.sh` with `SSH_ID` / `SSH_GH_USER` / `SSH_AUTHORIZED_KEYS` set, or add a key manually before re-running harden |
 | `WARN: PermitRootLogin=… but /root/.ssh/authorized_keys is empty` | sshd allows root key login but no key is installed for root. Add the key your laptop uses to `/root/.ssh/authorized_keys` (or set `PERMIT_ROOT_LOGIN=no` and rely on `<user>` only) |
 | `WARN: SSH'd in as '<x>' but new AllowUsers will be: <y>` | You're running the harden script as a user who won't be allowed in after reload. **Don't log out** — open a new SSH session as `<user>` (or root) first to verify access |
-| `ERROR: sshd -t rejected new drop-in; rolling back` | Something invalidated `99-vps-hardening.conf` — typically a stray character in `SSH_PORT` / `PERMIT_ROOT_LOGIN` / `ALLOW_PASSWORD_AUTH`. The previous drop-in is restored automatically; fix the env file and re-run |
+| `ERROR: sshd -t rejected new drop-in; rolling back` | Something invalidated `01-vps-hardening.conf` — typically a stray character in `SSH_PORT` / `PERMIT_ROOT_LOGIN` / `ALLOW_PASSWORD_AUTH`. The previous drop-in is restored automatically; fix the env file and re-run |
+| `$VPS_USER` cannot traverse `/opt/vps` / ECC install fails | An earlier `umask 077` run left `/opt/vps` mode `700`. Re-run tools/skillpacks (they call `vps_prepare_opt_vps`) or `sudo chmod 755 /opt/vps` |
+| Root SSH stopped working after first admin key login | Expected: finalize lockdown. Recover from console/rescue via [Root SSH lockdown](#-root-ssh-lockdown) |
 | `Missing privilege separation directory: /run/sshd` | `/run` is a tmpfs and `/run/sshd` was cleared. Current scripts run `mkdir -p /run/sshd && chmod 0755 /run/sshd` before `sshd -t`; if you see this, you're running an old copy — re-pull `vps-harden.sh` |
 | `Address already in use` from `ssh.service` start | Orphan `sshd` listener from a previous failed start is holding the port (Ubuntu's `KillMode=process` leaves it around). Current scripts auto-detect and kill `[listener]` orphans before `start`. Manual fix: `sudo kill <pid>; sudo systemctl reset-failed ssh.service; sudo systemctl start ssh.service` |
 | `<var>: unbound variable` (e.g. `DISABLE_IPV6_SSH`) | Your `/etc/vps/bootstrap.env` is missing a var the latest harden script references. Current `vps-harden.sh` has a defaults block that backstops every optional var; re-pull the latest harden |
@@ -524,6 +562,8 @@ For deeper coverage of failure modes, recovery commands, and how to read `Verify
 | [`vps-bootstrap.sh`](vps-bootstrap.sh) | Apt packages, default TUI tools, optional Docker Engine, hostname, dynamic user, validated SSH public keys, optional Homebrew and opt-in password hook |
 | [`vps-harden.sh`](vps-harden.sh) | OpenSSH, UFW default-deny without reset, Fail2Ban, updates, sysctl and Tailscale installation/join; access policies are managed separately |
 | [`vps-finalize-lockdown.sh`](vps-finalize-lockdown.sh) | After a confirmed admin key login, sets `PermitRootLogin no` and drops root from `AllowUsers` |
+| [`vps-fail2ban-allowlist-expire.sh`](vps-fail2ban-allowlist-expire.sh) | Removes the temporary operator fail2ban allow-list after `FAIL2BAN_IGNOREIP_UNTIL` |
+| [`vps-fail2ban-ignore-jump.sh`](vps-fail2ban-ignore-jump.sh) | fail2ban `ignorecommand` helper for `FAIL2BAN_IGNORE_HOSTS` |
 | [`vps-tools.sh`](vps-tools.sh) | Optional full AI tool suite (Claude, OpenCode, Crush, Codex, tmuxai, Ollama) |
 | [`vps-skillpacks.sh`](vps-skillpacks.sh) | Optional skillpacks, including vendored upstream copies; see [README_Skillpacks.md](README_Skillpacks.md) |
 | [`vps-icsds.sh`](vps-icsds.sh) | Optional ICSDS agent context; see [README_ICSDS.md](README_ICSDS.md) |
@@ -567,10 +607,12 @@ For deeper coverage of failure modes, recovery commands, and how to read `Verify
 /var/log/vps-bootstrap/latest.log  # symlink to the current bootstrap run
 /var/log/vps-bootstrap/run-*.log   # one file per bootstrap run
 /opt/vps                           # mode 755; Node prefix and ECC checkouts
+/opt/vps-dashboard/                # optional; only when INSTALL_DASHBOARD=1
+/var/lib/vps/root-ssh-locked       # marker after root SSH finalize lockdown
 /usr/local/lib/vpssetup/           # menu, skillpack, and UI helpers
 /home/<user>/.vps-shell.sh         # sentinel: aliases, tool init, hook source
-/home/<user>/.firstlogin-passwd.sh # one-shot password prompt
-/home/<user>/.password_set         # appears once user has set a password
+/home/<user>/.firstlogin-passwd.sh # only when FIRST_LOGIN_PASSWORD_PROMPT=1
+/home/<user>/.password_set         # appears once that optional password is set
 ```
 
 ---
@@ -583,13 +625,13 @@ These are points worth being explicit about — non-obvious choices and *why*.
 
 - **`sshd reload`, not `restart`.** The decision is whether the SSH port is already open, not whether `ssh.service` looks active. A masked `ssh.socket` often leaves sshd listening while the unit reports inactive. If the port is open, the script disables and masks the socket without stopping it, then reloads `ssh.service` when that unit is active, or sends SIGHUP to the sshd pid from `ss -Htlnp sport = :PORT`. It never starts or restarts ssh in that case. `ssh.service` is enabled so the next boot starts sshd with the socket masked. The service is started only when nothing is listening.
 - **Do not start ssh over a live port.** `reload-or-restart` is a start when `ssh.service` is inactive. On Ubuntu 24.04 that start fails with `Address already in use` and systemd SIGKILLs the sshd that already holds the port. The script does not do that. If the port is open it only reloads or sends SIGHUP. `restore_ssh_listener` remains a last resort and logs loudly if it runs.
-- **sshd drop-in rollback.** Snapshot `99-vps-hardening.conf` to `*.bak` before writing the new one; `sshd -t` validates; on failure restore the backup (or remove ours if there was no prior). A broken drop-in is never left in place.
+- **sshd drop-in rollback.** Snapshot `01-vps-hardening.conf` to `*.bak` before writing the new one (legacy `99-vps-hardening.conf` is migrated); `sshd -t` validates; on failure restore the backup (or remove ours if there was no prior). A broken drop-in is never left in place.
 - **Pre-flight key check before tightening sshd.** Verify *at least one* of `<user>`'s or `root`'s `authorized_keys` is non-empty before disabling password auth. Warn (don't abort) on empty root keys when `PermitRootLogin` is permissive.
 - **Privilege-separation runtime dir.** `mkdir -p /run/sshd && chmod 0755 /run/sshd` before `sshd -t`. `/run` is a tmpfs; the directory is normally materialised by `ssh.service`'s `RuntimeDirectory=sshd` at start time, but `sshd -t` runs *before* that, so the script has to create it itself.
 - **Defaults block for partial env files.** Every optional `bootstrap.env` var (≈25 of them) gets a `: "${VAR:=default}"` line at the top of `vps-harden.sh`. So `set -u` doesn't trip when an older or hand-edited env file is missing newer vars. Required vars (`VPS_USER`) use `:?` instead — clean error if absent.
 - **Ubuntu 24.04 `ssh.socket`:** if something is listening on the SSH port, `systemctl disable ssh.socket` and `systemctl mask ssh.socket` without stopping it, then `systemctl reload ssh.service` when that unit is active, otherwise SIGHUP the sshd pid from `ss -Htlnp 'sport = :PORT'`. Never start or restart ssh while the port is open. `ssh.service` is enabled so the next boot starts sshd normally with the socket masked. Only when nothing is listening does the script start `ssh.service`. If the port is closed afterwards, `restore_ssh_listener` logs an error and tries to bring `ssh.socket` and `ssh.service` back before the script exits.
 - **Mirror keys to root:** yes, during bootstrap, as a transitional safety net. Append+dedupe (not overwrite) so re-runs preserve any keys the cloud provider seeded or that you added by hand. The first hardening pass keeps `PermitRootLogin prohibit-password` (no passwords, key-only) and leaves `root` in `AllowUsers`.
-- **Root SSH stays until the new user has logged in with a key.** Hardening does not set `PermitRootLogin no` or drop `root` from `AllowUsers` on the first pass, even if `PERMIT_ROOT_LOGIN=no`. `/usr/local/sbin/vps-finalize-lockdown.sh` and `vps-finalize-lockdown.timer` (about once a minute, on containers, pods, and VMs) wait for an sshd-tagged record of that user's key login (`journalctl -t sshd` or `-t sshd-session`, and the same `sshd[pid]:` line in `auth.log`, including ` from `). The script's own status text is not a match. Only then does it set `PermitRootLogin no`, remove `root` from `AllowUsers`, require `sshd -t` to pass, reload ssh, and disable the timer. A failed `sshd -t` restores the previous drop-in and does not reload. Run the same step by hand: `sudo /usr/local/sbin/vps-finalize-lockdown.sh`. Log in once as the new user with your key before closing the root session.
+- **Root SSH stays until the new user has logged in with a key.** Hardening does not set `PermitRootLogin no` or drop `root` from `AllowUsers` on the first pass, even if `PERMIT_ROOT_LOGIN=no`. `/usr/local/sbin/vps-finalize-lockdown.sh` and `vps-finalize-lockdown.timer` (about once a minute, on containers, pods, and VMs) wait for an sshd-tagged record of that user's key login (`journalctl -t sshd` or `-t sshd-session`, and the same `sshd[pid]:` line in `auth.log`, including ` from `). The script's own status text is not a match. Only then does it set `PermitRootLogin no`, remove `root` from `AllowUsers`, require `sshd -t` to pass, reload ssh, write `/var/lib/vps/root-ssh-locked`, and disable the timer. A failed `sshd -t` restores the previous drop-in and does not reload. Run the same step by hand: `sudo /usr/local/sbin/vps-finalize-lockdown.sh` (or `--check`). Log in once as the new user with your key before closing the root session. Operator-facing summary: [Root SSH lockdown](#-root-ssh-lockdown).
 
 ### Tailscale
 
@@ -635,7 +677,7 @@ These are deliberately *not* automated in the scripts above because they require
 
 - **Secret injection.** Anything you put in cloud-init `user-data` lands on disk (`/var/lib/cloud/instances/*/user-data.txt`). For real secrets (Anthropic/OpenAI/OpenRouter API keys, long-lived Tailscale keys, registry credentials), use **SOPS + age**, **HashiCorp Vault**, **Doppler**, or **Infisical**. A common pattern: cloud-init installs only a short-lived bootstrap token, then the VPS pulls the rest from your secret store via Tailscale ACLs.
 - **AI tool API keys.** `vps-tools.sh` deliberately doesn't write `~/.config/tmuxai/config.yaml`, `~/.config/opencode/config.json`, etc. Drop secrets into `/etc/vps/secrets.env`, mode 0600, and source it from the user's `.profile` so each tool reads `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, etc. from environment.
-- **Re-running on long-lived VPSs.** The scripts are idempotent, but for fleets, prefer pinning to a script version (`?ref=v1.3.0` on the GitHub raw URL) and tracking which version is installed (`/etc/vps/version`). For drift detection consider a tiny periodic systemd timer that re-runs the bootstrap and reports a diff.
+- **Re-running on long-lived VPSs.** The scripts are idempotent, but for fleets, prefer pinning to a script version (`VPS_SETUP_REF=v1.3.0`) and tracking which ref is installed with `grep '^VPS_SETUP_REF=' /etc/vps/bootstrap.env`. For drift detection consider a tiny periodic systemd timer that re-runs the bootstrap and reports a diff.
 - **First-boot systemd unit.** If you don't want cloud-init, a `/etc/systemd/system/vps-firstboot.service` with `ConditionPathExists=!/var/lib/vps/bootstrapped` running `vps-bootstrap.sh && vps-harden.sh && touch /var/lib/vps/bootstrapped` is the equivalent.
 - **IPv6.** SSH and UFW handle IPv6 by default. If you don't need it, set `DISABLE_IPV6=1` and `DISABLE_IPV6_SSH=1`. Otherwise verify `ufw status` shows v6 rules, and that your tailnet has IPv6 enabled if you want dual-stack across the mesh.
 - **Backups / snapshots.** Hetzner's automated snapshots are cheap; enable them per-server via the API. For application data, set up `restic` or `borg` to a Backblaze B2 / S3 bucket. Not included by default because retention/policy varies wildly.
@@ -673,7 +715,7 @@ These are deliberately *not* automated in the scripts above because they require
 
 Issues and pull requests welcome at <https://github.com/MahaKoala/VPSsetup>.
 
-**When editing the bootstrap pipeline,** keep the **standalone scripts** (`vps-bootstrap.sh`, `vps-harden.sh`, `vps-tools.sh`) as the source of truth — they are what `cloud-init.yaml` and `firstrun.sh` curl directly. `vps-init.sh` only orchestrates the standalone workers; do not reintroduce embedded worker copies. Run `bash -n *.sh` and the PR validation workflow before merging.
+**When editing the bootstrap pipeline,** keep the **standalone workers** (`vps-bootstrap.sh`, `vps-harden.sh`, `vps-tools.sh`, `vps-skillpacks.sh`, `vps-icsds.sh`, and the rest staged by `vps-init.sh`) as the source of truth. `cloud-init.yaml` and `firstrun.sh` call the shared installer; do not reintroduce embedded worker copies. Run `bash -n *.sh` and the PR validation workflow before merging.
 
 ---
 

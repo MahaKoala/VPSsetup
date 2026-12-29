@@ -53,7 +53,7 @@ Saved choices is unavailable until /etc/vps/bootstrap.env exists.
 6 help     Explain each preset; nothing installs from Help
 ```
 
-`minimal` keeps the hardened core, Tailscale, and the TUI tools. `dev` adds Homebrew and the Matt Pocock, Agency, and wshobson starter packs. `full-ai` adds Claude Code, Codex, OpenCode, Crush, TmuxAI, ICSDS, and ECC. Gemini CLI, Docker, and the optional omp/pi harnesses stay off in every named preset. After a preset, the review screen lists Enabled and Skipped items and offers Install, Back (opens Custom with those choices), or Cancel. Cancel writes nothing.
+`minimal` keeps the hardened core, Tailscale, and the TUI tools. `dev` adds Homebrew and the Matt Pocock, Agency, and wshobson starter packs. `full-ai` adds Claude Code, Codex, OpenCode, Crush, TmuxAI, ICSDS, and ECC. Gemini CLI, Docker, the status dashboard, and the optional omp/pi harnesses stay off in every named preset. After a preset, the review screen lists Enabled and Skipped items and offers Install, Back (opens Custom with those choices), or Cancel. Cancel writes nothing.
 
 For noninteractive operation:
 
@@ -80,6 +80,8 @@ ssh -o PreferredAuthentications=publickey -o PasswordAuthentication=no maha@YOUR
 
 If you see a password prompt without the two `-o` flags, it is not a password the installer created. Check key fingerprints and the client-side identity selection. Do not close your root console until a **new session** succeeds.
 
+After that first admin key login, `vps-finalize-lockdown.timer` sets `PermitRootLogin no` and drops `root` from `AllowUsers` (marker: `/var/lib/vps/root-ssh-locked`). See [Root SSH lockdown](README.md#-root-ssh-lockdown).
+
 ## Tailscale and optional lockdown
 
 Tailscale may be installed but not authenticated if `TAILSCALE_AUTHKEY` is empty. You can join interactively:
@@ -100,11 +102,12 @@ Homebrew and agent tools are not installed in the lightweight cloud-init example
 sudo /usr/local/sbin/vps-swap.sh
 sudo /usr/local/sbin/vps-bootstrap.sh
 sudo /usr/local/sbin/vps-harden.sh
-sudo /usr/local/sbin/vps-tools.sh
+sudo /usr/local/sbin/vps-tools.sh            # when INSTALL_TOOLS=1 or CLI flags are set
+sudo /usr/local/sbin/vps-skillpacks.sh       # when SKILLPACK_* / INSTALL_SKILLPACKS is set
 sudo /usr/local/sbin/VerifyChecklist.sh
 ```
 
-There is no cloud-init requirement for those commands. Logs append to `/var/log/vps-bootstrap.log`, and each bootstrap run also has a file under `/var/log/vps-bootstrap/` with `latest.log` pointing at the current one. After install, run `sudo /usr/local/sbin/vps-init.sh --report` or `--list-runs`. Hetzner's cloud-init wrapper also logs to `/var/log/hetzner-firstboot.log`. Default TUI tools are `bmon`, `iftop`, `vnstat`, `btm`, `gping`, and `lsd` unless `INSTALL_TUI_TOOLS=0`.
+There is no cloud-init requirement for those commands. Logs append to `/var/log/vps-bootstrap.log`, and each bootstrap run also has a file under `/var/log/vps-bootstrap/` with `latest.log` pointing at the current one. After install, run `sudo /usr/local/sbin/vps-init.sh --report` or `--list-runs`. Hetzner's cloud-init wrapper also logs to `/var/log/hetzner-firstboot.log`. Default TUI tools are `bmon`, `iftop`, `vnstat`, `btm`, `gping`, and `lsd` unless `INSTALL_TUI_TOOLS=0`. Opt into the Tailscale status dashboard with `--dashboard` / `INSTALL_DASHBOARD=1` (see [README_Dashboard.md](README_Dashboard.md)).
 
 For troubleshooting and recovery, see [the Hetzner deployment guide](docs/HETZNER.md) and [README_Troubleshooting.md](README_Troubleshooting.md).
 

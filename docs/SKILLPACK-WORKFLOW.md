@@ -257,7 +257,7 @@ You do not need all three on every project. Overlap is expected. Pick the opinio
 
 ## Full VPSsetup skillpack matrix
 
-Every pack below is off unless a preset, the installer menu, `INSTALL_SKILLPACKS`, or its flag selects it. `full-ai` turns on `icsds-core` and `vps-ops`. `dev` and `full-ai` turn on Matt Pocock. The five vendored upstream packs stay off in every preset.
+Every pack below is off unless a preset, the installer menu, `INSTALL_SKILLPACKS`, or its flag selects it. `dev` turns on Matt Pocock, The Agency, and wshobson (`WSHOBSON_PLUGINS=starter`). `full-ai` adds those plus ECC (`ECC_PROFILE=core`), `icsds-core`, and `vps-ops`. The five vendored upstream packs stay off in every preset.
 
 | Pack | Lifecycle stage | Core question | Source type | When to enable | Flag / selector |
 |---|---|---|---|---|---|
@@ -424,7 +424,8 @@ If the pack is selected and that row is missing, the checklist warns.
 | Team shipping a service | `agent-skills` | `ecc` full, Agency, wshobson `all` |
 | Hard bug or migration | `pstack` | Extra process packs unless the team already uses them |
 | Security review | `security-audit` | Unrelated design and vault packs |
-| `full-ai` preset | `icsds-core`, `vps-ops`, Matt Pocock, ECC `core` | The five vendored upstream packs, design skills, `pqc` |
+| `full-ai` preset | `icsds-core`, `vps-ops`, Matt Pocock, Agency, wshobson starter, ECC `core` | The five vendored upstream packs, design skills, `pqc` |
+| `dev` preset | Matt Pocock, Agency, wshobson starter | ECC, ICSDS packs, the five vendored upstream packs, design skills |
 
 Add one pack, run a real task, then decide whether the next pack earns its context.
 

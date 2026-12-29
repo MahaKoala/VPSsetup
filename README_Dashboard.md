@@ -15,7 +15,7 @@
 | **CLI** | `vps-init.sh --dashboard` / `--no-dashboard` |
 | **Listen** | `127.0.0.1:8088` only |
 | **Publish** | `tailscale serve --bg` HTTPS to the MagicDNS name |
-| **Ubuntu** | 24.04 and 26.04 |
+| **Tested on** | Ubuntu 24.04 and 26.04 (installer OS gate is broader; see [README.md](README.md)) |
 
 ## What it is
 
