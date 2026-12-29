@@ -72,7 +72,7 @@ The `VPS_SETUP_REF` value selects the worker versions. New configuration is save
 ## What the installer actually does
 
 1. Downloads the shared `bootstrap.env` defaults when no saved configuration exists.
-2. Saves a shell-escaped configuration and fetches `vps-swap.sh`, `vps-bootstrap.sh`, `vps-harden.sh`, `vps-tools.sh`, and `VerifyChecklist.sh`.
+2. Saves a shell-escaped configuration and fetches `vps-init.sh` plus `vps-swap.sh`, `vps-bootstrap.sh`, `vps-harden.sh`, `vps-tools.sh`, and `VerifyChecklist.sh` into `/usr/local/sbin`.
 3. Runs swap, base bootstrap, and hardening, in that order.
 4. Runs the optional full tools worker when `INSTALL_TOOLS=1`. That flag also turns Homebrew and its package list on, the same way the interactive prompt does.
 5. **Separately**, runs the modular Crush worker only if `INSTALL_VIBECODE_CRUSH=1`. This does not require `INSTALL_TOOLS=1`.
@@ -84,6 +84,7 @@ Cloud-init calls **this same** `vps-init.sh` with its prewritten environment fil
 ## Independent workers
 
 ```bash
+sudo /usr/local/sbin/vps-init.sh --report  # latest bootstrap tally
 sudo /usr/local/sbin/vps-swap.sh           # RAM-aware swap only
 sudo /usr/local/sbin/vps-bootstrap.sh      # packages, user, validated SSH keys
 sudo /usr/local/sbin/vps-harden.sh         # SSH/UFW/Tailscale security

@@ -796,6 +796,7 @@ if [[ -f "$_vps_lib_dir/vps-menu.sh" ]]; then
 fi
 
 worker_scripts=(
+    vps-init.sh
     vps-swap.sh
     vps-bootstrap.sh
     vps-harden.sh
@@ -934,7 +935,8 @@ if [[ "$RUN_HARDEN" == "1" ]]; then
     vps_ui_cmd "sudo /usr/local/sbin/vps-finalize-lockdown.sh"
     vps_ui_info "Review the latest bootstrap run:"
     vps_ui_cmd "sudo /usr/local/sbin/vps-init.sh --report"
-    vps_ui_cmd "sudo /usr/local/sbin/VerifyChecklist.sh --list-runs"
+    vps_ui_cmd "sudo /usr/local/sbin/vps-init.sh --list-runs"
+    vps_ui_cmd "sudo /usr/local/sbin/vps-init.sh --log /var/log/vps-bootstrap/latest.log"
 fi
 VPS_INIT_DONE=1
 }

@@ -38,6 +38,7 @@ For what a *successful* run looks like (so you can recognise when something has 
 | `<var>: unbound variable` | [§6 partial env file](#var-unbound-variable-eg-disable_ipv6_ssh) |
 | `bash: -c: line 1: syntax error near unexpected token 'then'` | [§6 heredoc/argv](#bash--c-line-1-syntax-error-near-unexpected-token-then) |
 | `bash: /dev/fd/63: No such file or directory` | [§6 sudo+process-sub race](#bash-devfd63-no-such-file-or-directory--curl-23-failure-writing-output) |
+| `sudo: /usr/local/sbin/vps-init.sh: command not found` | [§6 missing installed installer](#sudo-usrlocalsbinvps-initsh-command-not-found) |
 | Verify shows ✗ for sshd-T or UFW | [§7 reading verify output](#7-reading-verifychecklistsh-output) |
 | `Landlock ABI 10 or later is required to deny all network access` or checklist `UDP network deny needs ABI 10+` | [§7 Landlock ABI warning](#landlock-abi-warning) |
 | Enabled skillpack missing from the harness | [Skillpacks Troubleshooting](#skillpacks-troubleshooting) |
@@ -568,6 +569,26 @@ curl -fsSL <url> | sudo bash
 sudo -i
 bash <(curl -fsSL <url>)
 ```
+
+### `sudo: /usr/local/sbin/vps-init.sh: command not found`
+
+**Cause:** Older installers downloaded the worker scripts into `/usr/local/sbin` and left `vps-init.sh` itself uninstalled. A one-line `bash <(curl …)` run has no file on disk to copy, so the README report commands fail even though `VerifyChecklist.sh` is present.
+
+**Workaround on an older install:**
+
+```bash
+sudo /usr/local/sbin/VerifyChecklist.sh --report
+sudo /usr/local/sbin/VerifyChecklist.sh --list-runs
+sudo /usr/local/sbin/VerifyChecklist.sh --report --log /var/log/vps-bootstrap/latest.log
+```
+
+**Fix:** re-run the installer from a ref that installs `vps-init.sh` into `/usr/local/sbin`:
+
+```bash
+sudo env VPS_SETUP_REF=main bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh)"
+```
+
+After that, `sudo /usr/local/sbin/vps-init.sh --report`, `--list-runs`, and `--log` work. Those flags still call `VerifyChecklist.sh`.
 
 ### `Refusing to use reserved username`
 

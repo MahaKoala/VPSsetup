@@ -785,6 +785,11 @@ fi
 section "Hostname / OS"
 hn=$(hostnamectl --static 2>/dev/null || hostname)
 ok "hostname: $hn"
+if [[ -x /usr/local/sbin/vps-init.sh ]]; then
+    ok "/usr/local/sbin/vps-init.sh is installed and executable"
+else
+    warn "/usr/local/sbin/vps-init.sh is missing or not executable — older installs can use sudo /usr/local/sbin/VerifyChecklist.sh --report, or re-run the installer from a fixed ref"
+fi
 if [[ -r /etc/os-release ]]; then
     # shellcheck disable=SC1091
     . /etc/os-release
