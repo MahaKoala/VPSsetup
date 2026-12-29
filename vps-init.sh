@@ -48,6 +48,7 @@ Usage:
 Install options:
   --tui-tools / --no-tui-tools     Install or skip bmon, iftop, vnstat, btm, gping, lsd
   --docker / --no-docker           Install or skip official Docker Engine
+  --dashboard / --no-dashboard     Install or skip the Tailscale status dashboard
   --no-color                       Disable ANSI colors (also NO_COLOR, TERM=dumb)
   --source vendored|upstream|upstream-latest
                                    Skillpack tree: this repo's dated copy (default),
@@ -79,6 +80,7 @@ OPTION_FLAG_NAMES=(
     INSTALL_BREW_PACKAGES
     INSTALL_TOOLS
     INSTALL_VIBECODE_CRUSH
+    INSTALL_DASHBOARD
     STAGE_DEEPSEEK_SUPERAGENT
     INSTALL_TAILSCALE
     INSTALL_TUI_TOOLS
@@ -486,6 +488,7 @@ install_staged_workers() {
 
 # --no-tui-tools and --skip-tui-tools set INSTALL_TUI_TOOLS=0.
 # --docker sets INSTALL_DOCKER=1. --no-docker and --skip-docker set it to 0.
+# --dashboard sets INSTALL_DASHBOARD=1. --no-dashboard turns it off.
 # --report, --list-runs, and --log are handled before provisioning.
 # Other arguments are ignored so a future flag does not make an older caller fail.
 vps_parse_init_args() {
@@ -500,6 +503,8 @@ vps_parse_init_args() {
             --tui-tools) INSTALL_TUI_TOOLS=1 ;;
             --docker) INSTALL_DOCKER=1 ;;
             --no-docker|--skip-docker) INSTALL_DOCKER=0 ;;
+            --dashboard) INSTALL_DASHBOARD=1 ;;
+            --no-dashboard) INSTALL_DASHBOARD=0 ;;
             --no-color) VPS_NO_COLOR=1 ;;
             --source)
                 shift
@@ -627,6 +632,7 @@ esac
 : "${INSTALL_BREW:=0}"
 : "${INSTALL_TOOLS:=0}"
 : "${INSTALL_VIBECODE_CRUSH:=0}"
+: "${INSTALL_DASHBOARD:=0}"
 : "${VPS_SETUP_REF:=main}"
 : "${INSTALL_TAILSCALE:=1}"
 : "${INSTALL_TUI_TOOLS:=1}"
@@ -712,10 +718,13 @@ if [[ -f "$_script_dir/lib/vps-menu.sh" ]]; then
     if [[ -d "$_script_dir/icsds" ]]; then
         mkdir -p /usr/local/share/vpssetup
         rm -rf /usr/local/share/vpssetup/icsds /usr/local/share/vpssetup/skillpacks \
-            /usr/local/share/vpssetup/harnesses
+            /usr/local/share/vpssetup/harnesses /usr/local/share/vpssetup/vps-dashboard
         cp -a "$_script_dir/icsds" "$_script_dir/skillpacks" /usr/local/share/vpssetup/
         if [[ -d "$_script_dir/harnesses" ]]; then
             cp -a "$_script_dir/harnesses" /usr/local/share/vpssetup/
+        fi
+        if [[ -d "$_script_dir/vps-dashboard" ]]; then
+            cp -a "$_script_dir/vps-dashboard" /usr/local/share/vpssetup/
         fi
     fi
 else
@@ -739,9 +748,10 @@ else
             mkdir -p "$_vps_lib_dir" /usr/local/share/vpssetup
             cp -f "$_root/lib/"*.sh "$_vps_lib_dir/" 2>/dev/null || true
             rm -rf /usr/local/share/vpssetup/icsds /usr/local/share/vpssetup/skillpacks \
-                /usr/local/share/vpssetup/harnesses
+                /usr/local/share/vpssetup/harnesses /usr/local/share/vpssetup/vps-dashboard
             cp -a "$_root/icsds" "$_root/skillpacks" /usr/local/share/vpssetup/ 2>/dev/null || true
             cp -a "$_root/harnesses" /usr/local/share/vpssetup/ 2>/dev/null || true
+            cp -a "$_root/vps-dashboard" /usr/local/share/vpssetup/ 2>/dev/null || true
             rm -rf "$_top"
         else
             echo "WARN: context archive for ${VPS_SETUP_REF} failed the path check." >&2
@@ -810,6 +820,9 @@ worker_scripts=(
 )
 if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" ]]; then
     worker_scripts+=(vps-vibecode-crush.sh)
+fi
+if [[ "${INSTALL_DASHBOARD:-0}" == "1" ]]; then
+    worker_scripts+=(vps-dashboard.sh)
 fi
 if [[ "${STAGE_DEEPSEEK_SUPERAGENT:-0}" == "1" ]]; then
     worker_scripts+=(vps-deepseek-superagent.sh)
@@ -891,6 +904,12 @@ fi
 if [[ "${INSTALL_VIBECODE_CRUSH:-0}" == "1" ]]; then
     vps_ui_step "Optional stage: Crush vibe coding"
     "$SBIN_DIR/vps-vibecode-crush.sh"
+fi
+if [[ "${INSTALL_DASHBOARD:-0}" == "1" ]]; then
+    vps_ui_step "Optional stage: Tailscale status dashboard"
+    # Password via prompt / DASHBOARD_PASSWORD / DASHBOARD_PASSWORD_STDIN only.
+    # Never put the password on a sudo argv.
+    "$SBIN_DIR/vps-dashboard.sh"
 fi
 if [[ "${STAGE_DEEPSEEK_SUPERAGENT:-0}" == "1" ]]; then
     vps_ui_step "Optional stage: DeepSeek Super-Agent source only"

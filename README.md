@@ -421,6 +421,20 @@ Crush uses the modern `crushrc` format and supports **Anthropic, OpenAI, OpenRou
 
 ---
 
+## 📡 Optional Tailscale status dashboard
+
+> **Opt-in only.** Read-only Overview / Details / Data sources UI on `127.0.0.1:8088`, published with Tailscale Serve (HTTPS, Funnel off), behind a password login. Off by default (`INSTALL_DASHBOARD=0`).
+
+```bash
+# Prefer stdin or a hidden prompt. Never put the password on a sudo argv.
+printf '%s' "$DASHBOARD_PASSWORD" | sudo env DASHBOARD_PASSWORD_STDIN=1 INSTALL_DASHBOARD=1 \
+  bash /usr/local/sbin/vps-dashboard.sh
+```
+
+Or pass `--dashboard` to `vps-init.sh`. See [README_Dashboard.md](README_Dashboard.md) and [`vps-dashboard/RULEBOOK.md`](vps-dashboard/RULEBOOK.md).
+
+---
+
 ## 🤖 Claude Code statusline
 
 `vps-tools.sh` installs Claude Code (Anthropic's CLI agent) and applies a custom statusline showing:
@@ -514,6 +528,7 @@ For deeper coverage of failure modes, recovery commands, and how to read `Verify
 | [`vps-skillpacks.sh`](vps-skillpacks.sh) | Optional skillpacks, including vendored upstream copies; see [README_Skillpacks.md](README_Skillpacks.md) |
 | [`vps-icsds.sh`](vps-icsds.sh) | Optional ICSDS agent context; see [README_ICSDS.md](README_ICSDS.md) |
 | [`vps-vibecode-crush.sh`](vps-vibecode-crush.sh) | **Optional standalone Crush setup:** providers, MCP/LSP profiles and slash commands |
+| [`vps-dashboard.sh`](vps-dashboard.sh) | **Optional status dashboard:** read-only Tailscale Serve UI; see [README_Dashboard.md](README_Dashboard.md) |
 | [`vps-deepseek-superagent.sh`](vps-deepseek-superagent.sh) | **Experimental, explicit opt-in:** stage the research prototype source; never run it automatically |
 | [`VerifyChecklist.sh`](VerifyChecklist.sh) | Post-install audit. `--quiet` for cron, `--report` for the latest run tally plus prior runs, `--log` to select a run, `--list-runs` to list saved runs, `--no-color` to disable ANSI |
 | [`vps-swap.sh`](vps-swap.sh) | RAM-aware swap setup, independent of cloud-init |
@@ -646,6 +661,7 @@ These are deliberately *not* automated in the scripts above because they require
 | [README_SSHIDscript.md](README_SSHIDscript.md) | `addnew-sshid-key.sh` / `addupdate-sshid-key.sh` |
 | [README_FirstLoginPassword.md](README_FirstLoginPassword.md) | SSH-key-only default and optional password prompt |
 | [README_VibecodeCrush.md](README_VibecodeCrush.md) | Optional Crush worker, provider matrix, MCP and LSP profiles |
+| [README_Dashboard.md](README_Dashboard.md) | Optional Tailscale status dashboard (password login, Serve only) |
 | [CustomConfigs/README.md](CustomConfigs/README.md) | Claude Code statusline bundle |
 | [docs/HETZNER.md](docs/HETZNER.md) | Hetzner cloud-init and recovery |
 | [icsds/README.md](icsds/README.md) | Vendored ICSDS tree |
@@ -665,7 +681,7 @@ Issues and pull requests welcome at <https://github.com/MahaKoala/VPSsetup>.
 
 <sub>Built for self-hosted infrastructure. Lockout-safe. Idempotent. Designed to be re-run.</sub>
 
-**Docs:** [Installer](README_SingleFileVPSinit.md) · [Scripts](README_VPSscripts.md) · [Menu](README_InstallerMenu.md) · [Sample run](README_SampleExperience.md) · [Skillpacks](README_Skillpacks.md) · [Skillpack workflow](docs/SKILLPACK-WORKFLOW.md) · [ICSDS](README_ICSDS.md) · [Crush](README_VibecodeCrush.md) · [SSH keys](README_SSHIDscript.md) · [Passwords](README_FirstLoginPassword.md) · [Troubleshooting](README_Troubleshooting.md) · [Hetzner](docs/HETZNER.md) · [Statusline](CustomConfigs/README.md)
+**Docs:** [Installer](README_SingleFileVPSinit.md) · [Scripts](README_VPSscripts.md) · [Menu](README_InstallerMenu.md) · [Sample run](README_SampleExperience.md) · [Skillpacks](README_Skillpacks.md) · [Skillpack workflow](docs/SKILLPACK-WORKFLOW.md) · [ICSDS](README_ICSDS.md) · [Crush](README_VibecodeCrush.md) · [Dashboard](README_Dashboard.md) · [SSH keys](README_SSHIDscript.md) · [Passwords](README_FirstLoginPassword.md) · [Troubleshooting](README_Troubleshooting.md) · [Hetzner](docs/HETZNER.md) · [Statusline](CustomConfigs/README.md)
 
 <br>
 

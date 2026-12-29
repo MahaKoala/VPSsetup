@@ -1,0 +1,45 @@
+[Unit]
+Description=VPS read-only realtime status dashboard
+Wants=network-online.target vps-dashboard-collector.timer
+After=network-online.target vps-dashboard-collector.service
+
+[Service]
+Type=simple
+User=vps-dashboard
+Group=vps-dashboard
+WorkingDirectory=/opt/vps-dashboard
+ExecStart=/usr/bin/python3 -I -B /opt/vps-dashboard/server.py
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_NETLINK
+IPAddressDeny=any
+IPAddressAllow=localhost
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+SystemCallArchitectures=native
+MemoryHigh=64M
+MemoryMax=96M
+TasksMax=64
+LimitNOFILE=256
+
+[Install]
+WantedBy=multi-user.target
