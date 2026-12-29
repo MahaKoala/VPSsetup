@@ -39,6 +39,22 @@ sudo env VPS_SETUP_REF=main bash -c "bash <(curl -fsSL https://raw.githubusercon
 
 The installer asks for an admin username, SSH key source, optional hostname, Tailscale authentication, and optional Homebrew/AI packages. It creates `/etc/vps/bootstrap.env` and downloads the same workers used by Hetzner.
 
+On a TTY the first menu screen is Preset. Each item carries a one-line description generated from the flags that preset applies. Nothing installs until the review screen is confirmed.
+
+```text
+Preset. A preset fills the install choices. Nothing installs until the final confirmation. Custom lets you toggle each item. Help describes every preset.
+Saved choices is unavailable until /etc/vps/bootstrap.env exists.
+
+1 saved    Unavailable: no saved config at /etc/vps/bootstrap.env
+2 minimal  Core only: user, SSH, UFW, fail2ban, swap, Tailscale, TUI tools
+3 dev      Core + Homebrew, Matt Pocock, Agency, wshobson
+4 full-ai  Core + Homebrew, AI CLIs, ICSDS, ECC, skillpacks
+5 custom   Toggle each item; nothing installs until you confirm
+6 help     Explain each preset; nothing installs from Help
+```
+
+`minimal` keeps the hardened core, Tailscale, and the TUI tools. `dev` adds Homebrew and the Matt Pocock, Agency, and wshobson starter packs. `full-ai` adds Claude Code, Codex, OpenCode, Crush, TmuxAI, ICSDS, and ECC. Gemini CLI, Docker, and the optional omp/pi harnesses stay off in every named preset. After a preset, the review screen lists Enabled and Skipped items and offers Install, Back (opens Custom with those choices), or Cancel. Cancel writes nothing.
+
 For noninteractive operation:
 
 ```bash

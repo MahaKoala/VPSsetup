@@ -48,162 +48,595 @@ vps_menu_engine() {
     printf '%s\n' plain
 }
 
+# Named presets write every optional flag below. Tailscale and TUI tools stay
+# out of this table so an explicit INSTALL_TAILSCALE or INSTALL_TUI_TOOLS
+# survives. BREW_PACKAGES=__CATALOG__ expands to the Homebrew catalog.
+# Descriptions are generated from this same table.
+vps_preset_table() {
+    cat <<'EOF'
+minimal|INSTALL_BREW|0
+minimal|INSTALL_BREW_PACKAGES|0
+minimal|BREW_PACKAGES|
+minimal|INSTALL_CLI_TOOLS|0
+minimal|INSTALL_OPENCODE|0
+minimal|INSTALL_CRUSH_CLI|0
+minimal|INSTALL_CODEX|0
+minimal|INSTALL_CLAUDE_CODE|0
+minimal|INSTALL_CLAUDE_STATUSLINE|0
+minimal|INSTALL_TMUXAI|0
+minimal|INSTALL_OLLAMA|0
+minimal|INSTALL_GEMINI_CLI|0
+minimal|INSTALL_OMP|0
+minimal|INSTALL_MINI_SWE_AGENT|0
+minimal|INSTALL_PI|0
+minimal|INSTALL_PI_DURABLE|0
+minimal|INSTALL_PI_ROAM|0
+minimal|PI_ROAM_MODE|manual
+minimal|INSTALL_ICSDS|0
+minimal|INSTALL_VIBECODE_CRUSH|0
+minimal|INSTALL_TOOLS|0
+minimal|INSTALL_DOCKER|0
+minimal|INSTALL_NODE_LTS|0
+minimal|STAGE_DEEPSEEK_SUPERAGENT|0
+minimal|INSTALL_SKILLPACKS|
+minimal|SKILLPACK_MATTPOCOCK|0
+minimal|SKILLPACK_ECC|0
+minimal|SKILLPACK_AGENCY|0
+minimal|SKILLPACK_WSHOBSON|0
+minimal|WSHOBSON_PLUGINS|starter
+minimal|SKILLPACK_DESIGN|0
+minimal|VPS_DESIGN_SKILLS|none
+minimal|SKILLPACK_WORKFLOW_PLUS|0
+minimal|VPS_WORKFLOW_PLUS_SKILLS|none
+minimal|SKILLPACK_MARKETING|0
+minimal|VPS_MARKETING_SKILLS|none
+minimal|SKILLPACK_DOCS_CREATIVE|0
+minimal|VPS_DOCS_CREATIVE_SKILLS|none
+minimal|SKILLPACK_DESIGN_MOTION|0
+minimal|VPS_DESIGN_MOTION_SKILLS|none
+minimal|SKILLPACK_NATIVE_GUIDES|0
+minimal|VPS_NATIVE_GUIDES_SKILLS|none
+minimal|SKILLPACK_AGENT_SKILLS|0
+minimal|SKILLPACK_SECURITY_AUDIT|0
+minimal|SKILLPACK_OBSIDIAN|0
+minimal|SKILLPACK_EGM|0
+minimal|SKILLPACK_PSTACK|0
+minimal|ECC_CLAUDE_HOOKS|off
+dev|INSTALL_BREW|1
+dev|INSTALL_BREW_PACKAGES|1
+dev|INSTALL_CLI_TOOLS|1
+dev|BREW_PACKAGES|__CATALOG__
+dev|INSTALL_OPENCODE|0
+dev|INSTALL_CRUSH_CLI|0
+dev|INSTALL_CODEX|0
+dev|INSTALL_CLAUDE_CODE|0
+dev|INSTALL_CLAUDE_STATUSLINE|0
+dev|INSTALL_TMUXAI|0
+dev|INSTALL_OLLAMA|0
+dev|INSTALL_GEMINI_CLI|0
+dev|INSTALL_OMP|0
+dev|INSTALL_MINI_SWE_AGENT|0
+dev|INSTALL_PI|0
+dev|INSTALL_PI_DURABLE|0
+dev|INSTALL_PI_ROAM|0
+dev|PI_ROAM_MODE|manual
+dev|INSTALL_ICSDS|0
+dev|INSTALL_VIBECODE_CRUSH|0
+dev|INSTALL_TOOLS|0
+dev|INSTALL_DOCKER|0
+dev|INSTALL_NODE_LTS|0
+dev|STAGE_DEEPSEEK_SUPERAGENT|0
+dev|INSTALL_SKILLPACKS|
+dev|SKILLPACK_MATTPOCOCK|1
+dev|SKILLPACK_ECC|0
+dev|SKILLPACK_AGENCY|1
+dev|SKILLPACK_WSHOBSON|1
+dev|WSHOBSON_PLUGINS|starter
+dev|SKILLPACK_DESIGN|0
+dev|VPS_DESIGN_SKILLS|none
+dev|SKILLPACK_WORKFLOW_PLUS|0
+dev|VPS_WORKFLOW_PLUS_SKILLS|none
+dev|SKILLPACK_MARKETING|0
+dev|VPS_MARKETING_SKILLS|none
+dev|SKILLPACK_DOCS_CREATIVE|0
+dev|VPS_DOCS_CREATIVE_SKILLS|none
+dev|SKILLPACK_DESIGN_MOTION|0
+dev|VPS_DESIGN_MOTION_SKILLS|none
+dev|SKILLPACK_NATIVE_GUIDES|0
+dev|VPS_NATIVE_GUIDES_SKILLS|none
+dev|SKILLPACK_AGENT_SKILLS|0
+dev|SKILLPACK_SECURITY_AUDIT|0
+dev|SKILLPACK_OBSIDIAN|0
+dev|SKILLPACK_EGM|0
+dev|SKILLPACK_PSTACK|0
+full-ai|INSTALL_BREW|1
+full-ai|INSTALL_BREW_PACKAGES|1
+full-ai|INSTALL_CLI_TOOLS|1
+full-ai|BREW_PACKAGES|__CATALOG__
+full-ai|INSTALL_CLAUDE_CODE|1
+full-ai|INSTALL_CLAUDE_STATUSLINE|1
+full-ai|INSTALL_CODEX|1
+full-ai|INSTALL_OPENCODE|1
+full-ai|INSTALL_CRUSH_CLI|1
+full-ai|INSTALL_VIBECODE_CRUSH|1
+full-ai|INSTALL_TMUXAI|1
+full-ai|INSTALL_ICSDS|1
+full-ai|INSTALL_SKILLPACKS|icsds-core vps-ops
+full-ai|SKILLPACK_MATTPOCOCK|1
+full-ai|SKILLPACK_ECC|1
+full-ai|SKILLPACK_AGENCY|1
+full-ai|SKILLPACK_WSHOBSON|1
+full-ai|WSHOBSON_PLUGINS|starter
+full-ai|SKILLPACK_DESIGN|0
+full-ai|VPS_DESIGN_SKILLS|none
+full-ai|SKILLPACK_WORKFLOW_PLUS|0
+full-ai|VPS_WORKFLOW_PLUS_SKILLS|none
+full-ai|SKILLPACK_MARKETING|0
+full-ai|VPS_MARKETING_SKILLS|none
+full-ai|SKILLPACK_DOCS_CREATIVE|0
+full-ai|VPS_DOCS_CREATIVE_SKILLS|none
+full-ai|SKILLPACK_DESIGN_MOTION|0
+full-ai|VPS_DESIGN_MOTION_SKILLS|none
+full-ai|SKILLPACK_NATIVE_GUIDES|0
+full-ai|VPS_NATIVE_GUIDES_SKILLS|none
+full-ai|SKILLPACK_AGENT_SKILLS|0
+full-ai|SKILLPACK_SECURITY_AUDIT|0
+full-ai|SKILLPACK_OBSIDIAN|0
+full-ai|SKILLPACK_EGM|0
+full-ai|SKILLPACK_PSTACK|0
+full-ai|INSTALL_GEMINI_CLI|0
+full-ai|INSTALL_OMP|0
+full-ai|INSTALL_MINI_SWE_AGENT|0
+full-ai|INSTALL_PI|0
+full-ai|INSTALL_PI_DURABLE|0
+full-ai|INSTALL_PI_ROAM|0
+full-ai|PI_ROAM_MODE|manual
+full-ai|INSTALL_OLLAMA|0
+full-ai|INSTALL_DOCKER|0
+full-ai|STAGE_DEEPSEEK_SUPERAGENT|0
+full-ai|INSTALL_NODE_LTS|0
+full-ai|INSTALL_TOOLS|0
+EOF
+}
+
+vps_preset_catalog_packages() {
+    if [[ -n "${VPS_BREW_CATALOG:-}" ]]; then
+        printf '%s' "$VPS_BREW_CATALOG"
+        return 0
+    fi
+    local id out=""
+    while IFS= read -r id; do
+        [[ -n "$id" ]] || continue
+        out+="$id "
+    done < <(vps_brew_catalog)
+    printf '%s' "${out% }"
+}
+
 # Apply a preset. Does not touch SSH, fail2ban, or root-lockdown settings.
 # Explicit environment flags must be re-applied by the caller afterwards.
+# Tailscale and TUI tools are left unchanged.
 vps_apply_preset() {
     local preset="${1:-${VPS_PRESET:-}}"
+    local row name value
     case "$preset" in
-        ""|saved) return 0 ;;
-        minimal)
-            INSTALL_BREW=0
-            INSTALL_BREW_PACKAGES=0
-            INSTALL_CLI_TOOLS=0
-            INSTALL_OPENCODE=0
-            INSTALL_CRUSH_CLI=0
-            INSTALL_CODEX=0
-            INSTALL_CLAUDE_CODE=0
-            INSTALL_CLAUDE_STATUSLINE=0
-            INSTALL_TMUXAI=0
-            INSTALL_OLLAMA=0
-            INSTALL_GEMINI_CLI=0
-            INSTALL_OMP=0
-            INSTALL_MINI_SWE_AGENT=0
-            INSTALL_PI=0
-            INSTALL_PI_DURABLE=0
-            INSTALL_PI_ROAM=0
-            PI_ROAM_MODE=manual
-            INSTALL_ICSDS=0
-            INSTALL_VIBECODE_CRUSH=0
-            INSTALL_TOOLS=0
-            INSTALL_DOCKER=0
-            INSTALL_NODE_LTS=0
-            STAGE_DEEPSEEK_SUPERAGENT=0
-            INSTALL_SKILLPACKS=""
-            SKILLPACK_MATTPOCOCK=0
-            SKILLPACK_ECC=0
-            SKILLPACK_AGENCY=0
-            SKILLPACK_WSHOBSON=0
-            WSHOBSON_PLUGINS=starter
-            SKILLPACK_DESIGN=0
-            VPS_DESIGN_SKILLS=none
-            SKILLPACK_WORKFLOW_PLUS=0
-            VPS_WORKFLOW_PLUS_SKILLS=none
-            SKILLPACK_MARKETING=0
-            VPS_MARKETING_SKILLS=none
-            SKILLPACK_DOCS_CREATIVE=0
-            VPS_DOCS_CREATIVE_SKILLS=none
-            SKILLPACK_DESIGN_MOTION=0
-            VPS_DESIGN_MOTION_SKILLS=none
-            SKILLPACK_NATIVE_GUIDES=0
-            VPS_NATIVE_GUIDES_SKILLS=none
-            SKILLPACK_AGENT_SKILLS=0
-            SKILLPACK_SECURITY_AUDIT=0
-            SKILLPACK_OBSIDIAN=0
-            SKILLPACK_EGM=0
-            SKILLPACK_PSTACK=0
-            ECC_CLAUDE_HOOKS=off
-            ;;
-        dev)
-            INSTALL_BREW=1
-            INSTALL_BREW_PACKAGES=1
-            INSTALL_CLI_TOOLS=1
-            BREW_PACKAGES="${VPS_BREW_CATALOG:-${BREW_PACKAGES:-}}"
-            INSTALL_OPENCODE=0
-            INSTALL_CRUSH_CLI=0
-            INSTALL_CODEX=0
-            INSTALL_CLAUDE_CODE=0
-            INSTALL_CLAUDE_STATUSLINE=0
-            INSTALL_TMUXAI=0
-            INSTALL_OLLAMA=0
-            INSTALL_GEMINI_CLI=0
-            INSTALL_OMP=0
-            INSTALL_MINI_SWE_AGENT=0
-            INSTALL_PI=0
-            INSTALL_PI_DURABLE=0
-            INSTALL_PI_ROAM=0
-            PI_ROAM_MODE=manual
-            INSTALL_ICSDS=0
-            INSTALL_VIBECODE_CRUSH=0
-            INSTALL_TOOLS=0
-            INSTALL_SKILLPACKS=""
-            SKILLPACK_MATTPOCOCK=1
-            SKILLPACK_ECC=0
-            SKILLPACK_AGENCY=1
-            SKILLPACK_WSHOBSON=1
-            WSHOBSON_PLUGINS=starter
-            SKILLPACK_DESIGN=0
-            VPS_DESIGN_SKILLS=none
-            SKILLPACK_WORKFLOW_PLUS=0
-            VPS_WORKFLOW_PLUS_SKILLS=none
-            SKILLPACK_MARKETING=0
-            VPS_MARKETING_SKILLS=none
-            SKILLPACK_DOCS_CREATIVE=0
-            VPS_DOCS_CREATIVE_SKILLS=none
-            SKILLPACK_DESIGN_MOTION=0
-            VPS_DESIGN_MOTION_SKILLS=none
-            SKILLPACK_NATIVE_GUIDES=0
-            VPS_NATIVE_GUIDES_SKILLS=none
-            SKILLPACK_AGENT_SKILLS=0
-            SKILLPACK_SECURITY_AUDIT=0
-            SKILLPACK_OBSIDIAN=0
-            SKILLPACK_EGM=0
-            SKILLPACK_PSTACK=0
-            ;;
-        full-ai)
-            INSTALL_BREW=1
-            INSTALL_BREW_PACKAGES=1
-            INSTALL_CLI_TOOLS=1
-            BREW_PACKAGES="${VPS_BREW_CATALOG:-${BREW_PACKAGES:-}}"
-            INSTALL_CLAUDE_CODE=1
-            INSTALL_CLAUDE_STATUSLINE=1
-            INSTALL_CODEX=1
-            INSTALL_OPENCODE=1
-            INSTALL_CRUSH_CLI=1
-            INSTALL_VIBECODE_CRUSH=1
-            INSTALL_TMUXAI=1
-            INSTALL_ICSDS=1
-            INSTALL_SKILLPACKS="icsds-core vps-ops"
-            SKILLPACK_MATTPOCOCK=1
-            SKILLPACK_ECC=1
-            SKILLPACK_AGENCY=1
-            SKILLPACK_WSHOBSON=1
-            WSHOBSON_PLUGINS=starter
-            SKILLPACK_DESIGN=0
-            VPS_DESIGN_SKILLS=none
-            SKILLPACK_WORKFLOW_PLUS=0
-            VPS_WORKFLOW_PLUS_SKILLS=none
-            SKILLPACK_MARKETING=0
-            VPS_MARKETING_SKILLS=none
-            SKILLPACK_DOCS_CREATIVE=0
-            VPS_DOCS_CREATIVE_SKILLS=none
-            SKILLPACK_DESIGN_MOTION=0
-            VPS_DESIGN_MOTION_SKILLS=none
-            SKILLPACK_NATIVE_GUIDES=0
-            VPS_NATIVE_GUIDES_SKILLS=none
-            SKILLPACK_AGENT_SKILLS=0
-            SKILLPACK_SECURITY_AUDIT=0
-            SKILLPACK_OBSIDIAN=0
-            SKILLPACK_EGM=0
-            SKILLPACK_PSTACK=0
-            ECC_PROFILE="${ECC_PROFILE:-core}"
-            ECC_CLAUDE_HOOKS="${ECC_CLAUDE_HOOKS:-off}"
-            INSTALL_GEMINI_CLI=0
-            INSTALL_OMP=0
-            INSTALL_MINI_SWE_AGENT=0
-            INSTALL_PI=0
-            INSTALL_PI_DURABLE=0
-            INSTALL_PI_ROAM=0
-            PI_ROAM_MODE=manual
-            INSTALL_OLLAMA=0
-            INSTALL_DOCKER=0
-            STAGE_DEEPSEEK_SUPERAGENT=0
-            INSTALL_NODE_LTS=0
-            ;;
+        ""|saved|custom) return 0 ;;
+        minimal|dev|full-ai) ;;
         *)
             echo "ERROR: unknown VPS_PRESET '$preset' (minimal, dev, full-ai, saved)." >&2
             return 1
             ;;
     esac
+    while IFS='|' read -r row name value; do
+        [[ "$row" == "$preset" ]] || continue
+        [[ -n "$name" ]] || continue
+        if [[ "$name" == "BREW_PACKAGES" && "$value" == "__CATALOG__" ]]; then
+            value="$(vps_preset_catalog_packages)"
+        fi
+        printf -v "$name" '%s' "$value"
+    done < <(vps_preset_table)
+    if [[ "$preset" == "full-ai" ]]; then
+        ECC_PROFILE="${ECC_PROFILE:-core}"
+        ECC_CLAUDE_HOOKS="${ECC_CLAUDE_HOOKS:-off}"
+    fi
+}
+
+vps_flag_on() {
+    [[ "${1:-0}" == "1" ]]
+}
+
+vps_any_ai_cli_on() {
+    vps_flag_on "${INSTALL_CLAUDE_CODE:-0}" && return 0
+    vps_flag_on "${INSTALL_CODEX:-0}" && return 0
+    vps_flag_on "${INSTALL_OPENCODE:-0}" && return 0
+    vps_flag_on "${INSTALL_CRUSH_CLI:-0}" && return 0
+    vps_flag_on "${INSTALL_VIBECODE_CRUSH:-0}" && return 0
+    vps_flag_on "${INSTALL_TMUXAI:-0}" && return 0
+    vps_flag_on "${INSTALL_GEMINI_CLI:-0}" && return 0
+    vps_flag_on "${INSTALL_OLLAMA:-0}" && return 0
+    vps_flag_on "${INSTALL_OMP:-0}" && return 0
+    vps_flag_on "${INSTALL_MINI_SWE_AGENT:-0}" && return 0
+    vps_flag_on "${INSTALL_PI:-0}" && return 0
+    vps_flag_on "${INSTALL_PI_DURABLE:-0}" && return 0
+    vps_flag_on "${INSTALL_PI_ROAM:-0}" && return 0
+    return 1
+}
+
+vps_any_skillpack_on() {
+    vps_flag_on "${SKILLPACK_MATTPOCOCK:-0}" && return 0
+    vps_flag_on "${SKILLPACK_ECC:-0}" && return 0
+    vps_flag_on "${SKILLPACK_AGENCY:-0}" && return 0
+    vps_flag_on "${SKILLPACK_WSHOBSON:-0}" && return 0
+    vps_flag_on "${SKILLPACK_DESIGN:-0}" && return 0
+    vps_flag_on "${SKILLPACK_AGENT_SKILLS:-0}" && return 0
+    vps_flag_on "${SKILLPACK_SECURITY_AUDIT:-0}" && return 0
+    vps_flag_on "${SKILLPACK_OBSIDIAN:-0}" && return 0
+    vps_flag_on "${SKILLPACK_EGM:-0}" && return 0
+    vps_flag_on "${SKILLPACK_PSTACK:-0}" && return 0
+    [[ -n "${INSTALL_SKILLPACKS:-}" ]] && return 0
+    return 1
+}
+
+# Compact one-line description of the flags currently in this shell.
+# Named-preset menu labels call this after applying that preset.
+# Help and Review print the expanded enabled/skipped lists.
+vps_describe_enabled_selection() {
+    local extras=()
+    local core="user, SSH, UFW, fail2ban, swap"
+    local joined="" item
+    if vps_flag_on "${INSTALL_TAILSCALE:-1}"; then
+        core+=", Tailscale"
+    fi
+    if vps_flag_on "${INSTALL_TUI_TOOLS:-1}"; then
+        core+=", TUI tools"
+    fi
+    if vps_flag_on "${INSTALL_BREW:-0}" || vps_flag_on "${INSTALL_BREW_PACKAGES:-0}"; then
+        extras+=("Homebrew")
+    fi
+    if vps_any_ai_cli_on; then
+        extras+=("AI CLIs")
+    fi
+    if vps_flag_on "${INSTALL_ICSDS:-0}"; then
+        extras+=("ICSDS")
+    fi
+    if vps_flag_on "${SKILLPACK_ECC:-0}"; then
+        extras+=("ECC")
+    fi
+    # Keep the menu line short on 80-column terminals. Dev names its three
+    # starter packs. Full-ai already lists AI CLIs, so the packs stay grouped.
+    if vps_any_ai_cli_on; then
+        if vps_any_skillpack_on; then extras+=("skillpacks"); fi
+    else
+        if vps_flag_on "${SKILLPACK_MATTPOCOCK:-0}"; then extras+=("Matt Pocock"); fi
+        if vps_flag_on "${SKILLPACK_AGENCY:-0}"; then extras+=("Agency"); fi
+        if vps_flag_on "${SKILLPACK_WSHOBSON:-0}"; then extras+=("wshobson"); fi
+        if vps_flag_on "${SKILLPACK_DESIGN:-0}" || vps_flag_on "${SKILLPACK_AGENT_SKILLS:-0}" \
+            || vps_flag_on "${SKILLPACK_SECURITY_AUDIT:-0}" || vps_flag_on "${SKILLPACK_OBSIDIAN:-0}" \
+            || vps_flag_on "${SKILLPACK_EGM:-0}" || vps_flag_on "${SKILLPACK_PSTACK:-0}" \
+            || [[ -n "${INSTALL_SKILLPACKS:-}" ]]; then
+            extras+=("skillpacks")
+        fi
+    fi
+    if vps_flag_on "${INSTALL_DOCKER:-0}"; then extras+=("Docker"); fi
+    if vps_flag_on "${INSTALL_NODE_LTS:-0}"; then extras+=("Node LTS"); fi
+    if vps_flag_on "${STAGE_DEEPSEEK_SUPERAGENT:-0}"; then extras+=("DeepSeek"); fi
+    if [[ ${#extras[@]} -eq 0 ]]; then
+        printf 'Core only: %s' "$core"
+        return 0
+    fi
+    for item in "${extras[@]}"; do
+        if [[ -n "$joined" ]]; then
+            joined+=", "
+        fi
+        joined+="$item"
+    done
+    printf 'Core + %s' "$joined"
+}
+
+vps_preset_description() {
+    local preset="$1"
+    case "$preset" in
+        saved)
+            vps_saved_preset_description
+            ;;
+        custom)
+            printf '%s' "Toggle each item; nothing installs until you confirm"
+            ;;
+        help)
+            printf '%s' "Explain each preset; nothing installs from Help"
+            ;;
+        minimal|dev|full-ai)
+            (
+                INSTALL_TAILSCALE="${INSTALL_TAILSCALE:-1}"
+                INSTALL_TUI_TOOLS="${INSTALL_TUI_TOOLS:-1}"
+                vps_apply_preset "$preset"
+                vps_describe_enabled_selection
+            )
+            ;;
+        *)
+            printf '%s' "$preset"
+            ;;
+    esac
+}
+
+vps_saved_config_path() {
+    printf '%s\n' "${ENV_FILE:-/etc/vps/bootstrap.env}"
+}
+
+vps_saved_config_exists() {
+    [[ -f "$(vps_saved_config_path)" ]]
+}
+
+vps_saved_config_ref() {
+    local file line value
+    file="$(vps_saved_config_path)"
+    [[ -f "$file" ]] || return 1
+    value=""
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" =~ ^[[:space:]]*VPS_SETUP_REF=(.*)$ ]]; then
+            value="${BASH_REMATCH[1]}"
+        fi
+    done < "$file"
+    value="${value%\"}"
+    value="${value#\"}"
+    value="${value%\'}"
+    value="${value#\'}"
+    [[ -n "$value" ]] || return 1
+    printf '%s\n' "$value"
+}
+
+vps_saved_config_date() {
+    local file
+    file="$(vps_saved_config_path)"
+    [[ -f "$file" ]] || return 1
+    if date -u -r "$file" +%Y-%m-%d >/dev/null 2>&1; then
+        date -u -r "$file" +%Y-%m-%d
+        return 0
+    fi
+    stat -c %y "$file" 2>/dev/null | cut -c1-10
+}
+
+vps_saved_preset_description() {
+    local path ref day
+    path="$(vps_saved_config_path)"
+    if ! vps_saved_config_exists; then
+        printf 'Unavailable: no saved config at %s' "$path"
+        return 0
+    fi
+    ref="$(vps_saved_config_ref || true)"
+    day="$(vps_saved_config_date || true)"
+    if [[ -n "$ref" && -n "$day" ]]; then
+        printf 'Reload %s (ref %s, saved %s)' "$path" "$ref" "$day"
+    elif [[ -n "$ref" ]]; then
+        printf 'Reload %s (ref %s)' "$path" "$ref"
+    elif [[ -n "$day" ]]; then
+        printf 'Reload %s (saved %s)' "$path" "$day"
+    else
+        printf 'Reload saved choices from %s' "$path"
+    fi
+}
+
+vps_preset_menu_prompt() {
+    local path
+    path="$(vps_saved_config_path)"
+    printf '%s\n' "Preset. A preset fills the install choices. Nothing installs until the final confirmation. Custom lets you toggle each item. Help describes every preset."
+    if vps_saved_config_exists; then
+        printf 'Saved choices reloads %s.\n' "$path"
+    else
+        printf 'Saved choices is unavailable until %s exists.\n' "$path"
+    fi
+}
+
+# Prints tag|description for the Preset screen. Tests compare these labels
+# with vps_preset_description so the menu cannot drift from the flag table.
+vps_preset_menu_items() {
+    local id
+    for id in saved minimal dev full-ai custom help; do
+        printf '%s|%s\n' "$id" "$(vps_preset_description "$id")"
+    done
+}
+
+vps_preset_help_text() {
+    local id desc
+    cat <<'EOF'
+A preset is a named set of install flags. Core always includes the admin user,
+SSH keys, SSH hardening, UFW, fail2ban, swap, unattended upgrades, and delayed
+root lockdown. Tailscale and the TUI tools stay on unless you turn them off.
+Nothing is installed until you confirm Install on the review screen.
+
+EOF
+    for id in saved minimal dev full-ai custom; do
+        desc="$(vps_preset_description "$id")"
+        printf '%s: %s\n' "$id" "$desc"
+        case "$id" in
+            saved)
+                if vps_saved_config_exists; then
+                    printf '  Reloads the last saved flags. Cancel leaves that file unchanged.\n'
+                else
+                    printf '  Hidden as a usable choice until the first install writes the file.\n'
+                fi
+                ;;
+            minimal|dev|full-ai)
+                (
+                    vps_apply_preset "$id"
+                    printf '  Enabled: %s\n' "$(vps_review_enabled_line)"
+                    printf '  Skipped: %s\n' "$(vps_review_skipped_line)"
+                )
+                ;;
+            custom)
+                printf '  Walks every checklist so you can turn items on or off.\n'
+                ;;
+        esac
+        printf '\n'
+    done
+    printf 'Back returns to the Preset screen. Cancel leaves the machine unchanged.\n'
+}
+
+vps_review_join() {
+    local joined="" item
+    for item in "$@"; do
+        [[ -n "$item" ]] || continue
+        if [[ -n "$joined" ]]; then
+            joined+=", "
+        fi
+        joined+="$item"
+    done
+    if [[ -z "$joined" ]]; then
+        printf '%s' "(none)"
+    else
+        printf '%s' "$joined"
+    fi
+}
+
+vps_review_enabled_line() {
+    local items=("core")
+    vps_flag_on "${INSTALL_TAILSCALE:-1}" && items+=("Tailscale")
+    vps_flag_on "${INSTALL_TUI_TOOLS:-1}" && items+=("TUI tools")
+    vps_flag_on "${INSTALL_BREW:-0}" && items+=("Homebrew")
+    vps_flag_on "${INSTALL_CLAUDE_CODE:-0}" && items+=("Claude Code")
+    vps_flag_on "${INSTALL_CLAUDE_STATUSLINE:-0}" && items+=("statusline")
+    vps_flag_on "${INSTALL_CODEX:-0}" && items+=("Codex")
+    vps_flag_on "${INSTALL_OPENCODE:-0}" && items+=("OpenCode")
+    vps_flag_on "${INSTALL_CRUSH_CLI:-0}" && items+=("Crush CLI")
+    vps_flag_on "${INSTALL_VIBECODE_CRUSH:-0}" && items+=("Crush config")
+    vps_flag_on "${INSTALL_TMUXAI:-0}" && items+=("TmuxAI")
+    vps_flag_on "${INSTALL_GEMINI_CLI:-0}" && items+=("Gemini CLI")
+    vps_flag_on "${INSTALL_OLLAMA:-0}" && items+=("Ollama")
+    vps_flag_on "${INSTALL_OMP:-0}" && items+=("omp")
+    vps_flag_on "${INSTALL_MINI_SWE_AGENT:-0}" && items+=("mini-swe-agent")
+    vps_flag_on "${INSTALL_PI:-0}" && items+=("pi")
+    vps_flag_on "${INSTALL_PI_DURABLE:-0}" && items+=("pi-durable")
+    vps_flag_on "${INSTALL_PI_ROAM:-0}" && items+=("pi-roam")
+    vps_flag_on "${INSTALL_ICSDS:-0}" && items+=("ICSDS")
+    vps_flag_on "${SKILLPACK_MATTPOCOCK:-0}" && items+=("Matt Pocock")
+    vps_flag_on "${SKILLPACK_ECC:-0}" && items+=("ECC")
+    vps_flag_on "${SKILLPACK_AGENCY:-0}" && items+=("Agency")
+    vps_flag_on "${SKILLPACK_WSHOBSON:-0}" && items+=("wshobson")
+    vps_flag_on "${SKILLPACK_DESIGN:-0}" && items+=("design skills")
+    [[ -n "${INSTALL_SKILLPACKS:-}" ]] && items+=("skillpacks ${INSTALL_SKILLPACKS}")
+    vps_flag_on "${SKILLPACK_AGENT_SKILLS:-0}" && items+=("agent-skills")
+    vps_flag_on "${SKILLPACK_SECURITY_AUDIT:-0}" && items+=("security-audit")
+    vps_flag_on "${SKILLPACK_OBSIDIAN:-0}" && items+=("obsidian-skills")
+    vps_flag_on "${SKILLPACK_EGM:-0}" && items+=("elephant-goldfish")
+    vps_flag_on "${SKILLPACK_PSTACK:-0}" && items+=("pstack")
+    vps_flag_on "${INSTALL_DOCKER:-0}" && items+=("Docker")
+    vps_flag_on "${INSTALL_NODE_LTS:-0}" && items+=("Node LTS")
+    vps_flag_on "${STAGE_DEEPSEEK_SUPERAGENT:-0}" && items+=("DeepSeek")
+    vps_review_join "${items[@]}"
+}
+
+vps_review_skipped_line() {
+    local items=()
+    vps_flag_on "${INSTALL_TAILSCALE:-1}" || items+=("Tailscale")
+    vps_flag_on "${INSTALL_TUI_TOOLS:-1}" || items+=("TUI tools")
+    vps_flag_on "${INSTALL_BREW:-0}" || items+=("Homebrew")
+    vps_flag_on "${INSTALL_CLAUDE_CODE:-0}" || items+=("Claude Code")
+    vps_flag_on "${INSTALL_CODEX:-0}" || items+=("Codex")
+    vps_flag_on "${INSTALL_OPENCODE:-0}" || items+=("OpenCode")
+    if ! vps_flag_on "${INSTALL_CRUSH_CLI:-0}" && ! vps_flag_on "${INSTALL_VIBECODE_CRUSH:-0}"; then
+        items+=("Crush")
+    fi
+    vps_flag_on "${INSTALL_TMUXAI:-0}" || items+=("TmuxAI")
+    vps_flag_on "${INSTALL_GEMINI_CLI:-0}" || items+=("Gemini CLI")
+    vps_flag_on "${INSTALL_OLLAMA:-0}" || items+=("Ollama")
+    vps_flag_on "${INSTALL_OMP:-0}" || items+=("omp")
+    vps_flag_on "${INSTALL_MINI_SWE_AGENT:-0}" || items+=("mini-swe-agent")
+    vps_flag_on "${INSTALL_PI:-0}" || items+=("pi")
+    vps_flag_on "${INSTALL_ICSDS:-0}" || items+=("ICSDS")
+    vps_flag_on "${SKILLPACK_MATTPOCOCK:-0}" || items+=("Matt Pocock")
+    vps_flag_on "${SKILLPACK_ECC:-0}" || items+=("ECC")
+    vps_flag_on "${SKILLPACK_AGENCY:-0}" || items+=("Agency")
+    vps_flag_on "${SKILLPACK_WSHOBSON:-0}" || items+=("wshobson")
+    vps_flag_on "${SKILLPACK_DESIGN:-0}" || items+=("design skills")
+    vps_flag_on "${SKILLPACK_AGENT_SKILLS:-0}" || items+=("agent-skills")
+    vps_flag_on "${SKILLPACK_SECURITY_AUDIT:-0}" || items+=("security-audit")
+    vps_flag_on "${SKILLPACK_OBSIDIAN:-0}" || items+=("obsidian-skills")
+    vps_flag_on "${SKILLPACK_EGM:-0}" || items+=("elephant-goldfish")
+    vps_flag_on "${SKILLPACK_PSTACK:-0}" || items+=("pstack")
+    vps_flag_on "${INSTALL_DOCKER:-0}" || items+=("Docker")
+    vps_flag_on "${INSTALL_NODE_LTS:-0}" || items+=("Node LTS")
+    vps_flag_on "${STAGE_DEEPSEEK_SUPERAGENT:-0}" || items+=("DeepSeek")
+    vps_review_join "${items[@]}"
+}
+
+vps_menu_snapshot_names() {
+    vps_menu_managed_names
+    printf '%s\n' INSTALL_TAILSCALE INSTALL_TUI_TOOLS VPS_USER VPS_HOSTNAME SSH_ID SSH_GH_USER VPS_PRESET TAILSCALE_AUTHKEY
+}
+
+vps_menu_snapshot() {
+    local name
+    declare -gA VPS_MENU_SNAP_SET=()
+    declare -gA VPS_MENU_SNAP_VAL=()
+    VPS_MENU_SNAPSHOT_READY=1
+    while IFS= read -r name; do
+        [[ -n "$name" ]] || continue
+        if [[ -n "${!name+x}" ]]; then
+            VPS_MENU_SNAP_SET["$name"]=1
+            VPS_MENU_SNAP_VAL["$name"]="${!name}"
+        else
+            VPS_MENU_SNAP_SET["$name"]=0
+        fi
+    done < <(vps_menu_snapshot_names)
+}
+
+vps_menu_restore_snapshot() {
+    local name
+    [[ "${VPS_MENU_SNAPSHOT_READY:-0}" == "1" ]] || return 0
+    while IFS= read -r name; do
+        [[ -n "$name" ]] || continue
+        if [[ "${VPS_MENU_SNAP_SET[$name]:-0}" == "1" ]]; then
+            printf -v "$name" '%s' "${VPS_MENU_SNAP_VAL[$name]}"
+        else
+            unset "$name"
+        fi
+    done < <(vps_menu_snapshot_names)
+}
+
+vps_menu_term_cols() {
+    local cols=80
+    if [[ -n "${COLUMNS:-}" && "${COLUMNS}" =~ ^[0-9]+$ ]]; then
+        cols="$COLUMNS"
+    elif command -v tput >/dev/null 2>&1; then
+        cols="$(tput cols 2>/dev/null || echo 80)"
+    fi
+    [[ "$cols" =~ ^[0-9]+$ ]] || cols=80
+    if (( cols > 78 )); then cols=78; fi
+    if (( cols < 40 )); then cols=40; fi
+    printf '%s\n' "$cols"
+}
+
+vps_menu_term_lines() {
+    local lines=24
+    if [[ -n "${LINES:-}" && "${LINES}" =~ ^[0-9]+$ ]]; then
+        lines="$LINES"
+    elif command -v tput >/dev/null 2>&1; then
+        lines="$(tput lines 2>/dev/null || echo 24)"
+    fi
+    [[ "$lines" =~ ^[0-9]+$ ]] || lines=24
+    if (( lines > 22 )); then lines=22; fi
+    if (( lines < 12 )); then lines=12; fi
+    printf '%s\n' "$lines"
+}
+
+vps_menu_wrap() {
+    local width
+    width="$(vps_menu_term_cols)"
+    if command -v fold >/dev/null 2>&1; then
+        fold -s -w "$width"
+    else
+        cat
+    fi
+}
+
+vps_menu_msg() {
+    local text="$1" cols lines
+    cols="$(vps_menu_term_cols)"
+    lines="$(vps_menu_term_lines)"
+    if vps_ui_whiptail; then
+        whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --scrolltext --msgbox "$text" "$lines" "$cols" </dev/tty || true
+        return 0
+    fi
+    printf '%s\n' "$text" | vps_menu_wrap >/dev/tty
 }
 
 # inherit or unset follows INSTALL_TOOLS. Gemini and ICSDS default to 0.
@@ -324,49 +757,57 @@ vps_plain_checklist() {
         ids+=("$id")
         labels+=("$label")
     done
-    if [[ "${VPS_MENU_ACTIVE_ENGINE:-plain}" == "whiptail" ]] && command -v whiptail >/dev/null 2>&1; then
-        local -a args=()
-        local on
-        for i in "${!ids[@]}"; do
-            on=OFF
-            case " $VPS_PLAIN_STATE " in
-                *" ${ids[$i]} "*) on=ON ;;
-            esac
-            args+=("${ids[$i]}" "${labels[$i]}" "$on")
-        done
-        set +e
-        chosen="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --checklist "$title" 22 78 12 "${args[@]}" 3>&1 1>&2 2>&3 </dev/tty)"
-        rc=$?
-        set -e
-        if (( rc == 255 )); then
-            echo "WARN: whiptail failed; using plain prompts." >&2
-            VPS_MENU_ACTIVE_ENGINE=plain
-        elif (( rc != 0 )); then
+    while true; do
+        if [[ "${VPS_MENU_ACTIVE_ENGINE:-plain}" == "whiptail" ]] && command -v whiptail >/dev/null 2>&1; then
+            local -a args=()
+            local on
+            args=()
+            for i in "${!ids[@]}"; do
+                on=OFF
+                case " $VPS_PLAIN_STATE " in
+                    *" ${ids[$i]} "*) on=ON ;;
+                esac
+                args+=("${ids[$i]}" "${labels[$i]}" "$on")
+            done
+            set +e
+            chosen="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --checklist "$title" "$(vps_menu_term_lines)" "$(vps_menu_term_cols)" 12 "${args[@]}" 3>&1 1>&2 2>&3 </dev/tty)"
+            rc=$?
+            set -e
+            if (( rc == 255 )); then
+                echo "WARN: whiptail failed; using plain prompts." >&2
+                VPS_MENU_ACTIVE_ENGINE=plain
+            elif (( rc != 0 )); then
+                printf '%s' __BACK__
+                return 0
+            else
+                chosen="${chosen//\"/}"
+                printf '%s' "$chosen"
+                return 0
+            fi
+        fi
+        {
+            echo "VPSsetup: $title"
+            for i in "${!ids[@]}"; do
+                local mark=" "
+                case " $VPS_PLAIN_STATE " in
+                    *" ${ids[$i]} "*) mark="x" ;;
+                esac
+                printf '%d [%s] %s\n' "$((i + 1))" "$mark" "${labels[$i]}"
+            done
+            echo "Type numbers to toggle (a=all, n=none, b=back, ?=help, Enter keeps the selection)."
+        } >/dev/tty
+        IFS= read -r line </dev/tty || line=""
+        if [[ "$line" == "b" || "$line" == "B" ]]; then
             printf '%s' __BACK__
             return 0
-        else
-            chosen="${chosen//\"/}"
-            printf '%s' "$chosen"
-            return 0
         fi
-    fi
-    {
-        echo "VPSsetup: $title"
-        for i in "${!ids[@]}"; do
-            local mark=" "
-            case " $VPS_PLAIN_STATE " in
-                *" ${ids[$i]} "*) mark="x" ;;
-            esac
-            printf '%d [%s] %s\n' "$((i + 1))" "$mark" "${labels[$i]}"
-        done
-        echo "Type numbers to toggle (a=all, n=none, b=back, Enter keeps the selection)."
-    } >/dev/tty
-    IFS= read -r line </dev/tty || line=""
-    if [[ "$line" == "b" || "$line" == "B" ]]; then
-        printf '%s' __BACK__
+        if [[ "$line" == "?" || "$line" == "h" || "$line" == "H" ]]; then
+            vps_menu_msg "$(vps_preset_help_text)"
+            continue
+        fi
+        vps_plain_apply_input "$line" "${ids[@]}"
         return 0
-    fi
-    vps_plain_apply_input "$line" "${ids[@]}"
+    done
 }
 
 vps_tar_member_name_unsafe() {
@@ -682,7 +1123,10 @@ vps_menu_read() {
 vps_menu_summary() {
     cat <<EOF
 VPSsetup ${VPS_SETUP_REF:-main}
+preset=${VPS_PRESET:-custom}
 user=${VPS_USER:-} hostname=${VPS_HOSTNAME:-auto} sshid=${SSH_ID:-}
+Enabled: $(vps_review_enabled_line)
+Skipped: $(vps_review_skipped_line)
 tailscale=${INSTALL_TAILSCALE:-1} tui=${INSTALL_TUI_TOOLS:-1}
 brew=${INSTALL_BREW:-0} packages=${BREW_PACKAGES:-}
 claude=${INSTALL_CLAUDE_CODE:-0} statusline=${INSTALL_CLAUDE_STATUSLINE:-0}
@@ -693,6 +1137,7 @@ omp=${INSTALL_OMP:-0} mini_swe=${INSTALL_MINI_SWE_AGENT:-0} pi=${INSTALL_PI:-0} 
 icsds=${INSTALL_ICSDS:-0} source=${ICSDS_SOURCE:-vendored} repo=${ICSDS_REPO:-} ref=${ICSDS_REF:-}
 skillpacks=${INSTALL_SKILLPACKS:-} mattpocock=${SKILLPACK_MATTPOCOCK:-0} ecc=${SKILLPACK_ECC:-0} agency=${SKILLPACK_AGENCY:-0} wshobson=${SKILLPACK_WSHOBSON:-0} wshobson_plugins=${WSHOBSON_PLUGINS:-starter} design=${SKILLPACK_DESIGN:-0} design_skills=${VPS_DESIGN_SKILLS:-none} extra_workflow=${SKILLPACK_WORKFLOW_PLUS:-0} extra_marketing=${SKILLPACK_MARKETING:-0} extra_docs=${SKILLPACK_DOCS_CREATIVE:-0} extra_motion=${SKILLPACK_DESIGN_MOTION:-0} extra_guides=${SKILLPACK_NATIVE_GUIDES:-0} agent_skills=${SKILLPACK_AGENT_SKILLS:-0} security_audit=${SKILLPACK_SECURITY_AUDIT:-0} obsidian=${SKILLPACK_OBSIDIAN:-0} egm=${SKILLPACK_EGM:-0} pstack=${SKILLPACK_PSTACK:-0} skillpack_source=${SKILLPACK_SOURCE:-vendored} profile=${ECC_PROFILE:-core} hooks=${ECC_CLAUDE_HOOKS:-off}
 docker=${INSTALL_DOCKER:-0} node_lts=${INSTALL_NODE_LTS:-0} deepseek=${STAGE_DEEPSEEK_SUPERAGENT:-0}
+Nothing is installed until you choose Install. Back returns to Custom with these choices pre-selected. Cancel writes nothing.
 Unchecking a skillpack, a design skill, or a wshobson plugin removes the files that item installed when they still match the install record. Other unchecked items stay installed. An edited file is left in place. A token is never written to bootstrap.env.
 EOF
 }
@@ -912,7 +1357,7 @@ vps_ui_input() {
     local prompt="$1" default="${2:-}" choice rc=0
     if vps_ui_whiptail; then
         set +e
-        choice="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --inputbox "$prompt" 10 70 "$default" 3>&1 1>&2 2>&3 </dev/tty)"
+        choice="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --inputbox "$prompt" 10 "$(vps_menu_term_cols)" "$default" 3>&1 1>&2 2>&3 </dev/tty)"
         rc=$?
         set -e
         if (( rc == 255 )); then
@@ -920,8 +1365,7 @@ vps_ui_input() {
             return 2
         fi
         if (( rc != 0 )); then
-            printf '%s' "$default"
-            return 0
+            return 1
         fi
         printf '%s' "$choice"
         return 0
@@ -940,7 +1384,7 @@ vps_ui_yesno() {
             extra=(--defaultno)
         fi
         set +e
-        whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" "${extra[@]}" --yesno "$prompt" 12 70 </dev/tty
+        whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" "${extra[@]}" --yesno "$prompt" 12 "$(vps_menu_term_cols)" </dev/tty
         rc=$?
         if (( errexit )); then set -e; else set +e; fi
         if (( rc == 255 )); then
@@ -952,6 +1396,79 @@ vps_ui_yesno() {
     return 2
 }
 
+vps_menu_preset_default() {
+    local preset_default="${VPS_PRESET:-}"
+    if [[ -z "$preset_default" ]]; then
+        if vps_saved_config_exists && [[ "${new_config:-0}" != "1" ]]; then
+            preset_default=saved
+        elif [[ "${new_config:-0}" == "1" ]]; then
+            preset_default=minimal
+        else
+            preset_default=custom
+        fi
+    fi
+    case "$preset_default" in
+        saved)
+            if vps_saved_config_exists; then
+                printf '%s\n' saved
+            elif [[ "${new_config:-0}" == "1" ]]; then
+                printf '%s\n' minimal
+            else
+                printf '%s\n' custom
+            fi
+            ;;
+        minimal|dev|full-ai|custom|help) printf '%s\n' "$preset_default" ;;
+        *) printf '%s\n' minimal ;;
+    esac
+}
+
+vps_menu_after_preset() {
+    if [[ "${new_config:-0}" == "1" ]]; then
+        VPS_MENU_NEXT=1
+    elif [[ "${VPS_MENU_NAMED_PRESET:-0}" == "1" ]]; then
+        VPS_MENU_NEXT=8
+    else
+        VPS_MENU_NEXT=2
+    fi
+}
+
+vps_menu_choose_preset() {
+    local choice="$1"
+    case "$choice" in
+        help)
+            vps_menu_msg "$(vps_preset_help_text)"
+            VPS_MENU_NEXT=0
+            ;;
+        saved)
+            if ! vps_saved_config_exists; then
+                vps_menu_msg "No saved config at $(vps_saved_config_path). Saved choices stays unavailable until the first install writes that file. Choose Minimal, Dev, Full AI, Custom, or Help."
+                VPS_MENU_NEXT=0
+                return 0
+            fi
+            vps_menu_restore_snapshot
+            VPS_PRESET=saved
+            VPS_MENU_NAMED_PRESET=1
+            vps_menu_after_preset
+            ;;
+        minimal|dev|full-ai)
+            vps_menu_restore_snapshot
+            VPS_PRESET="$choice"
+            vps_apply_preset "$choice"
+            VPS_MENU_NAMED_PRESET=1
+            vps_menu_after_preset
+            ;;
+        custom)
+            vps_menu_restore_snapshot
+            VPS_PRESET=custom
+            VPS_MENU_NAMED_PRESET=0
+            vps_menu_after_preset
+            ;;
+        *)
+            VPS_MENU_NEXT=0
+            ;;
+    esac
+}
+
 # Returns the next screen, "install", or "cancel".
 vps_menu_plain_screen() {
     local screen="$1" line result
@@ -959,14 +1476,14 @@ vps_menu_plain_screen() {
         0)
             if [[ "${VPS_MENU_ACTIVE_ENGINE:-plain}" == "whiptail" ]] && command -v whiptail >/dev/null 2>&1; then
                 local choice rc=0
+                local -a menu_args=()
+                local tag desc
                 set +e
-                local preset_default="${VPS_PRESET:-saved}"
-                case "$preset_default" in
-                    saved|minimal|dev|full-ai|custom) ;;
-                    *) preset_default=saved ;;
-                esac
-                choice="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --default-item "$preset_default" --menu "Preset" 18 70 6 \
-                    saved "Saved choices" minimal "Minimal" dev "Dev" full-ai "Full AI" custom "Custom" \
+                while IFS='|' read -r tag desc; do
+                    menu_args+=("$tag" "$desc")
+                done < <(vps_preset_menu_items)
+                choice="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --default-item "$(vps_menu_preset_default)" --menu "$(vps_preset_menu_prompt)" "$(vps_menu_term_lines)" "$(vps_menu_term_cols)" 6 \
+                    "${menu_args[@]}" \
                     3>&1 1>&2 2>&3 </dev/tty)"
                 rc=$?
                 set -e
@@ -976,60 +1493,83 @@ vps_menu_plain_screen() {
                     VPS_MENU_NEXT=cancel
                     return 0
                 else
-                    case "$choice" in
-                        minimal) vps_apply_preset minimal ;;
-                        dev) vps_apply_preset dev ;;
-                        full-ai) vps_apply_preset full-ai ;;
-                        custom|saved) ;;
-                    esac
-                    if [[ "${new_config:-0}" == "1" ]]; then VPS_MENU_NEXT=1; else VPS_MENU_NEXT=2; fi
+                    vps_menu_choose_preset "$choice"
                     return 0
                 fi
             fi
-            vps_menu_say "VPSsetup ${VPS_SETUP_REF:-main}: preset" \
-                "1 Saved choices" "2 Minimal" "3 Dev" "4 Full AI" "5 Custom" \
-                "Enter a number. A first install defaults to Minimal. A re-run defaults to Saved choices."
+            {
+                printf 'VPSsetup %s: preset\n' "${VPS_SETUP_REF:-main}"
+                vps_preset_menu_prompt
+                local n=1 tag desc
+                while IFS='|' read -r tag desc; do
+                    printf '%d %s  %s\n' "$n" "$tag" "$desc"
+                    n=$((n + 1))
+                done < <(vps_preset_menu_items)
+                echo "Enter a number, ? for help, or b to cancel. A first install defaults to Minimal."
+            } | vps_menu_wrap >/dev/tty
             line="$(vps_menu_read)"
             case "${line:-}" in
-                1) VPS_PRESET=saved ;;
-                2) VPS_PRESET=minimal; vps_apply_preset minimal ;;
-                3) VPS_PRESET=dev; vps_apply_preset dev ;;
-                4) VPS_PRESET=full-ai; vps_apply_preset full-ai ;;
-                5) ;;
+                1|saved) vps_menu_choose_preset saved ;;
+                2|minimal) vps_menu_choose_preset minimal ;;
+                3|dev) vps_menu_choose_preset dev ;;
+                4|full-ai) vps_menu_choose_preset full-ai ;;
+                5|custom) vps_menu_choose_preset custom ;;
+                6|help|\?|h|H) vps_menu_choose_preset help ;;
+                b|B|c|cancel) VPS_MENU_NEXT=cancel ;;
                 "")
-                    if [[ "${new_config:-0}" == "1" ]]; then
-                        VPS_PRESET=minimal
-                        vps_apply_preset minimal
-                    fi
+                    vps_menu_choose_preset "$(vps_menu_preset_default)"
+                    ;;
+                *)
+                    VPS_MENU_NEXT=0
                     ;;
             esac
-            if [[ "${new_config:-0}" == "1" ]]; then VPS_MENU_NEXT=1; else VPS_MENU_NEXT=2; fi
             ;;
         1)
             if vps_ui_whiptail; then
-                local answer
-                answer="$(vps_ui_input "Admin username" "${VPS_USER:-maha}")" || true
+                local answer rc=0
+                set +e
+                answer="$(vps_ui_input "Admin username. Cancel goes back to Preset." "${VPS_USER:-maha}")"
+                rc=$?
+                set -e
+                if (( rc == 1 )); then VPS_MENU_NEXT=0; return 0; fi
                 [[ -n "$answer" ]] && VPS_USER="$answer"
-                answer="$(vps_ui_input "Hostname (blank keeps auto)" "${VPS_HOSTNAME:-}")" || true
+                set +e
+                answer="$(vps_ui_input "Hostname (blank keeps auto). Cancel goes back to Preset." "${VPS_HOSTNAME:-}")"
+                rc=$?
+                set -e
+                if (( rc == 1 )); then VPS_MENU_NEXT=0; return 0; fi
                 [[ -n "$answer" ]] && VPS_HOSTNAME="$answer"
-                answer="$(vps_ui_input "SSHID" "${SSH_ID:-mahakoala}")" || true
+                set +e
+                answer="$(vps_ui_input "SSHID. Cancel goes back to Preset." "${SSH_ID:-mahakoala}")"
+                rc=$?
+                set -e
+                if (( rc == 1 )); then VPS_MENU_NEXT=0; return 0; fi
                 [[ -n "$answer" ]] && SSH_ID="$answer"
-                answer="$(vps_ui_input "GitHub key username" "${SSH_GH_USER:-}")" || true
+                set +e
+                answer="$(vps_ui_input "GitHub key username. Cancel goes back to Preset." "${SSH_GH_USER:-}")"
+                rc=$?
+                set -e
+                if (( rc == 1 )); then VPS_MENU_NEXT=0; return 0; fi
                 [[ -n "$answer" ]] && SSH_GH_USER="$answer"
                 if vps_ui_whiptail; then
-                    VPS_MENU_NEXT=2
+                    if [[ "${VPS_MENU_NAMED_PRESET:-0}" == "1" ]]; then VPS_MENU_NEXT=8; else VPS_MENU_NEXT=2; fi
                     return 0
                 fi
             fi
+            vps_menu_say "Identity. Type b to go back to Preset."
             vps_menu_say "Admin username [${VPS_USER:-maha}]:"
-            line="$(vps_menu_read)"; [[ -n "$line" ]] && VPS_USER="$line"
+            line="$(vps_menu_read)"; [[ "$line" == "b" || "$line" == "B" ]] && { VPS_MENU_NEXT=0; return 0; }
+            [[ -n "$line" ]] && VPS_USER="$line"
             vps_menu_say "Hostname [${VPS_HOSTNAME:-auto}]:"
-            line="$(vps_menu_read)"; [[ -n "$line" ]] && VPS_HOSTNAME="$line"
+            line="$(vps_menu_read)"; [[ "$line" == "b" || "$line" == "B" ]] && { VPS_MENU_NEXT=0; return 0; }
+            [[ -n "$line" ]] && VPS_HOSTNAME="$line"
             vps_menu_say "SSHID [${SSH_ID:-mahakoala}]:"
-            line="$(vps_menu_read)"; [[ -n "$line" ]] && SSH_ID="$line"
+            line="$(vps_menu_read)"; [[ "$line" == "b" || "$line" == "B" ]] && { VPS_MENU_NEXT=0; return 0; }
+            [[ -n "$line" ]] && SSH_ID="$line"
             vps_menu_say "GitHub key username [${SSH_GH_USER:-}]:"
-            line="$(vps_menu_read)"; [[ -n "$line" ]] && SSH_GH_USER="$line"
-            VPS_MENU_NEXT=2
+            line="$(vps_menu_read)"; [[ "$line" == "b" || "$line" == "B" ]] && { VPS_MENU_NEXT=0; return 0; }
+            [[ -n "$line" ]] && SSH_GH_USER="$line"
+            if [[ "${VPS_MENU_NAMED_PRESET:-0}" == "1" ]]; then VPS_MENU_NEXT=8; else VPS_MENU_NEXT=2; fi
             ;;
         2)
             vps_menu_say "Core hardening is always installed: swap, admin user, SSH keys, SSH hardening, UFW, fail2ban, unattended upgrades, delayed root lockdown."
@@ -1148,9 +1688,13 @@ vps_menu_plain_screen() {
                 [[ "${INSTALL_ICSDS:-0}" == "1" ]] && icsds_default=yes
                 [[ "${ICSDS_SOURCE:-vendored}" == "repo" ]] && repo_default=yes
                 set +e
-                vps_ui_yesno "Install ICSDS shared context for the chosen harnesses?" "$icsds_default"
+                vps_ui_yesno "Install ICSDS shared context for the chosen harnesses? No keeps ICSDS off. Esc goes back." "$icsds_default"
                 yn=$?
                 set -e
+                if (( yn == 2 )) && vps_ui_whiptail; then
+                    VPS_MENU_NEXT=4
+                    return 0
+                fi
                 if vps_ui_whiptail; then
                     if (( yn == 0 )); then INSTALL_ICSDS=1; else INSTALL_ICSDS=0; fi
                     if [[ "$INSTALL_ICSDS" == "1" ]]; then
@@ -1174,8 +1718,12 @@ vps_menu_plain_screen() {
                     return 0
                 fi
             fi
-            vps_menu_say "Install ICSDS shared context? [y/N] (current ${INSTALL_ICSDS:-0}; Enter keeps it)"
+            vps_menu_say "Install ICSDS shared context? [y/N] (current ${INSTALL_ICSDS:-0}; Enter keeps it, b=back)"
             line="$(vps_menu_read)"
+            if [[ "$line" == "b" || "$line" == "B" ]]; then
+                VPS_MENU_NEXT=4
+                return 0
+            fi
             if [[ -z "$line" ]]; then
                 :
             elif [[ "$line" =~ ^[Yy] ]]; then
@@ -1381,27 +1929,34 @@ vps_menu_plain_screen() {
         8)
             if vps_ui_whiptail; then
                 local action="" rc=0
-                whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --msgbox "$(vps_menu_summary)" 24 78 </dev/tty || true
+                vps_menu_msg "$(vps_menu_summary)"
                 set +e
-                action="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --default-item install --menu "Confirm" 14 60 3 \
-                    install "Install" back "Back" cancel "Cancel" 3>&1 1>&2 2>&3 </dev/tty)"
+                action="$(whiptail --title "VPSsetup ${VPS_SETUP_REF:-main}" --default-item install --menu "Review. Nothing is installed until you choose Install. Back opens Custom with these choices pre-selected. Cancel writes nothing." "$(vps_menu_term_lines)" "$(vps_menu_term_cols)" 3 \
+                    install "Install these choices" back "Back to Custom and adjust" cancel "Cancel and write nothing" 3>&1 1>&2 2>&3 </dev/tty)"
                 rc=$?
                 set -e
                 if (( rc != 0 )) || [[ "$action" == "cancel" ]]; then
                     VPS_MENU_NEXT=cancel
                 elif [[ "$action" == "back" ]]; then
-                    VPS_MENU_NEXT=0
+                    VPS_PRESET=custom
+                    VPS_MENU_NAMED_PRESET=0
+                    VPS_MENU_NEXT=2
                 else
                     VPS_MENU_NEXT=install
                 fi
                 return 0
             fi
-            vps_menu_summary >/dev/tty
-            vps_menu_say "Install, Back, or Cancel? [I/b/c]"
+            vps_menu_summary | vps_menu_wrap >/dev/tty
+            vps_menu_say "Install, Back, or Cancel? [I/b/c]  Back opens Custom with these choices. ? shows Help."
             line="$(vps_menu_read)"
             case "${line,,}" in
-                b|back) VPS_MENU_NEXT=0 ;;
+                b|back)
+                    VPS_PRESET=custom
+                    VPS_MENU_NAMED_PRESET=0
+                    VPS_MENU_NEXT=2
+                    ;;
                 c|cancel) VPS_MENU_NEXT=cancel ;;
+                \?|h|help) vps_menu_msg "$(vps_preset_help_text)"; VPS_MENU_NEXT=8 ;;
                 *) VPS_MENU_NEXT=install ;;
             esac
             ;;
@@ -1411,19 +1966,30 @@ vps_menu_plain_screen() {
 vps_menu_run() {
     local engine="${1:-plain}" screen=0
     VPS_MENU_ACTIVE_ENGINE="$engine"
+    VPS_MENU_NAMED_PRESET=0
     if [[ "$engine" == "whiptail" ]] && ! command -v whiptail >/dev/null 2>&1; then
         echo "WARN: whiptail is not available; using plain prompts." >&2
         engine=plain
     fi
+    vps_menu_snapshot
     while true; do
         # Call the screen in this shell. A command substitution would discard
         # every choice before the summary and before bootstrap.env is written.
         VPS_MENU_NEXT=""
-        vps_menu_plain_screen "$screen" || return 1
+        vps_menu_plain_screen "$screen" || {
+            vps_menu_restore_snapshot
+            return 1
+        }
         case "$VPS_MENU_NEXT" in
-            cancel) return 1 ;;
+            cancel)
+                vps_menu_restore_snapshot
+                return 1
+                ;;
             install) vps_resolve_inherit; vps_apply_brew_dependencies; return 0 ;;
-            "") return 1 ;;
+            "")
+                vps_menu_restore_snapshot
+                return 1
+                ;;
             *) screen="$VPS_MENU_NEXT" ;;
         esac
     done

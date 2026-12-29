@@ -136,9 +136,9 @@ EOF
     chmod +x "$outdir/run.sh"
     local input=""
     if [[ "$mode" == plain ]]; then
-        # Preset, identity, core, auth key, brew, harness, ICSDS, source,
-        # skillpacks, ECC profile, ECC hooks, wshobson plugins, extras, confirm.
-        input=$'4\n\n\n\n\n\ntskey-auth-example\n\n8\ny\n1\n\n\n\n\n\ni\n'
+        # Full-ai, identity, then the review confirmation. Named presets skip
+        # the Custom checklists until Back is chosen on the review screen.
+        input=$'4\n\n\n\n\ni\n'
     fi
     python3 - "$outdir/run.sh" "$outdir/bin" "$input" "$outdir/pty.log" <<'PY'
 import os, pty, select, sys
@@ -170,14 +170,15 @@ if os.WEXITSTATUS(status) != 0:
     sys.stderr.write(open(log_path, "rb").read().decode("utf-8", "replace"))
     raise SystemExit(f"menu {script} exited {status}")
 PY
-    grep -q 'gemini=1' "$outdir/flags"
+    grep -q 'gemini=0' "$outdir/flags"
     grep -q 'icsds=1' "$outdir/flags"
     grep -q 'matt=1' "$outdir/flags"
     grep -q 'ecc=1' "$outdir/flags"
     grep -q 'icsds-core' "$outdir/flags"
     grep -q 'vps-ops' "$outdir/flags"
-    grep -q 'gemini=1' "$outdir/summary"
+    grep -q 'gemini=0' "$outdir/summary"
     grep -q 'icsds=1' "$outdir/summary"
+    grep -q 'Claude Code' "$outdir/summary"
     grep -q '^KEEP=1$' "$outdir/bootstrap.env"
     if grep -q 'TAILSCALE_AUTHKEY\|VPS_MENU=\|SOME_PASSWORD' "$outdir/bootstrap.env"; then
         echo "FAIL: $mode menu persisted a forbidden name" >&2
