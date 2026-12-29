@@ -43,6 +43,8 @@ For what a *successful* run looks like (so you can recognise when something has 
 | `Landlock ABI 10 or later is required to deny all network access` or checklist `UDP network deny needs ABI 10+` | [§7 Landlock ABI warning](#landlock-abi-warning) |
 | Enabled skillpack missing from the harness | [Skillpacks Troubleshooting](#skillpacks-troubleshooting) |
 | Upstream skillpack fetch failed | [Skillpacks Troubleshooting](#skillpacks-troubleshooting) |
+| Root SSH stopped after first admin key login | [Root SSH finalize lockdown](#root-ssh-finalize-lockdown-permitrootlogin-no) |
+| `$VPS_USER` cannot read `/opt/vps` or ECC/Node fails | [`/opt/vps` permissions / umask](#optvps-mode-700--admin-user-cannot-traverse-node-or-ecc) |
 | Truly stuck — nothing on this list works | [§8 recovery / nuclear options](#8-recovery-scripts) and [rebuild from cloud panel](#last-resort-rebuild-the-vps) |
 
 If you're not sure where to start, run the audit first — the script's output points at the broken section directly:
@@ -724,12 +726,53 @@ sudo /usr/local/sbin/vps-harden.sh
 # Refuses to apply if tailscale isn't connected — see §2 if blocked.
 ```
 
-### Undo the SSH lockdown (allow public SSH again)
+### Undo the public-SSH lockdown (allow public SSH again)
+
+This restores the UFW public SSH rule. It is separate from root SSH finalize lockdown.
 
 ```bash
 sudo sed -i 's/^PUBLIC_SSH_ALLOWED=.*/PUBLIC_SSH_ALLOWED="1"/' /etc/vps/bootstrap.env
 sudo /usr/local/sbin/vps-harden.sh
 ```
+
+### Root SSH finalize lockdown (`PermitRootLogin no`)
+
+After the first successful public-key login as `$VPS_USER`, `vps-finalize-lockdown.timer` (about once a minute) sets `PermitRootLogin no`, drops `root` from `AllowUsers` in `/etc/ssh/sshd_config.d/01-vps-hardening.conf`, writes `/var/lib/vps/root-ssh-locked`, and disables the timer. That is expected.
+
+```bash
+# Status
+sudo /usr/local/sbin/vps-finalize-lockdown.sh --check
+ls -l /var/lib/vps/root-ssh-locked
+
+# Force the step after you have already logged in as $VPS_USER with a key
+sudo /usr/local/sbin/vps-finalize-lockdown.sh
+```
+
+**Recover root SSH from the provider console or rescue image** (not over a guess at public SSH):
+
+```bash
+sudo nano /etc/ssh/sshd_config.d/01-vps-hardening.conf
+# Set: PermitRootLogin prohibit-password
+# Ensure AllowUsers includes root (and $VPS_USER)
+sudo rm -f /var/lib/vps/root-ssh-locked
+sudo sshd -t && sudo systemctl reload ssh
+```
+
+A legacy file named `99-vps-hardening.conf` is migrated to `01-vps-hardening.conf` on harden; edit `01-` on current installs.
+
+### `/opt/vps` mode 700 — admin user cannot traverse Node or ECC
+
+`vps-init.sh` sets `umask 077`. On Ubuntu 26.04, uutils `install -d` applies that umask to parent directories, so `/opt/vps` can end up mode `700` and `$VPS_USER` cannot clone ECC or run `/opt/vps/node`. Current workers call `vps_prepare_opt_vps` to force mode `755`.
+
+```bash
+stat -c '%a %n' /opt/vps
+sudo chmod 755 /opt/vps
+# Or re-run the worker that needs it:
+sudo /usr/local/sbin/vps-tools.sh
+sudo /usr/local/sbin/vps-skillpacks.sh
+```
+
+`VerifyChecklist.sh` also warns when git reports dubious ownership under skillpack checkouts owned by root; that is informational when the pack was installed correctly.
 
 ---
 
@@ -751,7 +794,7 @@ sudo grep -E '^\[STATUS\]' /var/log/vps-bootstrap/latest.log
 sudo grep -E '(ERROR|WARN|fail\|)' /var/log/vps-bootstrap.log | tail -30
 ```
 
-For Hetzner specifically: if you've completely locked yourself out, the **rescue console** (Hetzner Cloud panel → Rescue) boots a recovery image with full filesystem access. From there you can edit `/etc/ssh/sshd_config.d/99-vps-hardening.conf`, add a key to `/root/.ssh/authorized_keys`, or undo any UFW rule.
+For Hetzner specifically: if you've completely locked yourself out, the **rescue console** (Hetzner Cloud panel → Rescue) boots a recovery image with full filesystem access. From there you can edit `/etc/ssh/sshd_config.d/01-vps-hardening.conf` (or a leftover `99-vps-hardening.conf`), add a key to `/root/.ssh/authorized_keys`, remove `/var/lib/vps/root-ssh-locked` if you are restoring root SSH, or undo any UFW rule.
 
 ---
 

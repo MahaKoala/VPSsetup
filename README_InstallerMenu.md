@@ -2,18 +2,18 @@
 
 **Docs:** [Home](README.md) · [Installer](README_SingleFileVPSinit.md) · [Skillpacks](README_Skillpacks.md) · [ICSDS](README_ICSDS.md)
 
-`v1.3.0` is the current stable release. The menu can toggle Tailscale, the six default TUI tools, and optional Docker Engine.
+`v1.3.0` is the current stable release. The menu can toggle Tailscale, the six default TUI tools, optional Docker Engine, and the optional Tailscale status dashboard (Extras → Status dashboard / `--dashboard`).
 
 ```bash
 TAG=v1.3.0
-sudo env VPS_SETUP_REF="$TAG" VPS_MENU=1 bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/vpssetup/$TAG/vps-init.sh)"
+sudo env VPS_SETUP_REF="$TAG" VPS_MENU=1 bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/$TAG/vps-init.sh)"
 ```
 
 Without the menu:
 
 ```bash
 TAG=v1.3.0
-sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/vpssetup/$TAG/vps-init.sh)"
+sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/$TAG/vps-init.sh)"
 ```
 
 The menu reads `/dev/tty`. It uses whiptail when a terminal exists, and installs whiptail if it is missing. If whiptail cannot run, the same screens are numbered prompts: type numbers to toggle, `a` for all, `n` for none, `b` to go back, `?` for help, Enter to keep the current selection. Long help and review text wraps or scrolls so it still fits an 80x24 terminal.
@@ -40,7 +40,7 @@ After the first install, `saved` shows the path, the saved `VPS_SETUP_REF`, and 
 |---|---|
 | `minimal` | Core only: admin user, SSH keys, SSH hardening, UFW, fail2ban, swap, unattended upgrades, delayed root lockdown. Tailscale and the TUI tools stay on unless you turn them off. Homebrew, AI CLIs, ICSDS, skillpacks, Docker, Node LTS, and DeepSeek stay off. |
 | `dev` | Minimal plus the Homebrew catalog and the Matt Pocock, Agency, and wshobson starter skillpacks. AI CLIs, ICSDS, ECC, Docker, and the vendored upstream packs stay off. |
-| `full-ai` | Dev plus Claude Code, the Claude statusline, Codex, OpenCode, Crush CLI, Crush config, TmuxAI, ICSDS, `icsds-core`, `vps-ops`, and ECC (`ECC_PROFILE=core`, hooks off). Gemini CLI, omp, mini-swe-agent, pi, pi-durable, pi-roam, Ollama, Docker, design skills, extra category packs, and the five vendored upstream packs stay off. |
+| `full-ai` | Dev plus Claude Code, the Claude statusline, Codex, OpenCode, Crush CLI, Crush config, TmuxAI, ICSDS, `icsds-core`, `vps-ops`, and ECC (`ECC_PROFILE=core`, hooks off). Gemini CLI, omp, mini-swe-agent, pi, pi-durable, pi-roam, Ollama, Docker, the status dashboard, design skills, extra category packs, and the five vendored upstream packs stay off. |
 | `saved` | Reloads `/etc/vps/bootstrap.env` when that file exists. Unavailable on a fresh box. |
 | `custom` | Walks every checklist so each item can be toggled. |
 | `help` | Describes each preset from the same flag table, then returns to Preset. |
