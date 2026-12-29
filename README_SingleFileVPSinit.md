@@ -54,7 +54,7 @@ sudo env VPS_SETUP_REF="$TAG" bash -c "bash <(curl -fsSL https://raw.githubuserc
 
 Do not pipe the installer into bash. A package installer started from that pipe can read the rest of the script and skip later stages. The command above downloads inside the root shell.
 
-The installer asks for admin username, optional hostname, SSHID/GitHub key source, Homebrew, optional AI tools, and Tailscale. The fresh account has no password by default. Never close your existing root session before a new SSH-key login succeeds.
+The installer asks for admin username, optional hostname, SSHID/GitHub key source, Homebrew, optional AI tools, and Tailscale. On a TTY it starts with a Preset screen whose labels describe `minimal`, `dev`, `full-ai`, `saved`, and `custom`, then a review screen with Install, Back, and Cancel. Nothing installs until Install is confirmed. The fresh account has no password by default. Never close your existing root session before a new SSH-key login succeeds. See [the installer menu](README_InstallerMenu.md).
 
 ## Noninteractive one-liner
 

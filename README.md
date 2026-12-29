@@ -31,6 +31,8 @@ Interactive wizard (recommended on a TTY):
 sudo env VPS_SETUP_REF=main bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSsetup/main/vps-init.sh)"
 ```
 
+The wizard opens on a Preset screen. `minimal` is the hardened core plus Tailscale and the TUI tools. `dev` adds Homebrew and starter skillpacks. `full-ai` adds the default AI CLIs, ICSDS, and ECC. Each label is generated from the flags that preset applies. Nothing installs until the review screen is confirmed. See [the installer menu](README_InstallerMenu.md).
+
 Non-interactive one-liner (supply a public-key source first):
 
 ```bash
