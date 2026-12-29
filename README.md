@@ -258,10 +258,12 @@ mkdir -p /etc/vps /usr/local/sbin
 TAG="${TAG:-v1.3.0}"
 BASE="https://raw.githubusercontent.com/MahaKoala/VPSsetup/${TAG}"
 curl -fsSL $BASE/bootstrap.env    -o /etc/vps/bootstrap.env
+curl -fsSL $BASE/vps-init.sh      -o /usr/local/sbin/vps-init.sh
 curl -fsSL $BASE/vps-bootstrap.sh -o /usr/local/sbin/vps-bootstrap.sh
 curl -fsSL $BASE/vps-harden.sh    -o /usr/local/sbin/vps-harden.sh
 curl -fsSL $BASE/vps-tools.sh     -o /usr/local/sbin/vps-tools.sh
 chmod 600 /etc/vps/bootstrap.env
+chmod 755 /usr/local/sbin/vps-init.sh
 chmod +x /usr/local/sbin/vps-bootstrap.sh /usr/local/sbin/vps-harden.sh /usr/local/sbin/vps-tools.sh
 
 # 2. Edit the config — at minimum fill VPS_USER, SSH_ID/SSH_GH_USER, TAILSCALE_AUTHKEY
@@ -272,6 +274,8 @@ nano /etc/vps/bootstrap.env
 /usr/local/sbin/vps-harden.sh      # SSH lockdown, UFW, fail2ban, sysctl, Tailscale
 /usr/local/sbin/vps-tools.sh       # Claude Code + statusline, AI/agent tooling
 ```
+
+Path B copies `vps-init.sh` to `/usr/local/sbin/vps-init.sh` so the report commands above work after a manual install. Path A stages every worker, including `vps-init.sh`, from the same `VPS_SETUP_REF`.
 
 [`firstrun.sh`](firstrun.sh) is the same flow as a single copy-pasteable script — handy if your VPS console has no easy way to paste a multi-line block. As of the current revision it includes `vps-tools.sh` in the run order, so a fresh VPS via `firstrun.sh` ships fully tooled.
 
@@ -288,7 +292,7 @@ It reads the existing `/etc/vps/bootstrap.env` to find `VPS_USER` and installs e
 
 Paste [cloud-init.yaml](cloud-init.yaml) into the provider's user-data field. Its first line must be `#cloud-config`. Edit the instance-specific hostname, user, SSH key source and optionally `VPS_SETUP_REF`.
 
-Cloud-init writes a root-only `bootstrap.env` and calls **the same** `vps-init.sh` used by non-cloud-init providers. The standalone workers remain authoritative. Dynamic swap, SSH-key-only login, and the TUI tools are enabled by default; Homebrew, Docker and AI tools are opt-in.
+Cloud-init writes a root-only `bootstrap.env`, downloads `vps-init.sh` to `/usr/local/sbin/vps-init.sh`, and calls **the same** installer used by non-cloud-init providers. That installer then reinstalls `vps-init.sh` from the same `VPS_SETUP_REF` as the workers, so `--report`, `--list-runs`, and `--log` work from `/usr/local/sbin`. The standalone workers remain authoritative. Dynamic swap, SSH-key-only login, and the TUI tools are enabled by default; Homebrew, Docker and AI tools are opt-in.
 
 `INSTALL_TUI_TOOLS` defaults to `1`. The bootstrap then installs `bmon`, `iftop`, and `vnstat` from apt, `bottom` (`btm` 0.15.0) and `gping` (1.21.0) from pinned GitHub release archives for `amd64` and `arm64`, and `lsd` from apt when the distro has it (otherwise the pinned 1.2.0 `.deb`, then the matching tarball). `btop` stays in the Homebrew list and is not installed again here. When pid 1 is systemd, `vnstat.service` or `vnstatd.service` is enabled and started. A container or other host without systemd still installs the packages and does not fail on the service step. Skip the set with `INSTALL_TUI_TOOLS=0` or `vps-init.sh --no-tui-tools` (`--skip-tui-tools` is the same switch). The menu's core screen exposes the same toggle. `VerifyChecklist.sh` reports each tool, and reports the set as intentionally disabled when the flag is `0`.
 
@@ -534,6 +538,7 @@ For deeper coverage of failure modes, recovery commands, and how to read `Verify
 
 ```
 /etc/vps/bootstrap.env             # mode 600, sourced by all scripts
+/usr/local/sbin/vps-init.sh        # installer; --report / --list-runs / --log
 /usr/local/sbin/vps-bootstrap.sh
 /usr/local/sbin/vps-harden.sh
 /usr/local/sbin/vps-tools.sh

@@ -28,6 +28,7 @@ for setting in (
     assert setting in config, setting
 
 worker_names = (
+    "vps-init.sh",
     "vps-swap.sh", "vps-bootstrap.sh", "vps-harden.sh",
     "vps-finalize-lockdown.sh", "vps-fail2ban-allowlist-expire.sh",
     "vps-fail2ban-ignore-jump.sh",
@@ -101,6 +102,7 @@ subprocess.run(["bash", str(ROOT / "tests" / "check_docker.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_bootstrap_run_logs.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_ui_color.sh")], check=True)
 subprocess.run(["python3", str(ROOT / "tests" / "check_markdown_links.py")], check=True)
+subprocess.run(["python3", str(ROOT / "tests" / "check_sbin_install_docs.py")], check=True)
 subprocess.run(["python3", str(ROOT / "tests" / "check_skillpack_compat.py")], check=True)
 
 bootstrap_text = (ROOT / "vps-bootstrap.sh").read_text()

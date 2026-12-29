@@ -9,7 +9,7 @@ This guide covers Hetzner, and VPSsetup uses the **same independent workers** on
 1. Create the server with a supported Ubuntu or Debian image and pre-register your public SSH key in Hetzner's SSH Keys section. Keep Hetzner's console available as a recovery path.
 2. Open [cloud-init.yaml](../cloud-init.yaml). Set `VPS_USER`, `VPS_HOSTNAME`, `SSH_ID` and, if desired, `VPS_SETUP_REF` (a pinned Git SHA or reviewed tag is recommended).
 3. Copy the **entire file**, starting with `#cloud-config`, into Hetzner's Cloud config field. It must be smaller than **32 KiB**.
-4. Boot the VPS. Cloud-init writes `/etc/vps/bootstrap.env` and starts `/usr/local/sbin/hetzner-firstboot.sh`. That script fetches **the exact same** `vps-init.sh` used by the one-line installer.
+4. Boot the VPS. Cloud-init writes `/etc/vps/bootstrap.env` and starts `/usr/local/sbin/hetzner-firstboot.sh`. That script fetches **the exact same** `vps-init.sh` used by the one-line installer, saves it as `/usr/local/sbin/vps-init.sh`, and the installer reinstalls that file from the same `VPS_SETUP_REF` as the workers.
 5. Check the install and SSH key fingerprints before closing your original console.
 
 ```bash
