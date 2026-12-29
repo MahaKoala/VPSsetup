@@ -100,6 +100,7 @@ subprocess.run(["bash", str(ROOT / "tests" / "check_tui_tools.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_docker.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_bootstrap_run_logs.sh")], check=True)
 subprocess.run(["bash", str(ROOT / "tests" / "check_ui_color.sh")], check=True)
+subprocess.run(["bash", str(ROOT / "tests" / "check_landlock_abi.sh")], check=True)
 subprocess.run(["python3", str(ROOT / "tests" / "check_markdown_links.py")], check=True)
 subprocess.run(["python3", str(ROOT / "tests" / "check_skillpack_compat.py")], check=True)
 
