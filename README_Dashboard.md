@@ -24,6 +24,8 @@
 - Every route sits behind a password login. Only a salted scrypt hash is stored in `/etc/vps-dashboard/auth`. The signing key is `/etc/vps-dashboard/session.key`. Session cookies are HttpOnly, Secure, and SameSite=Strict, with lockout and rate limiting.
 - The allowed `Host` comes from `VPS_DASHBOARD_DNS`, set at install from `tailscale status --json` (or an explicit override). No hostnames or tailnet names are committed in this repository.
 
+The Details page has a **Fail2ban** panel. For each jail it shows banned now / total banned, currently failed, find time, max retry, ban time, and whether ban increment is on, plus the ignore list and the sshd journal match. It lists banned addresses with ban time, ban length, expiry, and remaining time (`fail2ban-client get <jail> banip --with-time`, supported on fail2ban 1.0.2 and 1.1.0; without it the plain address list is shown). Each address has a Copy button for `sudo fail2ban-client set <jail> unbanip <ip>`. The dashboard only displays these commands and never runs them. The root collector refreshes this data on every run into `details.data.fail2ban_jails`.
+
 Data semantics and command recipes live in [`vps-dashboard/RULEBOOK.md`](vps-dashboard/RULEBOOK.md).
 
 ## Enable it

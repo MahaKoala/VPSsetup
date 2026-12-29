@@ -608,6 +608,7 @@ DETAILS_SOURCES = [
     ("disk", ["storage"]),
     ("ssh", ["ssh"]),
     ("fw", ["firewall"]),
+    ("f2b", ["firewall"]),
     ("svc", ["services"]),
     ("users", ["users", "sessions", "storage"]),
     ("upd", ["updates"]),
@@ -691,6 +692,8 @@ HINT_FILTERS = {
     ("swap", "storage"): {"Swap configuration"},
     ("users", "sessions"): {"Root session summary"},
     ("users", "storage"): {"Mounted filesystems"},
+    ("fw", "firewall"): {"Listening ports", "UFW firewall", "Firewall logging", "Fail2ban settings", "Fail2ban bans"},
+    ("f2b", "firewall"): {"Fail2ban settings", "Fail2ban bans", "Fail2ban jails and banned addresses"},
 }
 
 

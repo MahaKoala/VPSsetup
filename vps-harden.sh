@@ -698,6 +698,78 @@ EOF
     fi
 }
 
+# Hardening jails and ban escalation live in jail.d/zz-vpssetup-hardening.local,
+# which loads after every other jail.d file. See the comments in that file.
+# FAIL2BAN_JAIL_DIR overrides the directory in tests.
+install_fail2ban_hardening() {
+    local dir="${FAIL2BAN_JAIL_DIR:-/etc/fail2ban/jail.d}"
+    local file="${dir}/zz-vpssetup-hardening.local"
+    local port="${SSH_PORT:-22}"
+    mkdir -p "$dir"
+    # An earlier hand-made file set its own [DEFAULT] ignoreip, which replaced
+    # the allow-list union, and lowered sshd maxretry. Retire it with a backup.
+    if [[ -f "${dir}/termii-hardening.local" ]]; then
+        local backup_dir="${FAIL2BAN_BACKUP_DIR:-/root}"
+        mkdir -p "$backup_dir"
+        cp -a "${dir}/termii-hardening.local" \
+            "${backup_dir}/termii-hardening.local.bak-$(date +%Y%m%d-%H%M%S)"
+        rm -f "${dir}/termii-hardening.local"
+        echo "Moved legacy termii-hardening.local out of jail.d (backup in ${backup_dir})."
+    fi
+    cat > "$file" <<'EOF'
+# VPSsetup fail2ban hardening (vps-harden.sh). Loaded last in jail.d.
+# It never sets ignoreip or ignorecommand, so the allow-list files
+# (00-owner-allowlist.conf, 01-tailnet-allowlist.conf) and the jump-host
+# ignorecommand (02-jump-ignorecommand.conf) stay in effect for every jail.
+#
+# 1. Journal match: Ubuntu 24.04 names the SSH unit ssh.service but ships a
+#    filter that matches sshd.service; Ubuntu 26.04 logs from sshd-session.
+#    Matching the sshd process names as well as both unit names (journalctl
+#    "+" is OR) catches every SSH failure on 24.04 and 26.04, with or without
+#    socket activation.
+# 2. sshd-slow: catches slow scanners that stay under the sshd jail's
+#    5 failures / 10 minutes. The sshd jail itself keeps maxretry 5.
+# 3. Escalating bans: each repeat ban of an IP doubles, up to 4 weeks.
+#    recidive bans an IP from every port for a week after 3 bans in a day.
+#    fail2ban writes its Ban lines only to /var/log/fail2ban.log, not to the
+#    journal, so recidive reads that file (backend polling) even where the
+#    default backend is systemd.
+
+[DEFAULT]
+bantime.increment = true
+bantime.factor = 2
+bantime.maxtime = 4w
+
+[sshd]
+journalmatch = _SYSTEMD_UNIT=ssh.service + _SYSTEMD_UNIT=sshd.service + _COMM=sshd + _COMM=sshd-session
+
+[sshd-slow]
+enabled  = true
+filter   = sshd
+backend  = systemd
+journalmatch = _SYSTEMD_UNIT=ssh.service + _SYSTEMD_UNIT=sshd.service + _COMM=sshd + _COMM=sshd-session
+port     = ssh
+maxretry = 8
+findtime = 1d
+bantime  = 1w
+
+[recidive]
+enabled   = true
+filter    = recidive
+logpath   = /var/log/fail2ban.log
+backend   = polling
+banaction = %(banaction_allports)s
+maxretry  = 3
+findtime  = 1d
+bantime   = 1w
+EOF
+    if [[ "$port" != "22" ]]; then
+        sed -i "s/^port     = ssh$/port     = ${port}/" "$file"
+    fi
+    chmod 644 "$file"
+    echo "fail2ban hardening written: ${file}"
+}
+
 # ---------- 4. fail2ban ----------
 if bool "$ENABLE_FAIL2BAN"; then
     echo "--- fail2ban ---"
@@ -711,6 +783,7 @@ findtime = 10m
 bantime  = 1h
 EOF
     sync_fail2ban_owner_allowlist
+    install_fail2ban_hardening
     systemctl enable --now fail2ban
     systemctl restart fail2ban
 else
