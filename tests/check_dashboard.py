@@ -84,5 +84,32 @@ assert "INSTALL_DASHBOARD" in docs and "RULEBOOK.md" in docs
 assert "*PASSWORD*" in worker
 assert "refusing to persist" in worker
 
+# Compact, read-only Fail2ban panel: last on the Details page.
+detail_html = (DASH / "details.html").read_text()
+main_html = detail_html[detail_html.index("<main"):detail_html.index("</main>")]
+f2b_start = main_html.index('<article class="card panel" id="fail2ban"')
+assert main_html.count('id="fail2ban"') == 1
+assert main_html.rfind("<article") == f2b_start, "Fail2ban must be the last Details panel"
+assert main_html.rfind("<section", 0, f2b_start) < main_html.rfind("</section>") < f2b_start
+assert re.fullmatch(r"\s*<footer>.*</footer>\s*", main_html[main_html.index("</article>", f2b_start) + len("</article>"):], re.S)
+detail_js = (DASH / "details.js").read_text()
+panel_src = detail_js[detail_js.index("// ---- Fail2ban panel"):detail_js.index("function render(d){")]
+assert "f2bmore" in panel_src and "f2bip" in panel_src and "<details" in panel_src
+assert "b.unban_command" not in panel_src and "pwcmd" not in panel_src
+assert panel_src.count("cmdBlock(") == 3  # two shared commands, plus inactive fallback
+assert "sudo fail2ban-client set <jail> unbanip <ip>" in panel_src
+assert "sudo fail2ban-client set <jail> unbanip <ip>" in docs
+assert "Each address has a Copy button" not in docs
+assert not re.search(r"method:\s*['\"](?:POST|PUT|DELETE)|XMLHttpRequest|/api/unban", detail_js)
+
+import shutil
+node = shutil.which("node")
+if node and subprocess.run([node, "--version"], capture_output=True).returncode != 0:
+    node = None
+if not node and Path("/usr/local/lib/nodejs/node").is_file():
+    node = "/usr/local/lib/nodejs/node"
+if node:
+    subprocess.run([node, str(ROOT / "tests" / "check_fail2ban_panel.js"), str(DASH)], check=True)
+
 print("PASS: dashboard assets, syntax, Host allow-list, opt-in wiring, no committed secrets")
 sys.exit(0)
