@@ -312,6 +312,8 @@ sudo tail -n 100 /var/log/vps-bootstrap/latest.log
 
 `VerifyChecklist.sh` reports separately on swap, SSH-key validity, password policy, SSH, UFW, Fail2Ban, Tailscale, TUI tools, optional Docker, `/opt/vps` Node/skillpack paths, and optional developer tools. When `INSTALL_TUI_TOOLS=0` or `INSTALL_DOCKER=0`, those sets are reported as intentionally disabled. `/opt/vps` is kept mode `755` and owned by root so the admin user can traverse Node and ECC checkouts. Read warnings carefully; a successful script exit is not proof that a client can actually connect through its private key.
 
+The Landlock section reports the running kernel ABI, whether `landlock` is listed in `/sys/kernel/security/lsm` when that file is readable, and `uname -r`. ABI 4 adds TCP bind/connect sandboxing; ABI 10 adds UDP bind/connect-send. A low ABI is informational unless an optional sandboxed AI CLI is installed for `$VPS_USER`, in which case the checklist warns. Landlock that is disabled or blocked (including by container seccomp) is a warning, never a failure, and does not change the exit code. Raising the ABI means booting a newer kernel, for example an Ubuntu HWE kernel or a newer distro release. See [Landlock userspace API](https://docs.kernel.org/userspace-api/landlock.html).
+
 ---
 
 ## ✅ Verify the result
@@ -323,7 +325,7 @@ sudo bash -c "bash <(curl -fsSL https://raw.githubusercontent.com/MahaKoala/VPSs
 
 `vps-init.sh` already prompts to run this at the end of every install (interactive runs); for non-interactive runs, opt in with `RUN_VERIFY=1`.
 
-The verify script does a full audit: hostname/OS, disk space (warns under 2GB, fails under 500MB), effective `sshd -T` config (per-key validated, not just dumped), per-user `authorized_keys`, UFW status + SSH-path verification, fail2ban jail counts, unattended-upgrades, Tailscale connectivity (interface + peers + self IP), per-user Homebrew, and login-shell PATH resolution for `claude`, `eza`, `bat`, `gh`, `node`, etc. (catches the *"installed but not in PATH"* class of regression).
+The verify script does a full audit: hostname/OS, Landlock ABI (filesystem, TCP, and UDP sandbox capability), disk space (warns under 2GB, fails under 500MB), effective `sshd -T` config (per-key validated, not just dumped), per-user `authorized_keys`, UFW status + SSH-path verification, fail2ban jail counts, unattended-upgrades, Tailscale connectivity (interface + peers + self IP), per-user Homebrew, and login-shell PATH resolution for `claude`, `eza`, `bat`, `gh`, `node`, etc. (catches the *"installed but not in PATH"* class of regression).
 
 It tracks each check as **ok / warn / fail**, prints a 3-line tally + verdict, and **exits non-zero if any check failed** — so you can run it from cron or CI:
 
@@ -352,6 +354,7 @@ You should see, among other things:
 - `tailscale status` showing your tailnet peers and a `tailscale0` IP on the interface
 - `PermitRootLogin prohibit-password` and `AllowUsers <your-user> root` until you have logged in once as `<your-user>` with a public key
 - After that login, `vps-finalize-lockdown.sh` sets `PermitRootLogin no` and removes `root` from `AllowUsers`
+- A Landlock line such as `Landlock ABI 4: filesystem + TCP sandboxing; UDP network deny needs ABI 10+`
 - `Result: PASS` (or `PASS with warnings`)
 
 ---

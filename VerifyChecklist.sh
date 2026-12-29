@@ -513,6 +513,117 @@ vps_user_has_bin() {
     sudo -Hu "$user" bash -lc "cd \"\$HOME\" && command -v '$name' >/dev/null" </dev/null
 }
 
+# Landlock ABI query. landlock_create_ruleset is syscall 444 on x86_64 and
+# aarch64. LANDLOCK_CREATE_RULESET_VERSION is 1. No compiler is required.
+vps_landlock_abi_meaning() {
+    local abi="${1:-}"
+    if [[ ! "$abi" =~ ^[1-9][0-9]*$ ]]; then
+        printf '%s\n' "Landlock ABI unavailable"
+        return 0
+    fi
+    if (( abi < 4 )); then
+        printf 'Landlock ABI %s: filesystem sandboxing; TCP network deny needs ABI 4+; UDP network deny needs ABI 10+\n' "$abi"
+    elif (( abi < 10 )); then
+        printf 'Landlock ABI %s: filesystem + TCP sandboxing; UDP network deny needs ABI 10+\n' "$abi"
+    else
+        printf 'Landlock ABI %s: filesystem + TCP + UDP sandboxing\n' "$abi"
+    fi
+}
+
+vps_landlock_detect_abi() {
+    local arch out py
+    arch="$(uname -m 2>/dev/null || true)"
+    case "$arch" in
+        x86_64|amd64|aarch64|arm64) ;;
+        *) return 1 ;;
+    esac
+    command -v python3 >/dev/null 2>&1 || return 1
+    py='
+import ctypes, sys
+try:
+    libc = ctypes.CDLL(None, use_errno=True)
+    syscall = libc.syscall
+    syscall.restype = ctypes.c_long
+    rc = syscall(444, None, 0, 1)
+except Exception:
+    sys.exit(2)
+if rc < 1:
+    sys.exit(1)
+sys.stdout.write("%d\n" % int(rc))
+'
+    if command -v timeout >/dev/null 2>&1; then
+        out="$(timeout 2 python3 -c "$py" 2>/dev/null)" || return 1
+    else
+        out="$(python3 -c "$py" 2>/dev/null)" || return 1
+    fi
+    out="${out//$'\r'/}"
+    out="${out//$'\n'/}"
+    [[ "$out" =~ ^[1-9][0-9]*$ ]] || return 1
+    printf '%s\n' "$out"
+}
+
+vps_landlock_lsm_list() {
+    local path="/sys/kernel/security/lsm"
+    [[ -r "$path" ]] || return 1
+    tr -d '\n' < "$path"
+}
+
+vps_landlock_sandboxed_cli_installed() {
+    local user="${VPS_USER:-}" name
+    [[ -n "$user" ]] || return 1
+    id "$user" >/dev/null 2>&1 || return 1
+    for name in claude codex opencode gemini crush omp mini mini-swe-agent pi pi-roam tmuxai; do
+        if vps_user_has_bin "$user" "$name" >/dev/null 2>&1; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+vps_landlock_raise_abi_hint() {
+    printf '%s\n' "Use a newer kernel (for example an Ubuntu HWE kernel or a newer distro release). See https://docs.kernel.org/userspace-api/landlock.html"
+}
+
+vps_landlock_check() {
+    local abi="" meaning kernel lsm="" lsm_state="unreadable"
+    section "Landlock"
+    kernel="$(uname -r 2>/dev/null || echo unknown)"
+    if lsm="$(vps_landlock_lsm_list)"; then
+        case ",${lsm}," in
+            *,landlock,*) lsm_state="active" ;;
+            *) lsm_state="inactive" ;;
+        esac
+    else
+        lsm=""
+        lsm_state="unreadable"
+    fi
+    if abi="$(vps_landlock_detect_abi)"; then
+        meaning="$(vps_landlock_abi_meaning "$abi")"
+        if (( abi < 10 )) && vps_landlock_sandboxed_cli_installed; then
+            warn "$meaning"
+            note "optional sandboxed AI CLI is installed for ${VPS_USER}; full network deny needs Landlock ABI 10+"
+            note "$(vps_landlock_raise_abi_hint)"
+        else
+            ok "$meaning"
+        fi
+    else
+        warn "Landlock unavailable (disabled, unsupported, or blocked by seccomp)"
+        note "$(vps_landlock_raise_abi_hint)"
+    fi
+    note "kernel: $kernel"
+    case "$lsm_state" in
+        active) note "LSM: landlock is active ($lsm)" ;;
+        inactive)
+            if [[ -n "$abi" ]]; then
+                note "LSM: landlock is not listed ($lsm)"
+            else
+                warn "Landlock is not listed in the LSM list ($lsm)"
+            fi
+            ;;
+        *) note "LSM list unreadable (/sys/kernel/security/lsm)" ;;
+    esac
+}
+
 vps_check_admin_sudo() {
     local user="${VPS_USER:-}" home groups sudoers sudoers_line
     section "Admin sudo and PATH"
@@ -682,6 +793,7 @@ fi
 note "kernel: $(uname -r)"
 note "uptime: $(uptime -p 2>/dev/null || uptime)"
 
+vps_landlock_check
 vps_tui_check
 vps_docker_check
 

@@ -39,6 +39,7 @@ For what a *successful* run looks like (so you can recognise when something has 
 | `bash: -c: line 1: syntax error near unexpected token 'then'` | [§6 heredoc/argv](#bash--c-line-1-syntax-error-near-unexpected-token-then) |
 | `bash: /dev/fd/63: No such file or directory` | [§6 sudo+process-sub race](#bash-devfd63-no-such-file-or-directory--curl-23-failure-writing-output) |
 | Verify shows ✗ for sshd-T or UFW | [§7 reading verify output](#7-reading-verifychecklistsh-output) |
+| `Landlock ABI 10 or later is required to deny all network access` or checklist `UDP network deny needs ABI 10+` | [§7 Landlock ABI warning](#landlock-abi-warning) |
 | Enabled skillpack missing from the harness | [Skillpacks Troubleshooting](#skillpacks-troubleshooting) |
 | Upstream skillpack fetch failed | [Skillpacks Troubleshooting](#skillpacks-troubleshooting) |
 | Truly stuck — nothing on this list works | [§8 recovery / nuclear options](#8-recovery-scripts) and [rebuild from cloud panel](#last-resort-rebuild-the-vps) |
@@ -625,6 +626,7 @@ sudo bash VerifyChecklist.sh --quiet
 | Section | What ✓ means | Common ✗ |
 |---|---|---|
 | Hostname / OS | `hostnamectl` works, OS is recognised | rare |
+| Landlock | ABI number plus filesystem/TCP/UDP meaning; LSM list and kernel reported | never a ✗; low ABI warns only when a sandboxed AI CLI is installed |
 | Disk space | `> 2GB` free on `/`, `/home`, `/var` | tiny VPS, fails under 500MB |
 | SSH config (effective) | `sshd -T` parses; each field validated | missing host keys (`ssh-keygen -A`), corrupted drop-in |
 | `authorized_keys` per user | Key file exists and has lines | empty file → bootstrap key sources didn't resolve |
@@ -636,6 +638,29 @@ sudo bash VerifyChecklist.sh --quiet
 | Tool resolution | `claude` / `eza` / `bat` / etc. resolve | PATH issue — re-run bootstrap; check `~/.bashrc` |
 
 If multiple sections fail, fix in the order they're checked. Earlier failures often cause later ones (e.g. UFW failing because SSH config never finished).
+
+### Landlock ABI warning
+
+A sandboxed tool may print:
+
+```
+Warning: Landlock ABI 10 or later is required to deny all network access; found ABI 4. Applying the network restrictions supported by this kernel.
+```
+
+`VerifyChecklist.sh` reports the same fact, for example:
+
+```
+Landlock ABI 4: filesystem + TCP sandboxing; UDP network deny needs ABI 10+
+```
+
+This is harmless. The kernel still applies the Landlock restrictions it supports. ABI 4 can restrict TCP bind and connect. Denying UDP as well needs ABI 10 or later. The checklist warns about a low ABI only when an optional sandboxed AI CLI is installed for `$VPS_USER`. Otherwise it records the ABI as information. Landlock that is disabled, unreadable, or blocked by container seccomp is a warning, never a failure, and does not change the checklist exit code.
+
+To raise the ABI, boot a newer kernel, for example an Ubuntu HWE kernel or a newer distro release, then re-run the checklist. Kernel Landlock documentation: [https://docs.kernel.org/userspace-api/landlock.html](https://docs.kernel.org/userspace-api/landlock.html).
+
+```bash
+uname -r
+sudo /usr/local/sbin/VerifyChecklist.sh
+```
 
 ---
 
