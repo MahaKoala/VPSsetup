@@ -516,11 +516,78 @@ function stepCommands(title, d, D){
   return out;
 }
 
+// ---- Fail2ban panel (display only; commands are copy-only) ----
+function f2bDur(s){
+  if(s==null) return "—";
+  s=Math.round(s);
+  if(s<0 || s>=10**9) return "permanent";
+  // Ban lengths can be a few seconds off a round value (for example 3602).
+  const near=(unit)=>Math.abs(s-Math.round(s/unit)*unit)<=5 && Math.round(s/unit)>=1;
+  if(s>=604800 && near(604800)) return Math.round(s/604800)+"w";
+  if(s>=86400 && near(86400)) return Math.round(s/86400)+"d";
+  if(s>=3600 && near(3600)) return Math.round(s/3600)+"h";
+  if(s>=60 && near(60)) return Math.round(s/60)+"m";
+  if(s>=86400) return Math.round(s/86400)+"d";
+  if(s>=3600) return Math.round(s/3600)+"h";
+  return s+"s";
+}
+function f2bLeft(until){
+  if(until==null) return "—";
+  const left=until-Date.now()/1000;
+  return left<=0 ? "expiring" : duration(left);
+}
+function fail2banPanel(d, D){
+  const F = D.fail2ban_jails;
+  const live = sys(d,"fail2ban");
+  if(!F){ set("f2b", '<div class="empty">Waiting for details…</div>'); return; }
+  if(!F.active){
+    set("f2bb", pill("INACTIVE","red"));
+    set("f2b", '<div class="note">fail2ban is not running or its status could not be read.'+(F.error?' '+esc(F.error):'')+'</div>'+cmdBlock("sudo fail2ban-client status","Show fail2ban jails."));
+    return;
+  }
+  const jails = F.jails || [];
+  const bannedNow = jails.reduce((a,j)=>a+(j.current_banned||0),0);
+  set("f2bb", pill(jails.length+" jail"+(jails.length===1?"":"s"), "")+" "+pill(bannedNow+" banned now", bannedNow?"amber":"green"));
+  let h = "";
+  h += '<div class="tablewrap"><table><thead><tr><th>Jail</th><th class="num">Banned now / total</th><th class="num">Failed now</th><th>Find time</th><th class="num">Max retry</th><th>Ban time</th><th>Increment</th></tr></thead><tbody>'+
+    jails.map(j=>'<tr><td class="mono"><b>'+esc(j.jail)+'</b></td><td class="num">'+esc(j.current_banned)+' / '+esc(j.total_banned)+'</td><td class="num">'+esc(j.current_failed)+'</td><td>'+esc(f2bDur(j.findtime))+'</td><td class="num">'+esc(j.maxretry==null?"—":j.maxretry)+'</td><td>'+esc(f2bDur(j.bantime))+'</td><td>'+(j.increment===true?pill("on","green")+(j.increment_factor?" ×"+esc(j.increment_factor):"")+(j.increment_maxtime!=null?", max "+esc(f2bDur(j.increment_maxtime)):"") : j.increment===false?pill("off","amber"):"—")+'</td></tr>').join("")+
+    '</tbody></table></div>';
+  const names = jails.map(j=>j.jail);
+  const missing = ["sshd","sshd-slow","recidive"].filter(n=>!names.includes(n));
+  if(missing.length) h += '<div class="note">Expected VPSsetup jail'+(missing.length===1?"":"s")+' not running: <span class="mono">'+missing.map(esc).join(", ")+'</span>.</div>';
+  // Allow-list: every jail should ignore the same full union.
+  const lists = jails.map(j=>(j.ignoreip||[]).slice().sort().join(" "));
+  const same = lists.every(l=>l===lists[0]);
+  if(jails.length){
+    h += '<div class="foot-note">Ignore list'+(same?"":' <span class="pill-s amber">DIFFERS PER JAIL</span>')+': '+(same?'<span class="mono">'+esc((jails[0].ignoreip||[]).join(", ")||"—")+'</span>':jails.map(j=>'<span class="mono">'+esc(j.jail)+"</span>: "+esc((j.ignoreip||[]).join(", ")||"—")).join(" · "))+'</div>';
+  }
+  const sshd = jails.find(j=>j.jail==="sshd");
+  if(sshd && sshd.journalmatch) h += '<div class="foot-note">sshd journal match: <span class="mono">'+esc(sshd.journalmatch)+'</span></div>';
+  h += '<h3 style="margin:14px 0 6px;font-size:13px">Banned addresses</h3>';
+  let any = false;
+  for(const j of jails){
+    const rows = j.banned || [];
+    if(!rows.length) continue;
+    any = true;
+    h += '<div class="label" style="margin:10px 0 4px"><span>'+esc(j.jail)+' · '+rows.length+'</span></div>';
+    h += '<div class="tablewrap"><table><thead><tr><th>Address</th><th>Banned (ET)</th><th>Ban length</th><th>Expires (ET)</th><th>Remaining</th></tr></thead><tbody>'+
+      rows.map(b=>'<tr><td class="mono">'+esc(b.ip)+'</td><td class="small">'+esc(b.banned_at?et(b.banned_at):"—")+'</td><td>'+esc(b.banned_at==null?"—":f2bDur(b.bantime))+'</td><td class="small">'+esc(b.until?et(b.until):(b.banned_at!=null&&b.bantime==null?"never":"—"))+'</td><td>'+esc(b.until?f2bLeft(b.until):"—")+'</td></tr>'+
+        '<tr class="pwcmd"><td colspan="5">'+cmdBlock(b.unban_command || ("sudo fail2ban-client set "+j.jail+" unbanip "+b.ip), "Unban "+b.ip+" from the "+j.jail+" jail.")+'</td></tr>').join("")+
+      '</tbody></table></div>';
+    if(j.ban_times===false) h += '<div class="foot-note">Ban times are not available from this fail2ban version.</div>';
+  }
+  if(!any) h += '<div class="empty">No addresses currently banned.</div>';
+  h += '<div style="margin-top:10px">'+cmdBlock("sudo fail2ban-client status","List jails.")+jails.map(j=>cmdBlock("sudo fail2ban-client status "+j.jail+"; sudo fail2ban-client get "+j.jail+" banip --with-time","Show the "+j.jail+" jail and its banned addresses with times.")).join("")+'</div>';
+  h += '<div class="foot-note">Commands are for your own SSH terminal. The dashboard never runs them. Refreshed about every 15 s'+(F.version?" · fail2ban "+esc(F.version):"")+'.</div>';
+  set("f2b", h);
+}
+
 function render(d){
   const D = det(d);
   header(d, D); cards(d, D);
   try{ activityPanel(d); }catch(e){ console.error(e); }
   sshPanel(d, D); fwPanel(d, D); svcPanel(d, D);
+  try{ fail2banPanel(d, D); }catch(e){ console.error(e); }
   usersPanel(d, D); updPanel(d, D); toolsPanel(D);
   provPanel(D); procPanel(d);
   const n = suggestions(d, D);

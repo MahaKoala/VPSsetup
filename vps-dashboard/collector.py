@@ -116,6 +116,106 @@ def fail2ban():
     return out
 
 
+def f2b_get(jail, key):
+    """Read one jail setting. Returns stripped text, or None when unsupported."""
+    out, rc = run_out(["fail2ban-client", "get", jail, key], timeout=5)
+    if rc:
+        return None
+    return out.strip()
+
+
+def f2b_int(jail, key):
+    v = f2b_get(jail, key)
+    try:
+        return int(float(v))
+    except (TypeError, ValueError):
+        return None
+
+
+def f2b_epoch(text):
+    # fail2ban prints ban times in the server's local time (UTC on these hosts).
+    try:
+        dt = datetime.datetime.strptime(text.strip(), "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
+    return dt.astimezone().timestamp()
+
+
+def f2b_banned(jail, fallback_ips):
+    """Banned IPs with ban start, duration, and end where fail2ban reports them.
+
+    'fail2ban-client get <jail> banip --with-time' works on fail2ban 1.0.2 and
+    1.1.0. If it is unavailable, fall back to the plain IP list from status.
+    """
+    out, rc = run_out(["fail2ban-client", "get", jail, "banip", "--with-time"], timeout=5)
+    rows = []
+    if rc == 0:
+        for line in out.splitlines():
+            m = re.match(r"\s*(\S+)\s+(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\s*\+\s*(-?\d+)\s*=\s*(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)", line)
+            if m:
+                seconds = int(m.group(3))
+                rows.append({
+                    "ip": m.group(1),
+                    "banned_at": f2b_epoch(m.group(2)),
+                    "bantime": seconds if 0 <= seconds < 10 ** 9 else None,
+                    "until": f2b_epoch(m.group(4)) if seconds >= 0 else None,
+                })
+            elif line.strip() and re.fullmatch(r"[0-9A-Fa-f:.]+(/\d+)?", line.strip()):
+                rows.append({"ip": line.strip(), "banned_at": None, "bantime": None, "until": None})
+        if rows or not fallback_ips:
+            return rows, True
+    return [{"ip": ip, "banned_at": None, "bantime": None, "until": None} for ip in fallback_ips], False
+
+
+def fail2ban_jails(live):
+    """Per-jail settings, allow-list, and banned IPs for the Fail2ban panel."""
+    version = None
+    out, rc = run_out(["fail2ban-client", "version"], timeout=5)
+    m = re.search(r"(\d+\.\d+\.\d+)", out or "")
+    if rc == 0 and m:
+        version = m.group(1)
+    if not isinstance(live, list):
+        return {"active": False, "version": version, "jails": []}
+    jails = []
+    for entry in live:
+        j = entry.get("jail")
+        if not j or not re.fullmatch(r"[A-Za-z0-9_.-]+", j):
+            continue
+        inc = f2b_get(j, "bantime.increment")
+        banned, with_time = f2b_banned(j, entry.get("ips") or [])
+        for b in banned:
+            b["unban_command"] = "sudo fail2ban-client set " + j + " unbanip " + b["ip"]
+        ignore = f2b_get(j, "ignoreip") or ""
+        ignore_list = [x.strip() for x in re.findall(r"^[|\x60]- (.+)$", ignore, re.M)]
+        jm = f2b_get(j, "journalmatch")
+        if jm:
+            lines = [l.strip() for l in jm.splitlines() if l.strip() and not l.lower().startswith("current match")]
+            jm = " ".join(lines)
+            if not jm or jm.lower().startswith("no journal"):
+                jm = None
+        actions = f2b_get(j, "actions") or ""
+        am = re.search(r"following actions:\s*(.*)", actions)
+        jails.append({
+            "jail": j,
+            "current_banned": entry.get("current_banned"),
+            "total_banned": entry.get("total_banned"),
+            "current_failed": entry.get("current_failed"),
+            "total_failed": entry.get("total_failed"),
+            "findtime": f2b_int(j, "findtime"),
+            "maxretry": f2b_int(j, "maxretry"),
+            "bantime": f2b_int(j, "bantime"),
+            "increment": None if inc is None else inc.strip().lower() in ("true", "1", "yes", "on"),
+            "increment_factor": f2b_get(j, "bantime.factor"),
+            "increment_maxtime": f2b_int(j, "bantime.maxtime"),
+            "journalmatch": jm,
+            "actions": am.group(1).strip() if am else None,
+            "ignoreip": ignore_list,
+            "banned": banned,
+            "ban_times": with_time,
+        })
+    return {"active": True, "version": version, "checked": time.time(), "jails": jails}
+
+
 def parse_ssh(msg):
     m = re.match(r"Failed (\S+) for (invalid user )?(.*?) from (\S+) port (\d+)", msg)
     if m:
@@ -1972,6 +2072,11 @@ def main():
             if name == "ssh" and "_ssh" in prev:
                 snap["_ssh"] = prev["_ssh"]
     snap["details"] = refresh_sessions(details(prev, (snap.get("updates") or {}).get("data")))
+    if isinstance(snap["details"], dict) and isinstance(snap["details"].get("data"), dict):
+        try:
+            snap["details"]["data"]["fail2ban_jails"] = fail2ban_jails((snap.get("fail2ban") or {}).get("data"))
+        except Exception as e:
+            snap["details"]["data"]["fail2ban_jails"] = {"active": False, "jails": [], "error": f"{type(e).__name__}: {e}"[:200]}
     if isinstance(snap["details"], dict) and isinstance(snap["details"].get("data"), dict):
         snap["details"]["data"]["activity"] = activity(prev)
     snap["collected"] = time.time()
