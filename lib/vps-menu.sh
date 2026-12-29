@@ -74,6 +74,7 @@ minimal|INSTALL_PI_ROAM|0
 minimal|PI_ROAM_MODE|manual
 minimal|INSTALL_ICSDS|0
 minimal|INSTALL_VIBECODE_CRUSH|0
+minimal|INSTALL_DASHBOARD|0
 minimal|INSTALL_TOOLS|0
 minimal|INSTALL_DOCKER|0
 minimal|INSTALL_NODE_LTS|0
@@ -122,6 +123,7 @@ dev|INSTALL_PI_ROAM|0
 dev|PI_ROAM_MODE|manual
 dev|INSTALL_ICSDS|0
 dev|INSTALL_VIBECODE_CRUSH|0
+dev|INSTALL_DASHBOARD|0
 dev|INSTALL_TOOLS|0
 dev|INSTALL_DOCKER|0
 dev|INSTALL_NODE_LTS|0
@@ -193,6 +195,7 @@ full-ai|INSTALL_PI_ROAM|0
 full-ai|PI_ROAM_MODE|manual
 full-ai|INSTALL_OLLAMA|0
 full-ai|INSTALL_DOCKER|0
+full-ai|INSTALL_DASHBOARD|0
 full-ai|STAGE_DEEPSEEK_SUPERAGENT|0
 full-ai|INSTALL_NODE_LTS|0
 full-ai|INSTALL_TOOLS|0
@@ -317,6 +320,7 @@ vps_describe_enabled_selection() {
         fi
     fi
     if vps_flag_on "${INSTALL_DOCKER:-0}"; then extras+=("Docker"); fi
+    if vps_flag_on "${INSTALL_DASHBOARD:-0}"; then extras+=("Status dashboard"); fi
     if vps_flag_on "${INSTALL_NODE_LTS:-0}"; then extras+=("Node LTS"); fi
     if vps_flag_on "${STAGE_DEEPSEEK_SUPERAGENT:-0}"; then extras+=("DeepSeek"); fi
     if [[ ${#extras[@]} -eq 0 ]]; then
@@ -519,6 +523,7 @@ vps_review_enabled_line() {
     vps_flag_on "${SKILLPACK_EGM:-0}" && items+=("elephant-goldfish")
     vps_flag_on "${SKILLPACK_PSTACK:-0}" && items+=("pstack")
     vps_flag_on "${INSTALL_DOCKER:-0}" && items+=("Docker")
+    vps_flag_on "${INSTALL_DASHBOARD:-0}" && items+=("Status dashboard")
     vps_flag_on "${INSTALL_NODE_LTS:-0}" && items+=("Node LTS")
     vps_flag_on "${STAGE_DEEPSEEK_SUPERAGENT:-0}" && items+=("DeepSeek")
     vps_review_join "${items[@]}"
@@ -553,6 +558,7 @@ vps_review_skipped_line() {
     vps_flag_on "${SKILLPACK_EGM:-0}" || items+=("elephant-goldfish")
     vps_flag_on "${SKILLPACK_PSTACK:-0}" || items+=("pstack")
     vps_flag_on "${INSTALL_DOCKER:-0}" || items+=("Docker")
+    vps_flag_on "${INSTALL_DASHBOARD:-0}" || items+=("Status dashboard")
     vps_flag_on "${INSTALL_NODE_LTS:-0}" || items+=("Node LTS")
     vps_flag_on "${STAGE_DEEPSEEK_SUPERAGENT:-0}" || items+=("DeepSeek")
     vps_review_join "${items[@]}"
@@ -947,7 +953,7 @@ vps_menu_managed_names() {
         INSTALL_CLAUDE_STATUSLINE INSTALL_TMUXAI INSTALL_OLLAMA INSTALL_GEMINI_CLI \
         INSTALL_OMP INSTALL_MINI_SWE_AGENT INSTALL_PI INSTALL_PI_DURABLE INSTALL_PI_ROAM \
         HARNESS_SOURCE PI_ROAM_MODE \
-        INSTALL_ICSDS INSTALL_VIBECODE_CRUSH INSTALL_DOCKER INSTALL_NODE_LTS \
+        INSTALL_ICSDS INSTALL_VIBECODE_CRUSH INSTALL_DASHBOARD INSTALL_DOCKER INSTALL_NODE_LTS \
         INSTALL_TAILSCALE INSTALL_TUI_TOOLS STAGE_DEEPSEEK_SUPERAGENT INSTALL_SKILLPACKS \
         BREW_PACKAGES ICSDS_SCOPE ICSDS_SOURCE ICSDS_REPO ICSDS_REF \
         ICSDS_TOKEN_FILE ICSDS_PROJECT_SCAFFOLD_DIR \
@@ -1136,7 +1142,7 @@ tmuxai=${INSTALL_TMUXAI:-0} gemini=${INSTALL_GEMINI_CLI:-0} ollama=${INSTALL_OLL
 omp=${INSTALL_OMP:-0} mini_swe=${INSTALL_MINI_SWE_AGENT:-0} pi=${INSTALL_PI:-0} pi_durable=${INSTALL_PI_DURABLE:-0} pi_roam=${INSTALL_PI_ROAM:-0} harness_source=${HARNESS_SOURCE:-upstream} pi_roam_mode=${PI_ROAM_MODE:-manual}
 icsds=${INSTALL_ICSDS:-0} source=${ICSDS_SOURCE:-vendored} repo=${ICSDS_REPO:-} ref=${ICSDS_REF:-}
 skillpacks=${INSTALL_SKILLPACKS:-} mattpocock=${SKILLPACK_MATTPOCOCK:-0} ecc=${SKILLPACK_ECC:-0} agency=${SKILLPACK_AGENCY:-0} wshobson=${SKILLPACK_WSHOBSON:-0} wshobson_plugins=${WSHOBSON_PLUGINS:-starter} design=${SKILLPACK_DESIGN:-0} design_skills=${VPS_DESIGN_SKILLS:-none} extra_workflow=${SKILLPACK_WORKFLOW_PLUS:-0} extra_marketing=${SKILLPACK_MARKETING:-0} extra_docs=${SKILLPACK_DOCS_CREATIVE:-0} extra_motion=${SKILLPACK_DESIGN_MOTION:-0} extra_guides=${SKILLPACK_NATIVE_GUIDES:-0} agent_skills=${SKILLPACK_AGENT_SKILLS:-0} security_audit=${SKILLPACK_SECURITY_AUDIT:-0} obsidian=${SKILLPACK_OBSIDIAN:-0} egm=${SKILLPACK_EGM:-0} pstack=${SKILLPACK_PSTACK:-0} skillpack_source=${SKILLPACK_SOURCE:-vendored} profile=${ECC_PROFILE:-core} hooks=${ECC_CLAUDE_HOOKS:-off}
-docker=${INSTALL_DOCKER:-0} node_lts=${INSTALL_NODE_LTS:-0} deepseek=${STAGE_DEEPSEEK_SUPERAGENT:-0}
+docker=${INSTALL_DOCKER:-0} dashboard=${INSTALL_DASHBOARD:-0} node_lts=${INSTALL_NODE_LTS:-0} deepseek=${STAGE_DEEPSEEK_SUPERAGENT:-0}
 Nothing is installed until you choose Install. Back returns to Custom with these choices pre-selected. Cancel writes nothing.
 Unchecking a skillpack, a design skill, or a wshobson plugin removes the files that item installed when they still match the install record. Other unchecked items stay installed. An edited file is left in place. A token is never written to bootstrap.env.
 EOF
@@ -1246,11 +1252,13 @@ vps_menu_sync_from_selection() {
             ;;
         extras)
             INSTALL_DOCKER=0
+            INSTALL_DASHBOARD=0
             INSTALL_NODE_LTS=0
             STAGE_DEEPSEEK_SUPERAGENT=0
             for id in $selected; do
                 case "$id" in
                     docker) INSTALL_DOCKER=1 ;;
+                    dashboard) INSTALL_DASHBOARD=1 ;;
                     node-lts) INSTALL_NODE_LTS=1 ;;
                     deepseek) STAGE_DEEPSEEK_SUPERAGENT=1 ;;
                 esac
@@ -1338,6 +1346,7 @@ vps_menu_state_for() {
             ;;
         extras)
             [[ "${INSTALL_DOCKER:-0}" == 1 ]] && state+="docker "
+            [[ "${INSTALL_DASHBOARD:-0}" == 1 ]] && state+="dashboard "
             [[ "${INSTALL_NODE_LTS:-0}" == 1 ]] && state+="node-lts "
             [[ "${STAGE_DEEPSEEK_SUPERAGENT:-0}" == 1 ]] && state+="deepseek "
             ;;
@@ -1920,6 +1929,7 @@ vps_menu_plain_screen() {
             VPS_PLAIN_STATE="$(vps_menu_state_for extras)"
             result="$(vps_plain_checklist "Extras" \
                 "docker|Docker Engine (Coolify/Dokploy over SSH)" \
+                "dashboard|Tailscale status dashboard (password login)" \
                 "node-lts|Node LTS via nvm" \
                 "deepseek|Stage DeepSeek Super-Agent source")"
             if [[ "$result" == __BACK__ ]]; then VPS_MENU_NEXT=6; return 0; fi

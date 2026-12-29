@@ -35,6 +35,7 @@ sudo /usr/local/sbin/vps-harden.sh
 sudo /usr/local/sbin/vps-finalize-lockdown.sh   # after the new user's first publickey login
 sudo /usr/local/sbin/vps-tools.sh             # full legacy AI suite; optional
 sudo /usr/local/sbin/vps-vibecode-crush.sh   # standalone Crush setup; optional
+sudo /usr/local/sbin/vps-dashboard.sh        # optional Tailscale status dashboard
 sudo /usr/local/sbin/VerifyChecklist.sh
 ```
 
@@ -46,6 +47,7 @@ sudo /usr/local/sbin/VerifyChecklist.sh
 | `vps-finalize-lockdown.sh` | After sshd records a key login for the new user, sets `PermitRootLogin no`, drops root from `AllowUsers`, checks `sshd -t`, reloads ssh, and disables its timer |
 | `vps-tools.sh` | Optional complete AI/dev suite; use `INSTALL_TOOLS=1` |
 | `vps-vibecode-crush.sh` | Optional Crush provider profiles, MCP/LSP setup, and slash commands; `INSTALL_VIBECODE_CRUSH=1` |
+| `vps-dashboard.sh` | Optional Tailscale status dashboard; `INSTALL_DASHBOARD=1` or `--dashboard`; see [README_Dashboard.md](README_Dashboard.md) |
 | `vps-deepseek-superagent.sh` | Optional research source staging only; `STAGE_DEEPSEEK_SUPERAGENT=1`, never runs it |
 | `VerifyChecklist.sh` | Validates keys, SSH, password policy, swap, UFW, services, Tailscale and optional tooling |
 

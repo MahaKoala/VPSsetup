@@ -24,7 +24,9 @@ jobs:
         run: python3 tests/check_skillpack_compat.py
       - name: Validate optional Crush and DeepSeek workers
         run: python3 tests/check_vibecode_crush.py
+      - name: Validate optional status dashboard
+        run: python3 tests/check_dashboard.py
       - name: Shellcheck (error-level diagnostics)
-        run: shellcheck --severity=error ./*.sh lib/*.sh
+        run: shellcheck --severity=error ./*.sh lib/*.sh vps-dashboard/install.sh
       - name: Validate cloud-init schema
         run: cloud-init schema -c cloud-init.yaml --annotate

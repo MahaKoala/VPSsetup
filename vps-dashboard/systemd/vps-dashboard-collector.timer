@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh VPS dashboard system status snapshot
+
+[Timer]
+OnActiveSec=2s
+OnUnitInactiveSec=15s
+AccuracySec=1s
+Unit=vps-dashboard-collector.service
+
+[Install]
+WantedBy=timers.target
