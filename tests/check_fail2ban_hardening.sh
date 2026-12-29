@@ -95,6 +95,19 @@ if grep -Eq 'method:[[:space:]]*.POST|XMLHttpRequest|/api/unban' "$DASH/details.
     echo "FAIL: details.js appears to send commands to the server" >&2
     exit 1
 fi
+grep -Fq 'id="fail2ban"' "$DASH/details.html"
+python3 - "$DASH" <<'PY'
+from pathlib import Path
+import sys
+dash = Path(sys.argv[1])
+html = (dash / "details.html").read_text()
+main = html[html.index("<main"):html.index("</main>")]
+assert main.rindex("<article") == main.index('<article class="card panel" id="fail2ban"'), "Fail2ban must be last"
+js = (dash / "details.js").read_text()
+panel = js[js.index("// ---- Fail2ban panel"):js.index("function render(d){")]
+assert "b.unban_command" not in panel and "pwcmd" not in panel, "no per-IP command boxes"
+assert "sudo fail2ban-client set <jail> unbanip <ip>" in panel
+PY
 echo "PASS: dashboard Fail2ban panel is collected, rendered, and documented"
 
 echo "ALL PASS"

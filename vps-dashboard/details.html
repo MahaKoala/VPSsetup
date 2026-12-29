@@ -260,6 +260,47 @@ li.grouprow{display:block;padding:6px!important}
 .loginlist .security-tags{display:inline-block;margin:4px 0 0}
 .activity-highlight{background:#5b491b!important}
 tr.activity-highlight>td{background:#5b491b!important}
+#fail2ban{margin-bottom:16px;padding:12px 18px}
+#fail2ban .cardhead{margin-bottom:8px;flex-wrap:wrap}
+#fail2ban .f2btable th{padding-top:0;padding-bottom:5px;padding-right:14px}
+#fail2ban .f2btable td{padding:4px 14px 4px 0;line-height:1.35}
+#fail2ban .f2btable th.num,#fail2ban .f2btable td.num{text-align:center;padding-left:0}
+#fail2ban .f2btable td:not(:first-child):not(.num),#fail2ban .f2btable th:not(:first-child):not(.num){padding-left:16px}
+#fail2ban .f2bbans{display:grid;gap:5px;margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
+#fail2ban .f2bbans.expanded{max-height:360px;overflow:auto}
+.f2bgroup{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px;align-items:start}
+.f2bjail{font:600 11.5px/21px ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--amber);overflow-wrap:anywhere}
+.f2bchips{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+.f2bip{display:inline-block;max-width:100%;font:11.5px/19px ui-monospace,SFMono-Regular,Consolas,monospace;padding:0 7px;border:1px solid #2b3a53;border-radius:5px;background:#ffffff08;color:#dbeafe;overflow-wrap:anywhere;user-select:all;cursor:default}
+.f2bip:hover{border-color:var(--cyan)}
+.f2bmore{margin:5px 0 0 128px;border:1px solid #2f4366;background:#14213a;color:#cfe3ff;border-radius:5px;padding:1px 8px;font-size:11px;cursor:pointer}
+.f2bmore:hover,.f2bmore:focus-visible{border-color:var(--cyan);color:#fff}
+.f2bnone{margin-top:9px;padding-top:9px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+.f2bcommands{display:grid;grid-template-columns:1.3fr 1fr;gap:8px;margin-top:9px}
+#fail2ban .f2bcommands .cmd{margin:0;padding:3px 5px 3px 10px;border-radius:7px}
+#fail2ban .f2bcommands .cmdrow{align-items:center}
+#fail2ban .f2bcommands button.copy{padding:1px 9px}
+#fail2ban .f2bmeta{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:3px 14px;margin-top:7px;color:var(--muted);font-size:11px;line-height:1.4}
+#fail2ban .f2bsettings{margin:0;padding:0;border:0;min-width:0}
+#fail2ban .f2bsettings[open]{flex:1 0 100%}
+#fail2ban .f2bsettings summary{font-size:11px;color:var(--muted);margin:0}
+#fail2ban .f2bsettingsbody{margin-top:4px;overflow-wrap:anywhere}
+@media(max-width:720px){
+ #fail2ban{padding:10px 12px}
+ #fail2ban .f2btable{font-size:11px}
+ #fail2ban .f2btable th,#fail2ban .f2btable td{padding-left:5px;padding-right:5px;white-space:normal}
+ #fail2ban .f2btable th:first-child,#fail2ban .f2btable td:first-child{padding-left:0}
+ #fail2ban .f2btable th:last-child,#fail2ban .f2btable td:last-child{padding-right:0}
+ #fail2ban .f2btable th{letter-spacing:0;font-size:10px}
+ #fail2ban .f2btable th,#fail2ban .f2btable td{padding-left:2px;padding-right:2px}
+ #fail2ban .f2btable th:first-child,#fail2ban .f2btable td:first-child{padding-left:0;white-space:nowrap}
+ #fail2ban .f2btable td .muted{display:none}
+ #fail2ban .f2btable td:last-child{white-space:nowrap}
+ .f2bgroup{grid-template-columns:minmax(0,1fr);gap:2px}
+ .f2bmore{margin-left:0}
+ .f2bcommands{grid-template-columns:minmax(0,1fr)}
+ #fail2ban .f2bbans:not(.expanded){max-height:220px;overflow:auto}
+}
 </style>
 </head>
 <body>
@@ -312,7 +353,6 @@ tr.activity-highlight>td{background:#5b491b!important}
  <article class="card panel" style="--accent:var(--cyan)"><div class="cardhead"><h2>SSH &amp; authentication</h2><span id="sshb"></span></div><div id="ssh"></div><!-- source:ssh --></article>
  <article class="card panel" style="--accent:var(--blue)"><div class="cardhead"><h2>Firewall &amp; listening ports</h2><span id="fwb"></span></div><div id="fw"></div><!-- source:fw --></article>
  <article class="card panel" style="--accent:var(--green)"><div class="cardhead"><h2>Services &amp; containers</h2><span id="svcb"></span></div><div id="svc"></div><!-- source:svc --></article>
- <article class="card panel" id="fail2ban" style="--accent:var(--amber);grid-column:1/-1"><div class="cardhead"><h2>Fail2ban</h2><span id="f2bb"></span></div><div id="f2b"></div><!-- source:f2b --></article>
 
  <article class="card panel" style="--accent:var(--violet)"><div class="cardhead"><h2>Users, storage &amp; access</h2></div><div id="users"></div><!-- source:users --></article>
  <article class="card panel" style="--accent:var(--amber)"><div class="cardhead"><h2>Updates &amp; maintenance</h2><span id="updb"></span></div><div id="upd"></div><!-- source:upd --></article>
@@ -322,6 +362,7 @@ tr.activity-highlight>td{background:#5b491b!important}
  <article class="card panel" style="--accent:var(--cyan)"><div class="cardhead"><h2>Top processes by memory</h2><span id="procb"></span></div><div id="procs"></div><!-- source:procs --></article>
  <article class="card panel" style="--accent:var(--amber)"><div class="cardhead"><h2>Suggested next steps</h2><span class="pill-s amber">NOT APPLIED</span></div><div id="steps"></div><!-- source:steps --></article>
 </section>
+<article class="card panel" id="fail2ban" style="--accent:var(--amber);grid-column:1/-1"><div class="cardhead"><h2>Fail2ban</h2><span id="f2bb"></span></div><div id="f2b"></div><!-- source:f2b --></article>
 <footer><span>VPSsetup · <a href="/" style="color:var(--cyan);text-decoration:none">Back to live overview</a></span><span id="updated">Memory units reported by free -m (MiB) · Read-only · No changes made to the server</span></footer>
 </main>
 <script src="/copy.js"></script>
